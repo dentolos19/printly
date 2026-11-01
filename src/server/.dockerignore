@@ -1,27 +1,19 @@
-# Editor configurations
-.vs/
-.idea/
 *.iml
-*.user
 *.suo
-
-# Build files
+*.user
+.DS_Store
+.env*
+.git/
+.gitignore
+.idea/
+.tmp/
+.vs/
+Desktop.ini
+Dockerfile
+Thumbs.db
 bin/
 obj/
 packages/
 
-# User files
-.env*
 !.env*.template
-
-# Docker-specific rules
-.git/
-.gitignore
-Dockerfile
-
-# Miscellaneous files
-.tmp/
-.DS_Store
-Desktop.ini
-Thumbs.db
 !.gitkeep

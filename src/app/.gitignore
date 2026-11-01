@@ -1,27 +1,20 @@
-# Editor configurations
-.vs/
-.idea/
-
-# Build files
-.tanstack/
-.wrangler/
-node_modules/
-dist/
-build/
-out/
-*.tsbuildinfo
 *.d.ts
-
-# User files
-.env*
-!.env*.template
-
-# Project-specific rules
-/src/routeTree.gen.ts
-
-# Miscellaneous files
-.tmp/
+*.tsbuildinfo
 .DS_Store
+.cloudflare/
+.env*
+.idea/
+.tanstack/
+.tmp/
+.vs/
+.wrangler/
+/src/routeTree.gen.ts
 Desktop.ini
 Thumbs.db
+build/
+dist/
+node_modules/
+out/
+
+!.env*.template
 !.gitkeep

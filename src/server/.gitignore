@@ -1,22 +1,16 @@
-# Editor configurations
-.vs/
-.idea/
 *.iml
-*.user
 *.suo
-
-# Build files
+*.user
+.DS_Store
+.env*
+.idea/
+.tmp/
+.vs/
+Desktop.ini
+Thumbs.db
 bin/
 obj/
 packages/
 
-# User files
-.env*
 !.env*.template
-
-# Miscellaneous files
-.tmp/
-.DS_Store
-Desktop.ini
-Thumbs.db
 !.gitkeep
