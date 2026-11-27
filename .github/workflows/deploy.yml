@@ -41,8 +41,6 @@ jobs:
           envkey_AWS_REGION: ${{ toJSON(vars.AWS_REGION) }}
           envkey_AWS_SECRET_ACCESS_KEY: ${{ toJSON(secrets.AWS_SECRET_ACCESS_KEY) }}
           envkey_DATABASE_URL: ${{ toJSON(secrets.DATABASE_URL) }}
-          envkey_ELEVENLABS_AGENT_ID: ${{ toJSON(secrets.ELEVENLABS_AGENT_ID) }}
-          envkey_ELEVENLABS_API_KEY: ${{ toJSON(secrets.ELEVENLABS_API_KEY) }}
           envkey_GOOGLE_CLIENT_ID: ${{ toJSON(secrets.GOOGLE_CLIENT_ID) }}
           envkey_GOOGLE_CLIENT_SECRET: ${{ toJSON(secrets.GOOGLE_CLIENT_SECRET) }}
           envkey_LIVEKIT_API_KEY: ${{ toJSON(secrets.LIVEKIT_API_KEY) }}

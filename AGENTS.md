@@ -17,7 +17,7 @@ Run every command from the repository root. Local commands start PostgreSQL and 
 
 ## Stack
 
-TanStack Start on Cloudflare Workers with a Durable Object that fronts a server container in [`src/app`](src/app); ASP.NET Core with Entity Framework Core, PostgreSQL, S3-compatible storage, SignalR, LiveKit, ElevenLabs, OpenRouter, and Resend in [`src/server`](src/server).
+TanStack Start on Cloudflare Workers with a Durable Object that fronts a server container in [`src/app`](src/app); ASP.NET Core with Entity Framework Core, PostgreSQL, S3-compatible storage, SignalR, LiveKit, OpenRouter, and Resend in [`src/server`](src/server).
 
 ## Rules
 

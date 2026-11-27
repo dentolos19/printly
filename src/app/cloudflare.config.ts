@@ -40,8 +40,6 @@ export default defineConfig((context) => ({
       AWS_REGION: bindings.secret(),
       AWS_SECRET_ACCESS_KEY: bindings.secret(),
       DATABASE_URL: bindings.secret(),
-      ELEVENLABS_AGENT_ID: bindings.secret(),
-      ELEVENLABS_API_KEY: bindings.secret(),
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       LIVEKIT_API_KEY: bindings.secret(),

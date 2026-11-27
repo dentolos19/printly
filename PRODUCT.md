@@ -40,7 +40,7 @@ Printly is a custom merchandise printing platform. Customers create artwork, pla
 
 - Users message staff in real-time conversations with file attachments and voice messages.
 - Conversations support voice and video calls with recordings, notes, and AI summaries.
-- An AI support chatbot answers questions in text, and a voice agent answers by voice.
+- An AI support chatbot answers questions in text.
 - Administrators handle conversations in a support inbox and resolve them when done.
 
 ### Notifications

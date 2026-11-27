@@ -20,7 +20,6 @@ builder.Services.AddScoped<ModelDetectionService>();
 builder.Services.AddScoped<GenerativeService>();
 builder.Services.AddScoped<CopyrightService>();
 builder.Services.AddScoped<ChatService>();
-builder.Services.AddScoped<ElevenLabsService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddSingleton<ILiveKitService, LiveKitService>();
 builder.Services.AddSingleton<IEmailService, EmailService>();

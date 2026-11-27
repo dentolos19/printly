@@ -1,4 +1,3 @@
-import { ConversationProvider } from "@elevenlabs/react";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import {
   BellIcon,
@@ -267,9 +266,7 @@ function NestedLayout() {
           </main>
         </div>
       </SidebarInset>
-      <ConversationProvider>
-        <ChatbotWidget />
-      </ConversationProvider>
+      <ChatbotWidget />
     </>
   );
 }

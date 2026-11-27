@@ -9,7 +9,7 @@ Printly uses a clean, neutral storefront look that lets product imagery and cust
 - Icons come from Lucide.
 - The designer canvas uses Fabric.js, and the imprinter and product previews use React Three Fiber and Drei with the GLB models in [`src/app/public/models`](src/app/public/models).
 - Charts use Recharts through the shadcn/ui chart wrapper, and toasts use Sonner.
-- Calls use the LiveKit React components, and the voice agent uses the ElevenLabs React SDK.
+- Calls use the LiveKit React components.
 
 ## Styling
 
