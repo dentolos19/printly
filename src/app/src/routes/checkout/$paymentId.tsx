@@ -1,17 +1,17 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, CreditCard, LockKeyhole, ShieldCheck } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "#/components/ui/card";
-import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSet, FieldLegend } from "#/components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Separator } from "#/components/ui/separator";
 import { Spinner } from "#/components/ui/spinner";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
-import { PaymentStatus, type PaymentResponse } from "#/lib/server/payment";
+import { type PaymentResponse, PaymentStatus } from "#/lib/server/payment";
 
 export const Route = createFileRoute("/checkout/$paymentId")({
   component: CheckoutPage,
@@ -90,14 +90,14 @@ function CheckoutPage() {
   }).format(payment.amount);
 
   return (
-    <main className="bg-muted/30 min-h-dvh">
-      <header className="bg-background border-b">
+    <main className="min-h-dvh bg-muted/30">
+      <header className="border-b bg-background">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-6">
           <Link className="flex items-center gap-2 font-semibold" to="/">
             <img alt="Printly" className="size-7" height={28} src="/icon.png" width={28} />
             Printly checkout
           </Link>
-          <div className="text-muted-foreground flex items-center gap-2 text-sm">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <LockKeyhole className="size-4" aria-hidden="true" />
             Private checkout
           </div>
@@ -114,7 +114,7 @@ function CheckoutPage() {
           </Button>
 
           <div className="flex flex-col gap-2">
-            <p className="text-muted-foreground text-sm">Order {payment.orderId.slice(0, 8)}</p>
+            <p className="text-sm text-muted-foreground">Order {payment.orderId.slice(0, 8)}</p>
             <p className="text-4xl font-semibold tracking-tight">{total}</p>
           </div>
 
@@ -217,7 +217,7 @@ function CheckoutPage() {
               {isPaying ? <Spinner data-icon="inline-start" /> : <CreditCard data-icon="inline-start" />}
               {isPaying ? "Processing" : `Pay ${total}`}
             </Button>
-            <p className="text-muted-foreground text-center text-xs">No card details are sent or stored.</p>
+            <p className="text-center text-xs text-muted-foreground">No card details are sent or stored.</p>
           </CardFooter>
         </Card>
       </div>

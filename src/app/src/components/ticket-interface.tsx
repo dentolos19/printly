@@ -977,7 +977,7 @@ export default function TicketInterface({ isAdmin = false, onTicketCreated }: Ti
     if (!connectionError) return null;
 
     return (
-      <div className="bg-destructive/10 text-destructive mx-4 mb-2 flex items-center gap-2 rounded-md p-2 text-sm">
+      <div className="mx-4 mb-2 flex items-center gap-2 rounded-md bg-destructive/10 p-2 text-sm text-destructive">
         <AlertCircle className="h-4 w-4 shrink-0" />
         <span className="flex-1 truncate">{connectionError}</span>
         <Button
@@ -1000,7 +1000,7 @@ export default function TicketInterface({ isAdmin = false, onTicketCreated }: Ti
     return (
       <Card className="mx-auto w-full max-w-4xl">
         <CardContent className="p-6">
-          <p className="text-muted-foreground text-center">Please log in to access support.</p>
+          <p className="text-center text-muted-foreground">Please log in to access support.</p>
         </CardContent>
       </Card>
     );
@@ -1058,12 +1058,12 @@ export default function TicketInterface({ isAdmin = false, onTicketCreated }: Ti
             {isLoadingTickets ? (
               <div className="flex items-center justify-center p-8">
                 <Loader2 className="h-6 w-6 animate-spin" />
-                <span className="text-muted-foreground ml-2 text-sm">Loading tickets...</span>
+                <span className="ml-2 text-sm text-muted-foreground">Loading tickets...</span>
               </div>
             ) : tickets.length === 0 ? (
               <div className="p-8 text-center">
-                <MessageSquare className="text-muted-foreground/50 mx-auto mb-4 h-12 w-12" />
-                <p className="text-muted-foreground text-sm">
+                <MessageSquare className="mx-auto mb-4 h-12 w-12 text-muted-foreground/50" />
+                <p className="text-sm text-muted-foreground">
                   {isAdmin ? "No tickets yet." : "You haven't created any tickets yet."}
                 </p>
                 {!isAdmin && (
@@ -1077,7 +1077,7 @@ export default function TicketInterface({ isAdmin = false, onTicketCreated }: Ti
               <div className="divide-y">
                 {tickets.map((ticket) => (
                   <button
-                    className="hover:bg-muted flex w-full items-center gap-3 p-4 text-left transition-colors"
+                    className="flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-muted"
                     key={ticket.id}
                     onClick={() => setSelectedTicket(ticket)}
                   >
@@ -1094,7 +1094,7 @@ export default function TicketInterface({ isAdmin = false, onTicketCreated }: Ti
                         )}
                       </div>
                       <div className="mt-1 flex items-center gap-2">
-                        {isAdmin && <span className="text-muted-foreground text-xs">{ticket.customerName}</span>}
+                        {isAdmin && <span className="text-xs text-muted-foreground">{ticket.customerName}</span>}
                         <Badge className={`text-[10px] ${getStatusColor(ticket.status)}`} variant="secondary">
                           {getStatusLabel(ticket.status)}
                         </Badge>
@@ -1103,7 +1103,7 @@ export default function TicketInterface({ isAdmin = false, onTicketCreated }: Ti
                         </Badge>
                       </div>
                     </div>
-                    <div className="text-muted-foreground flex shrink-0 flex-col items-end gap-1 text-xs">
+                    <div className="flex shrink-0 flex-col items-end gap-1 text-xs text-muted-foreground">
                       <div className="flex items-center gap-1">
                         <Clock className="h-3 w-3" />
                         {formatDate(ticket.lastMessageAt)}
@@ -1117,7 +1117,7 @@ export default function TicketInterface({ isAdmin = false, onTicketCreated }: Ti
         </CardContent>
 
         <CardFooter className="border-t p-3">
-          <p className="text-muted-foreground w-full text-center text-xs">
+          <p className="w-full text-center text-xs text-muted-foreground">
             {tickets.length} ticket{tickets.length !== 1 ? "s" : ""}
           </p>
         </CardFooter>
@@ -1143,7 +1143,7 @@ export default function TicketInterface({ isAdmin = false, onTicketCreated }: Ti
         <div className="min-w-0 flex-1">
           <CardTitle className="truncate text-base font-semibold">{selectedTicket.subject}</CardTitle>
           <div className="mt-1 flex items-center gap-2">
-            {isAdmin && <span className="text-muted-foreground text-xs">From: {selectedTicket.customerName}</span>}
+            {isAdmin && <span className="text-xs text-muted-foreground">From: {selectedTicket.customerName}</span>}
             <Badge className={`text-[10px] ${getStatusColor(selectedTicket.status)}`} variant="secondary">
               {getStatusLabel(selectedTicket.status)}
             </Badge>
@@ -1190,7 +1190,7 @@ export default function TicketInterface({ isAdmin = false, onTicketCreated }: Ti
         <ScrollArea className="h-full px-4">
           <div className="space-y-4 py-4">
             {messages.length === 0 ? (
-              <div className="text-muted-foreground py-8 text-center">
+              <div className="py-8 text-center text-muted-foreground">
                 <p className="text-sm">No messages yet</p>
                 <p className="text-xs">Send a message to start the conversation!</p>
               </div>
@@ -1215,11 +1215,11 @@ export default function TicketInterface({ isAdmin = false, onTicketCreated }: Ti
             )}
             {/* Typing indicator */}
             {currentTypingUsers.length > 0 && (
-              <div className="text-muted-foreground flex items-center gap-2 px-2 py-1 text-sm">
+              <div className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">
                 <div className="flex gap-1">
-                  <span className="bg-primary h-2 w-2 animate-bounce rounded-full [animation-delay:-0.3s]" />
-                  <span className="bg-primary h-2 w-2 animate-bounce rounded-full [animation-delay:-0.15s]" />
-                  <span className="bg-primary h-2 w-2 animate-bounce rounded-full" />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:-0.15s]" />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-primary" />
                 </div>
                 <span>
                   {currentTypingUsers[0].userName}
@@ -1235,10 +1235,10 @@ export default function TicketInterface({ isAdmin = false, onTicketCreated }: Ti
       <CardFooter className="flex-col gap-0 border-t p-0">
         {/* Reply preview */}
         {replyToMessage && (
-          <div className="bg-muted/50 flex w-full items-center gap-2 border-b px-3 py-2">
-            <div className="border-primary min-w-0 flex-1 border-l-4 pl-2">
-              <p className="text-primary truncate text-xs font-medium">Replying to {replyToMessage.senderName}</p>
-              <p className="text-muted-foreground truncate text-sm">{replyToMessage.content}</p>
+          <div className="flex w-full items-center gap-2 border-b bg-muted/50 px-3 py-2">
+            <div className="min-w-0 flex-1 border-l-4 border-primary pl-2">
+              <p className="truncate text-xs font-medium text-primary">Replying to {replyToMessage.senderName}</p>
+              <p className="truncate text-sm text-muted-foreground">{replyToMessage.content}</p>
             </div>
             <Button className="h-8 w-8 shrink-0" onClick={() => setReplyToMessage(null)} size="icon" variant="ghost">
               <X className="h-4 w-4" />
@@ -1247,9 +1247,9 @@ export default function TicketInterface({ isAdmin = false, onTicketCreated }: Ti
         )}
         {/* Recording indicator */}
         {isRecording && (
-          <div className="bg-destructive/10 flex w-full items-center justify-center gap-2 border-b px-3 py-2">
-            <div className="bg-destructive h-2 w-2 animate-pulse rounded-full" />
-            <span className="text-destructive text-sm font-medium">
+          <div className="flex w-full items-center justify-center gap-2 border-b bg-destructive/10 px-3 py-2">
+            <div className="h-2 w-2 animate-pulse rounded-full bg-destructive" />
+            <span className="text-sm font-medium text-destructive">
               Recording... {formatDuration(recordingDuration)}
             </span>
           </div>
@@ -1537,14 +1537,14 @@ function TicketMessageBubble({
 
       {/* Timestamp, edited indicator, and read receipt */}
       <div className="mt-1 flex items-center gap-1">
-        {message.isEdited && !message.isDeleted && <span className="text-muted-foreground text-[10px]">edited</span>}
-        <span className="text-muted-foreground text-xs">{formatTime(message.createdAt)}</span>
+        {message.isEdited && !message.isDeleted && <span className="text-[10px] text-muted-foreground">edited</span>}
+        <span className="text-xs text-muted-foreground">{formatTime(message.createdAt)}</span>
         {isOwnMessage && (
           <span className="ml-0.5">
             {isRead ? (
               <CheckCheck className="h-3.5 w-3.5 text-blue-500" />
             ) : (
-              <Check className="text-muted-foreground h-3.5 w-3.5" />
+              <Check className="h-3.5 w-3.5 text-muted-foreground" />
             )}
           </span>
         )}

@@ -70,41 +70,44 @@ function DashboardPage() {
   }, [api.order]);
 
   // Load recent designs
-  const loadRecentDesigns = useCallback(async (signal: AbortSignal, previewUrls: string[]) => {
-    try {
-      setDesignsLoading(true);
-      const data = await api.design.getDesigns();
+  const loadRecentDesigns = useCallback(
+    async (signal: AbortSignal, previewUrls: string[]) => {
+      try {
+        setDesignsLoading(true);
+        const data = await api.design.getDesigns();
 
-      const designsWithPreviews = await Promise.all(
-        data.slice(0, 4).map(async (design) => {
-          let preview: string | undefined;
+        const designsWithPreviews = await Promise.all(
+          data.slice(0, 4).map(async (design) => {
+            let preview: string | undefined;
 
-          if (design.coverId) {
-            try {
-              const blob = await api.design.getDesignCover(design.id);
-              if (!signal.aborted) {
-                preview = URL.createObjectURL(blob);
-                previewUrls.push(preview);
+            if (design.coverId) {
+              try {
+                const blob = await api.design.getDesignCover(design.id);
+                if (!signal.aborted) {
+                  preview = URL.createObjectURL(blob);
+                  previewUrls.push(preview);
+                }
+              } catch (error) {
+                if (!signal.aborted) console.error("Failed to load cover:", error);
               }
-            } catch (error) {
-              if (!signal.aborted) console.error("Failed to load cover:", error);
             }
-          }
 
-          return { ...design, preview };
-        }),
-      );
+            return { ...design, preview };
+          }),
+        );
 
-      if (!signal.aborted) setRecentDesigns(designsWithPreviews);
-    } catch (error) {
-      if (!signal.aborted) {
-        toast.error("Failed to load recent designs");
-        console.error(error);
+        if (!signal.aborted) setRecentDesigns(designsWithPreviews);
+      } catch (error) {
+        if (!signal.aborted) {
+          toast.error("Failed to load recent designs");
+          console.error(error);
+        }
+      } finally {
+        if (!signal.aborted) setDesignsLoading(false);
       }
-    } finally {
-      if (!signal.aborted) setDesignsLoading(false);
-    }
-  }, [api.design]);
+    },
+    [api.design],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -142,7 +145,7 @@ function DashboardPage() {
       {/* Header */}
       <div>
         <h1 className="text-4xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground mt-2 text-lg">
+        <p className="mt-2 text-lg text-muted-foreground">
           Welcome back! Here's what's happening with your orders and designs.
         </p>
       </div>
@@ -169,44 +172,44 @@ function DashboardPage() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium">Active Orders</CardTitle>
-                <Package className="text-muted-foreground h-4 w-4" />
+                <Package className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{stats?.activeOrders ?? 0}</div>
-                <p className="text-muted-foreground mt-1 text-xs">Orders in progress</p>
+                <p className="mt-1 text-xs text-muted-foreground">Orders in progress</p>
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium">Pending Payment</CardTitle>
-                <CreditCard className="text-muted-foreground h-4 w-4" />
+                <CreditCard className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{stats?.pendingPayment ?? 0}</div>
-                <p className="text-muted-foreground mt-1 text-xs">Awaiting payment</p>
+                <p className="mt-1 text-xs text-muted-foreground">Awaiting payment</p>
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium">Completed Orders</CardTitle>
-                <ShoppingBag className="text-muted-foreground h-4 w-4" />
+                <ShoppingBag className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{stats?.completedOrders ?? 0}</div>
-                <p className="text-muted-foreground mt-1 text-xs">Successfully delivered</p>
+                <p className="mt-1 text-xs text-muted-foreground">Successfully delivered</p>
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium">Total Spent</CardTitle>
-                <TrendingUp className="text-muted-foreground h-4 w-4" />
+                <TrendingUp className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">{formatCurrency(stats?.totalSpent ?? 0)}</div>
-                <p className="text-muted-foreground mt-1 text-xs">All time spending</p>
+                <p className="mt-1 text-xs text-muted-foreground">All time spending</p>
               </CardContent>
             </Card>
           </>
@@ -227,7 +230,7 @@ function DashboardPage() {
               <Link params={{ id: "new" }} to="/designer/$id">
                 <Palette className="h-6 w-6" />
                 <span className="font-semibold">Create Design</span>
-                <span className="text-muted-foreground text-xs">Start a new design</span>
+                <span className="text-xs text-muted-foreground">Start a new design</span>
               </Link>
             </Button>
 
@@ -235,7 +238,7 @@ function DashboardPage() {
               <Link params={{ id: "new" }} to="/imprinter/$id">
                 <Box className="h-6 w-6" />
                 <span className="font-semibold">Create Imprint</span>
-                <span className="text-muted-foreground text-xs">Configure 3D product</span>
+                <span className="text-xs text-muted-foreground">Configure 3D product</span>
               </Link>
             </Button>
 
@@ -243,7 +246,7 @@ function DashboardPage() {
               <a href="/products">
                 <ShoppingBag className="h-6 w-6" />
                 <span className="font-semibold">Browse Products</span>
-                <span className="text-muted-foreground text-xs">Explore catalog</span>
+                <span className="text-xs text-muted-foreground">Explore catalog</span>
               </a>
             </Button>
 
@@ -251,7 +254,7 @@ function DashboardPage() {
               <Link to="/orders">
                 <Package className="h-6 w-6" />
                 <span className="font-semibold">View Orders</span>
-                <span className="text-muted-foreground text-xs">Track all orders</span>
+                <span className="text-xs text-muted-foreground">Track all orders</span>
               </Link>
             </Button>
           </div>
@@ -288,10 +291,10 @@ function DashboardPage() {
               </div>
             ) : recentDesigns.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12">
-                <div className="bg-primary/10 mb-4 rounded-full p-3">
-                  <FileImage className="text-primary h-6 w-6" />
+                <div className="mb-4 rounded-full bg-primary/10 p-3">
+                  <FileImage className="h-6 w-6 text-primary" />
                 </div>
-                <p className="text-muted-foreground mb-4 text-center text-sm">You haven't created any designs yet</p>
+                <p className="mb-4 text-center text-sm text-muted-foreground">You haven't created any designs yet</p>
                 <Button asChild size="sm">
                   <Link params={{ id: "new" }} to="/designer/$id">
                     <Plus className="mr-2 h-4 w-4" />
@@ -303,11 +306,11 @@ function DashboardPage() {
               <div className="space-y-3">
                 {recentDesigns.map((design) => (
                   <div
-                    className="group hover:bg-accent flex cursor-pointer items-center gap-3 rounded-lg p-2 transition-colors"
+                    className="group flex cursor-pointer items-center gap-3 rounded-lg p-2 transition-colors hover:bg-accent"
                     key={design.id}
                     onClick={() => navigate({ to: "/designer/$id", params: { id: design.id } })}
                   >
-                    <div className="bg-muted relative h-16 w-16 shrink-0 overflow-hidden rounded">
+                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded bg-muted">
                       {design.preview ? (
                         <img
                           alt={design.name}
@@ -316,15 +319,15 @@ function DashboardPage() {
                         />
                       ) : (
                         <div className="flex size-full items-center justify-center">
-                          <FileImage className="text-muted-foreground h-6 w-6" />
+                          <FileImage className="h-6 w-6 text-muted-foreground" />
                         </div>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{design.name}</p>
-                      <p className="text-muted-foreground text-xs">Updated {formatDate(design.updatedAt)}</p>
+                      <p className="text-xs text-muted-foreground">Updated {formatDate(design.updatedAt)}</p>
                     </div>
-                    <ArrowRight className="text-muted-foreground h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100" />
+                    <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                   </div>
                 ))}
               </div>
@@ -361,10 +364,10 @@ function DashboardPage() {
               </div>
             ) : recentOrders.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12">
-                <div className="bg-primary/10 mb-4 rounded-full p-3">
-                  <ShoppingBag className="text-primary h-6 w-6" />
+                <div className="mb-4 rounded-full bg-primary/10 p-3">
+                  <ShoppingBag className="h-6 w-6 text-primary" />
                 </div>
-                <p className="text-muted-foreground mb-4 text-center text-sm">You haven't placed any orders yet</p>
+                <p className="mb-4 text-center text-sm text-muted-foreground">You haven't placed any orders yet</p>
                 <Button asChild size="sm">
                   <a href="/products">
                     <Plus className="mr-2 h-4 w-4" />
@@ -376,18 +379,18 @@ function DashboardPage() {
               <div className="space-y-3">
                 {recentOrders.map((order) => (
                   <div
-                    className="group hover:bg-accent flex cursor-pointer items-center justify-between rounded-lg p-2 transition-colors"
+                    className="group flex cursor-pointer items-center justify-between rounded-lg p-2 transition-colors hover:bg-accent"
                     key={order.id}
                     onClick={() => navigate({ to: "/orders/$id", params: { id: order.id } })}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <p className="text-muted-foreground truncate text-sm font-medium">
+                        <p className="truncate text-sm font-medium text-muted-foreground">
                           Order #{order.id.slice(0, 8)}
                         </p>
                         <span
                           className={cn(
-                            "inline-flex items-center rounded-full px-2 py-0.5 font-medium text-xs",
+                            "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
                             OrderStatusColors[order.status],
                           )}
                         >
@@ -395,16 +398,16 @@ function DashboardPage() {
                         </span>
                       </div>
                       <div className="mt-1 flex items-center gap-2">
-                        <p className="text-muted-foreground text-xs">
+                        <p className="text-xs text-muted-foreground">
                           {order.itemCount} {order.itemCount === 1 ? "item" : "items"}
                         </p>
                         <span className="text-muted-foreground">•</span>
-                        <p className="text-muted-foreground text-xs">{formatDate(order.createdAt)}</p>
+                        <p className="text-xs text-muted-foreground">{formatDate(order.createdAt)}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <p className="font-semibold">{formatCurrency(order.totalAmount)}</p>
-                      <ArrowRight className="text-muted-foreground h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100" />
+                      <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                     </div>
                   </div>
                 ))}

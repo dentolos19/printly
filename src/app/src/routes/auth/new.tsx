@@ -29,7 +29,7 @@ type RegisterForm = z.infer<typeof registerSchema>;
 function PasswordRequirement({ met, text }: { met: boolean; text: string }) {
   return (
     <div className={"flex items-center gap-2 text-xs"}>
-      {met ? <Check className="h-3 w-3 text-green-600" /> : <X className="text-muted-foreground h-3 w-3" />}
+      {met ? <Check className="h-3 w-3 text-green-600" /> : <X className="h-3 w-3 text-muted-foreground" />}
       <span className={met ? "text-green-600" : "text-muted-foreground"}>{text}</span>
     </div>
   );
@@ -147,9 +147,9 @@ function RegistrationPage() {
                 "Create account"
               )}
             </Button>
-            <p className={"text-muted-foreground text-center text-sm"}>
+            <p className={"text-center text-sm text-muted-foreground"}>
               Already have an account?{" "}
-              <Link className={"hover:text-foreground font-medium underline underline-offset-4"} to="/auth">
+              <Link className={"font-medium underline underline-offset-4 hover:text-foreground"} to="/auth">
                 Login
               </Link>
             </p>

@@ -422,7 +422,7 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
 
       {/* Problem indicator */}
       {problemCount > 0 && (
-        <Button className={"text-destructive h-7 gap-1"} size={"sm"} type={"button"} variant={"ghost"}>
+        <Button className={"h-7 gap-1 text-destructive"} size={"sm"} type={"button"} variant={"ghost"}>
           <AlertTriangle className={"h-4 w-4"} />
           {problemCount} problem{problemCount > 1 ? "s" : ""} found
         </Button>

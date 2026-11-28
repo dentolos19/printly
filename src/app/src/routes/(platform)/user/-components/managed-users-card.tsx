@@ -79,8 +79,8 @@ export function ManagedUsersCard() {
 
   const renderEmpty = (label: string) => (
     <div className="flex flex-col items-center justify-center gap-2 py-8">
-      <UserIcon className="text-muted-foreground h-10 w-10" />
-      <p className="text-muted-foreground text-sm">No {label} users</p>
+      <UserIcon className="h-10 w-10 text-muted-foreground" />
+      <p className="text-sm text-muted-foreground">No {label} users</p>
     </div>
   );
 
@@ -96,14 +96,14 @@ export function ManagedUsersCard() {
               <VolumeXIcon className="mr-1.5 h-3.5 w-3.5" />
               Muted
               {mutedUsers.length > 0 && (
-                <span className="text-muted-foreground ml-1 text-xs">({mutedUsers.length})</span>
+                <span className="ml-1 text-xs text-muted-foreground">({mutedUsers.length})</span>
               )}
             </TabsTrigger>
             <TabsTrigger className="flex-1" value="blocked">
               <BanIcon className="mr-1.5 h-3.5 w-3.5" />
               Blocked
               {blockedUsers.length > 0 && (
-                <span className="text-muted-foreground ml-1 text-xs">({blockedUsers.length})</span>
+                <span className="ml-1 text-xs text-muted-foreground">({blockedUsers.length})</span>
               )}
             </TabsTrigger>
           </TabsList>

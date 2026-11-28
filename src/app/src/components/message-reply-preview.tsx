@@ -12,10 +12,10 @@ interface MessageReplyPreviewProps {
 
 export function MessageReplyPreview({ replyToMessage, onCancel }: MessageReplyPreviewProps) {
   return (
-    <div className="border-primary bg-muted/50 flex items-center gap-2 rounded-sm border-l-4 px-4 py-2">
+    <div className="flex items-center gap-2 rounded-sm border-l-4 border-primary bg-muted/50 px-4 py-2">
       <div className="min-w-0 flex-1">
-        <p className="text-primary truncate text-xs font-medium">Replying to {replyToMessage.senderName}</p>
-        <p className="text-muted-foreground truncate text-sm">{replyToMessage.content}</p>
+        <p className="truncate text-xs font-medium text-primary">Replying to {replyToMessage.senderName}</p>
+        <p className="truncate text-sm text-muted-foreground">{replyToMessage.content}</p>
       </div>
       <Button className="shrink-0" onClick={onCancel} size="icon-sm" variant="ghost">
         <X className="h-4 w-4" />

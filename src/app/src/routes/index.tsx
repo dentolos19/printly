@@ -14,7 +14,7 @@ export const Route = createFileRoute("/")({
 
 function HomePage() {
   return (
-    <main className={"bg-background flex flex-col"}>
+    <main className={"flex flex-col bg-background"}>
       <Header />
       <HeroSection />
       <FeaturesSection />

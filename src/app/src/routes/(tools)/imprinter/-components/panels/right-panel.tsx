@@ -146,7 +146,7 @@ function PrintAreaSection({ open, onOpenChange }: PrintAreaSectionProps) {
 
   return (
     <Collapsible onOpenChange={onOpenChange} open={open}>
-      <CollapsibleTrigger className="hover:bg-accent flex w-full items-center justify-between rounded-md p-2">
+      <CollapsibleTrigger className="flex w-full items-center justify-between rounded-md p-2 hover:bg-accent">
         <div className="flex items-center gap-2">
           <MapPin className="h-4 w-4" />
           <span className="text-sm font-medium">Print Area</span>
@@ -155,7 +155,7 @@ function PrintAreaSection({ open, onOpenChange }: PrintAreaSectionProps) {
       </CollapsibleTrigger>
       <CollapsibleContent className="space-y-3 px-2 pt-3 pb-2">
         {!selectedProduct ? (
-          <p className="text-muted-foreground text-xs">Select a product first</p>
+          <p className="text-xs text-muted-foreground">Select a product first</p>
         ) : (
           <>
             <div className="space-y-2">
@@ -193,7 +193,7 @@ function PrintAreaSection({ open, onOpenChange }: PrintAreaSectionProps) {
                   Free
                 </Button>
               </div>
-              <p className="text-muted-foreground text-[10px]">
+              <p className="text-[10px] text-muted-foreground">
                 {placementMode === "zone"
                   ? "Designs snap to the active print area zone."
                   : "Click anywhere on the model to place a design."}
@@ -261,18 +261,18 @@ function AppliedDesignsSection({ open, onOpenChange }: AppliedDesignsSectionProp
 
   return (
     <Collapsible onOpenChange={onOpenChange} open={open}>
-      <CollapsibleTrigger className="hover:bg-accent flex w-full items-center justify-between rounded-md p-2">
+      <CollapsibleTrigger className="flex w-full items-center justify-between rounded-md p-2 hover:bg-accent">
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4" />
           <span className="text-sm font-medium">Layers</span>
-          <span className="text-muted-foreground text-xs">({appliedDesigns.length})</span>
+          <span className="text-xs text-muted-foreground">({appliedDesigns.length})</span>
         </div>
         {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
       </CollapsibleTrigger>
       <CollapsibleContent className="space-y-1 px-2 pt-3 pb-2">
         {appliedDesigns.length === 0 ? (
           <div className="py-4 text-center">
-            <p className="text-muted-foreground text-xs">No designs applied</p>
+            <p className="text-xs text-muted-foreground">No designs applied</p>
           </div>
         ) : (
           [...appliedDesigns].reverse().map((design, _idx) => (
@@ -426,7 +426,7 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
   if (!selectedDesign) {
     return (
       <Collapsible onOpenChange={onOpenChange} open={open}>
-        <CollapsibleTrigger className="hover:bg-accent flex w-full items-center justify-between rounded-md p-2">
+        <CollapsibleTrigger className="flex w-full items-center justify-between rounded-md p-2 hover:bg-accent">
           <div className="flex items-center gap-2">
             <RotateCcw className="h-4 w-4" />
             <span className="text-sm font-medium">Transform</span>
@@ -434,7 +434,7 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
           {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </CollapsibleTrigger>
         <CollapsibleContent className="px-2 pt-3 pb-2">
-          <p className="text-muted-foreground text-xs">Select a design to transform</p>
+          <p className="text-xs text-muted-foreground">Select a design to transform</p>
         </CollapsibleContent>
       </Collapsible>
     );
@@ -444,11 +444,11 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
 
   return (
     <Collapsible onOpenChange={onOpenChange} open={open}>
-      <CollapsibleTrigger className="hover:bg-accent flex w-full items-center justify-between rounded-md p-2">
+      <CollapsibleTrigger className="flex w-full items-center justify-between rounded-md p-2 hover:bg-accent">
         <div className="flex items-center gap-2">
           <RotateCcw className="h-4 w-4" />
           <span className="text-sm font-medium">Transform</span>
-          {isLocked && <Lock className="text-muted-foreground h-3 w-3" />}
+          {isLocked && <Lock className="h-3 w-3 text-muted-foreground" />}
         </div>
         {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
       </CollapsibleTrigger>
@@ -476,7 +476,7 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label className="text-xs">Position X</Label>
-            <span className="text-muted-foreground text-[10px]">{selectedDesign.transform.position[0].toFixed(2)}</span>
+            <span className="text-[10px] text-muted-foreground">{selectedDesign.transform.position[0].toFixed(2)}</span>
           </div>
           <Slider
             disabled={isLocked}
@@ -495,7 +495,7 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label className="text-xs">Position Y</Label>
-            <span className="text-muted-foreground text-[10px]">{selectedDesign.transform.position[1].toFixed(2)}</span>
+            <span className="text-[10px] text-muted-foreground">{selectedDesign.transform.position[1].toFixed(2)}</span>
           </div>
           <Slider
             disabled={isLocked}
@@ -514,7 +514,7 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label className="text-xs">Scale</Label>
-            <span className="text-muted-foreground text-[10px]">{selectedDesign.transform.scale[0].toFixed(1)}x</span>
+            <span className="text-[10px] text-muted-foreground">{selectedDesign.transform.scale[0].toFixed(1)}x</span>
           </div>
           <Slider
             disabled={isLocked}
@@ -533,7 +533,7 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label className="text-xs">Rotation</Label>
-            <span className="text-muted-foreground text-[10px]">
+            <span className="text-[10px] text-muted-foreground">
               {Math.round(selectedDesign.transform.rotation[2])}°
             </span>
           </div>
@@ -554,7 +554,7 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label className="text-xs">Opacity</Label>
-            <span className="text-muted-foreground text-[10px]">{Math.round(selectedDesign.opacity * 100)}%</span>
+            <span className="text-[10px] text-muted-foreground">{Math.round(selectedDesign.opacity * 100)}%</span>
           </div>
           <Slider
             disabled={isLocked}

@@ -118,7 +118,7 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
 
         <div className="space-y-4 py-4">
           {/* Product Image */}
-          <div className="bg-muted relative mx-auto aspect-square w-full max-w-[280px] overflow-hidden rounded-lg border">
+          <div className="relative mx-auto aspect-square w-full max-w-[280px] overflow-hidden rounded-lg border bg-muted">
             {displayImage ? (
               <img
                 alt={product.name}
@@ -126,7 +126,7 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
                 src={displayImage}
               />
             ) : (
-              <div className="text-muted-foreground flex h-full w-full items-center justify-center">
+              <div className="flex h-full w-full items-center justify-center text-muted-foreground">
                 <Package className="h-16 w-16" />
               </div>
             )}
@@ -186,7 +186,7 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
                 <Button disabled={quantity >= stock} onClick={incrementQuantity} size="icon" variant="outline">
                   <Plus className="h-4 w-4" />
                 </Button>
-                <span className="text-muted-foreground text-sm">({stock} available)</span>
+                <span className="text-sm text-muted-foreground">({stock} available)</span>
               </div>
             </div>
           )}

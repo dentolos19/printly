@@ -1027,10 +1027,10 @@ function AdminChatPage() {
   return (
     <main className="flex h-full w-full flex-col gap-3 overflow-hidden p-3">
       {/* Header Bar - Compact */}
-      <div className="bg-card flex shrink-0 items-center justify-between rounded-lg border px-3 py-2 shadow-sm">
+      <div className="flex shrink-0 items-center justify-between rounded-lg border bg-card px-3 py-2 shadow-sm">
         <div className="flex items-center gap-3">
           <Button
-            className="hover:bg-accent h-8 gap-1.5 px-2"
+            className="h-8 gap-1.5 px-2 hover:bg-accent"
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
             size="sm"
             variant="outline"
@@ -1054,7 +1054,7 @@ function AdminChatPage() {
             {connectionState === "connected" ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
           </Badge>
           <Button
-            className="hover:bg-accent h-7 w-7"
+            className="h-7 w-7 hover:bg-accent"
             disabled={isLoadingConversations}
             onClick={fetchConversations}
             size="icon"
@@ -1118,7 +1118,7 @@ function AdminChatPage() {
         <Card className="flex min-w-0 flex-1 flex-col overflow-hidden shadow-sm">
           {selectedConversation ? (
             <>
-              <CardHeader className="bg-muted/30 shrink-0 gap-0 space-y-0 border-b px-3 py-1.5">
+              <CardHeader className="shrink-0 gap-0 space-y-0 border-b bg-muted/30 px-3 py-1.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-1 items-start gap-2">
                     <StatusIcon
@@ -1229,11 +1229,11 @@ function AdminChatPage() {
                   </div>
                 </div>
                 {lastError && (
-                  <div className="border-destructive/20 bg-destructive/10 text-destructive mt-3 flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm">
+                  <div className="mt-3 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
                     <WifiOff className="h-4 w-4 shrink-0" />
                     <span className="flex-1 font-medium">{lastError}</span>
                     <Button
-                      className="text-destructive hover:bg-destructive/20 hover:text-destructive h-7 w-7 rounded-full p-0"
+                      className="h-7 w-7 rounded-full p-0 text-destructive hover:bg-destructive/20 hover:text-destructive"
                       onClick={() => setLastError(null)}
                       size="sm"
                       variant="ghost"
@@ -1248,10 +1248,10 @@ function AdminChatPage() {
                 <ScrollArea className="min-h-0 flex-1 px-2 py-1">
                   {isLoadingMessages ? (
                     <div className="flex h-40 items-center justify-center">
-                      <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
+                      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                     </div>
                   ) : messages.length === 0 ? (
-                    <div className="text-muted-foreground flex h-40 flex-col items-center justify-center">
+                    <div className="flex h-40 flex-col items-center justify-center text-muted-foreground">
                       <MessageSquare className="h-16 w-16" />
                       <p className="mt-4">No messages in this conversation.</p>
                       <p className="text-sm">The customer hasn&apos;t sent any messages yet.</p>
@@ -1336,8 +1336,8 @@ function AdminChatPage() {
                 <TypingIndicator users={typingUsers} />
 
                 {selectedConversation.status === 3 ? (
-                  <div className="bg-muted/30 shrink-0 border-t p-4">
-                    <div className="text-muted-foreground flex items-center justify-center gap-2 py-2">
+                  <div className="shrink-0 border-t bg-muted/30 p-4">
+                    <div className="flex items-center justify-center gap-2 py-2 text-muted-foreground">
                       <XCircle className="h-4 w-4" />
                       <span className="text-sm font-medium">This conversation has been closed</span>
                     </div>
@@ -1361,12 +1361,12 @@ function AdminChatPage() {
               </CardContent>
             </>
           ) : (
-            <div className="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-3 p-12">
-              <div className="bg-muted/50 rounded-full p-6">
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-12 text-muted-foreground">
+              <div className="rounded-full bg-muted/50 p-6">
                 <MessageSquare className="h-12 w-12 opacity-40" />
               </div>
               <div className="space-y-1 text-center">
-                <p className="text-foreground text-lg font-semibold">Select a conversation</p>
+                <p className="text-lg font-semibold text-foreground">Select a conversation</p>
                 <p className="text-sm">Choose a conversation from the list to view and respond to messages</p>
               </div>
             </div>

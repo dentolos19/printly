@@ -277,7 +277,7 @@ function ProductsPage() {
         <CardContent>
           <div className="flex flex-wrap gap-4">
             <div className="relative min-w-[200px] flex-1">
-              <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="pl-9"
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -368,7 +368,7 @@ function ProductsPage() {
                 ))
               ) : filteredProducts.length === 0 ? (
                 <TableRow>
-                  <TableCell className="text-muted-foreground h-24 text-center" colSpan={7}>
+                  <TableCell className="h-24 text-center text-muted-foreground" colSpan={7}>
                     No products found
                   </TableCell>
                 </TableRow>

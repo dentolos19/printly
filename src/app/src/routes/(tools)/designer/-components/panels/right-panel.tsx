@@ -201,7 +201,7 @@ export function RightPanel({ className }: RightPanelProps) {
       <ScrollArea className={"h-0 flex-1"}>
         {/* Layers Section */}
         <Collapsible onOpenChange={setLayersOpen} open={layersOpen}>
-          <CollapsibleTrigger className={"hover:bg-accent flex w-full items-center justify-between px-3 py-2"}>
+          <CollapsibleTrigger className={"flex w-full items-center justify-between px-3 py-2 hover:bg-accent"}>
             <div className={"flex items-center gap-2"}>
               <Layers className={"h-4 w-4"} />
               <span className={"text-sm font-medium"}>Layers</span>
@@ -217,7 +217,7 @@ export function RightPanel({ className }: RightPanelProps) {
 
         {/* Properties Section */}
         <Collapsible onOpenChange={setPropertiesOpen} open={propertiesOpen}>
-          <CollapsibleTrigger className={"hover:bg-accent flex w-full items-center justify-between px-3 py-2"}>
+          <CollapsibleTrigger className={"flex w-full items-center justify-between px-3 py-2 hover:bg-accent"}>
             <span className={"text-sm font-medium"}>Properties</span>
             {propertiesOpen ? <ChevronDown className={"h-4 w-4"} /> : <ChevronRight className={"h-4 w-4"} />}
           </CollapsibleTrigger>
@@ -230,7 +230,7 @@ export function RightPanel({ className }: RightPanelProps) {
 
         {/* Adjustments Section */}
         <Collapsible onOpenChange={setAdjustmentsOpen} open={adjustmentsOpen}>
-          <CollapsibleTrigger className={"hover:bg-accent flex w-full items-center justify-between px-3 py-2"}>
+          <CollapsibleTrigger className={"flex w-full items-center justify-between px-3 py-2 hover:bg-accent"}>
             <span className={"text-sm font-medium"}>Adjustments</span>
             {adjustmentsOpen ? <ChevronDown className={"h-4 w-4"} /> : <ChevronRight className={"h-4 w-4"} />}
           </CollapsibleTrigger>
@@ -402,9 +402,9 @@ function LayersSection() {
   if (layers.length === 0) {
     return (
       <div className={"flex flex-col items-center justify-center py-8 text-center"}>
-        <Layers className={"text-muted-foreground/50 h-10 w-10"} />
-        <p className={"text-muted-foreground mt-2 text-sm"}>No layers yet</p>
-        <p className={"text-muted-foreground text-xs"}>Add elements to see them here</p>
+        <Layers className={"h-10 w-10 text-muted-foreground/50"} />
+        <p className={"mt-2 text-sm text-muted-foreground"}>No layers yet</p>
+        <p className={"text-xs text-muted-foreground"}>Add elements to see them here</p>
       </div>
     );
   }
@@ -457,7 +457,7 @@ function LayersSection() {
                 "group flex cursor-pointer items-center gap-2 px-3 py-1.5",
                 "transition-colors hover:bg-accent",
                 selected && "bg-accent",
-                dragOverIndex === index && "border-primary border-t-2",
+                dragOverIndex === index && "border-t-2 border-primary",
                 draggedIndex === index && "opacity-50",
               )}
               draggable
@@ -469,23 +469,23 @@ function LayersSection() {
               onDragStart={(e) => handleDragStart(e, index)}
               onDrop={(e) => handleDrop(e, index)}
             >
-              <GripVertical className={"text-muted-foreground h-3 w-3 cursor-grab opacity-0 group-hover:opacity-100"} />
+              <GripVertical className={"h-3 w-3 cursor-grab text-muted-foreground opacity-0 group-hover:opacity-100"} />
 
               {/* Visibility toggle */}
               <button
-                className={"hover:bg-muted rounded p-0.5"}
+                className={"rounded p-0.5 hover:bg-muted"}
                 onClick={(e) => handleVisibilityToggle(layer, e)}
                 type={"button"}
               >
                 {layer.visible ? (
-                  <Eye className={"text-muted-foreground h-3.5 w-3.5"} />
+                  <Eye className={"h-3.5 w-3.5 text-muted-foreground"} />
                 ) : (
-                  <EyeOff className={"text-muted-foreground h-3.5 w-3.5"} />
+                  <EyeOff className={"h-3.5 w-3.5 text-muted-foreground"} />
                 )}
               </button>
 
               {/* Layer icon and name */}
-              <Icon className={"text-muted-foreground h-4 w-4"} />
+              <Icon className={"h-4 w-4 text-muted-foreground"} />
               {editingLayerId === layer.id ? (
                 <Input
                   autoFocus
@@ -519,14 +519,14 @@ function LayersSection() {
 
               {/* Lock toggle */}
               <button
-                className={"hover:bg-muted rounded p-0.5 opacity-0 group-hover:opacity-100"}
+                className={"rounded p-0.5 opacity-0 group-hover:opacity-100 hover:bg-muted"}
                 onClick={(e) => handleLockToggle(layer, e)}
                 type={"button"}
               >
                 {layer.locked ? (
-                  <Lock className={"text-muted-foreground h-3.5 w-3.5"} />
+                  <Lock className={"h-3.5 w-3.5 text-muted-foreground"} />
                 ) : (
-                  <Unlock className={"text-muted-foreground h-3.5 w-3.5"} />
+                  <Unlock className={"h-3.5 w-3.5 text-muted-foreground"} />
                 )}
               </button>
             </div>
@@ -738,9 +738,9 @@ function PropertiesSection() {
   if (!selectedObject || !properties) {
     return (
       <div className={"flex flex-col items-center justify-center py-8 text-center"}>
-        <Square className={"text-muted-foreground/50 h-10 w-10"} />
-        <p className={"text-muted-foreground mt-2 text-sm"}>No selection</p>
-        <p className={"text-muted-foreground text-xs"}>Select an element to edit</p>
+        <Square className={"h-10 w-10 text-muted-foreground/50"} />
+        <p className={"mt-2 text-sm text-muted-foreground"}>No selection</p>
+        <p className={"text-xs text-muted-foreground"}>Select an element to edit</p>
       </div>
     );
   }
@@ -759,12 +759,12 @@ function PropertiesSection() {
     <div className={"flex flex-col gap-4 p-3"}>
       {/* General Properties */}
       <div className={"flex flex-col gap-4"}>
-        <Label className={"text-muted-foreground text-xs font-semibold tracking-wide uppercase"}>General</Label>
+        <Label className={"text-xs font-semibold tracking-wide text-muted-foreground uppercase"}>General</Label>
 
         {/* Position */}
         <div className={"grid grid-cols-2 gap-2"}>
           <div className={"flex flex-col gap-1"}>
-            <Label className={"text-muted-foreground text-xs"}>X</Label>
+            <Label className={"text-xs text-muted-foreground"}>X</Label>
             <Input
               className={"h-8"}
               onBlur={handlePropertyBlur}
@@ -774,7 +774,7 @@ function PropertiesSection() {
             />
           </div>
           <div className={"flex flex-col gap-1"}>
-            <Label className={"text-muted-foreground text-xs"}>Y</Label>
+            <Label className={"text-xs text-muted-foreground"}>Y</Label>
             <Input
               className={"h-8"}
               onBlur={handlePropertyBlur}
@@ -788,7 +788,7 @@ function PropertiesSection() {
         {/* Size */}
         <div className={"grid grid-cols-2 gap-2"}>
           <div className={"flex flex-col gap-1"}>
-            <Label className={"text-muted-foreground text-xs"}>Width</Label>
+            <Label className={"text-xs text-muted-foreground"}>Width</Label>
             <Input
               className={"h-8"}
               onBlur={handlePropertyBlur}
@@ -798,7 +798,7 @@ function PropertiesSection() {
             />
           </div>
           <div className={"flex flex-col gap-1"}>
-            <Label className={"text-muted-foreground text-xs"}>Height</Label>
+            <Label className={"text-xs text-muted-foreground"}>Height</Label>
             <Input
               className={"h-8"}
               onBlur={handlePropertyBlur}
@@ -812,8 +812,8 @@ function PropertiesSection() {
         {/* Rotation */}
         <div className={"flex flex-col gap-2"}>
           <div className={"flex items-center justify-between"}>
-            <Label className={"text-muted-foreground text-xs"}>Rotation</Label>
-            <span className={"text-muted-foreground text-xs"}>{properties.rotation}°</span>
+            <Label className={"text-xs text-muted-foreground"}>Rotation</Label>
+            <span className={"text-xs text-muted-foreground"}>{properties.rotation}°</span>
           </div>
           <Slider
             max={180}
@@ -852,8 +852,8 @@ function PropertiesSection() {
         {/* Opacity */}
         <div className={"flex flex-col gap-2"}>
           <div className={"flex items-center justify-between"}>
-            <Label className={"text-muted-foreground text-xs"}>Opacity</Label>
-            <span className={"text-muted-foreground text-xs"}>{properties.opacity}%</span>
+            <Label className={"text-xs text-muted-foreground"}>Opacity</Label>
+            <span className={"text-xs text-muted-foreground"}>{properties.opacity}%</span>
           </div>
           <Slider
             max={100}
@@ -867,7 +867,7 @@ function PropertiesSection() {
 
         {/* Blend Mode */}
         <div className={"flex flex-col gap-2"}>
-          <Label className={"text-muted-foreground text-xs"}>Blend Mode</Label>
+          <Label className={"text-xs text-muted-foreground"}>Blend Mode</Label>
           <Select
             onValueChange={(value) => {
               handlePropertyChange("blendMode", value);
@@ -894,7 +894,7 @@ function PropertiesSection() {
         <>
           <Separator />
           <div className={"flex flex-col gap-4"}>
-            <Label className={"text-muted-foreground text-xs font-semibold tracking-wide uppercase"}>Typography</Label>
+            <Label className={"text-xs font-semibold tracking-wide text-muted-foreground uppercase"}>Typography</Label>
 
             {/* Text Color */}
             <ColorPicker
@@ -905,7 +905,7 @@ function PropertiesSection() {
 
             {/* Font Family */}
             <div className={"flex flex-col gap-2"}>
-              <Label className={"text-muted-foreground text-xs"}>Font Family</Label>
+              <Label className={"text-xs text-muted-foreground"}>Font Family</Label>
               <Select
                 onValueChange={(value) => {
                   handlePropertyChange("fontFamily", value);
@@ -929,8 +929,8 @@ function PropertiesSection() {
             {/* Font Size */}
             <div className={"flex flex-col gap-2"}>
               <div className={"flex items-center justify-between"}>
-                <Label className={"text-muted-foreground text-xs"}>Font Size</Label>
-                <span className={"text-muted-foreground text-xs"}>{properties.fontSize}px</span>
+                <Label className={"text-xs text-muted-foreground"}>Font Size</Label>
+                <span className={"text-xs text-muted-foreground"}>{properties.fontSize}px</span>
               </div>
               <Slider
                 max={200}
@@ -944,7 +944,7 @@ function PropertiesSection() {
 
             {/* Font Weight */}
             <div className={"flex flex-col gap-2"}>
-              <Label className={"text-muted-foreground text-xs"}>Font Weight</Label>
+              <Label className={"text-xs text-muted-foreground"}>Font Weight</Label>
               <Select
                 onValueChange={(value) => {
                   handlePropertyChange("fontWeight", value);
@@ -967,7 +967,7 @@ function PropertiesSection() {
 
             {/* Text Alignment */}
             <div className={"flex flex-col gap-2"}>
-              <Label className={"text-muted-foreground text-xs"}>Alignment</Label>
+              <Label className={"text-xs text-muted-foreground"}>Alignment</Label>
               <ToggleGroup
                 className={"justify-start"}
                 onValueChange={(value) => {
@@ -996,7 +996,7 @@ function PropertiesSection() {
 
             {/* Text Style */}
             <div className={"flex flex-col gap-2"}>
-              <Label className={"text-muted-foreground text-xs"}>Style</Label>
+              <Label className={"text-xs text-muted-foreground"}>Style</Label>
               <div className={"flex items-center gap-2"}>
                 <Button
                   className={"h-8 flex-1"}
@@ -1040,8 +1040,8 @@ function PropertiesSection() {
             {/* Line Height */}
             <div className={"flex flex-col gap-2"}>
               <div className={"flex items-center justify-between"}>
-                <Label className={"text-muted-foreground text-xs"}>Line Height</Label>
-                <span className={"text-muted-foreground text-xs"}>{properties.lineHeight?.toFixed(2)}</span>
+                <Label className={"text-xs text-muted-foreground"}>Line Height</Label>
+                <span className={"text-xs text-muted-foreground"}>{properties.lineHeight?.toFixed(2)}</span>
               </div>
               <Slider
                 max={3}
@@ -1056,8 +1056,8 @@ function PropertiesSection() {
             {/* Letter Spacing */}
             <div className={"flex flex-col gap-2"}>
               <div className={"flex items-center justify-between"}>
-                <Label className={"text-muted-foreground text-xs"}>Letter Spacing</Label>
-                <span className={"text-muted-foreground text-xs"}>{properties.charSpacing}</span>
+                <Label className={"text-xs text-muted-foreground"}>Letter Spacing</Label>
+                <span className={"text-xs text-muted-foreground"}>{properties.charSpacing}</span>
               </div>
               <Slider
                 max={800}
@@ -1077,7 +1077,7 @@ function PropertiesSection() {
         <>
           <Separator />
           <div className={"flex flex-col gap-4"}>
-            <Label className={"text-muted-foreground text-xs font-semibold tracking-wide uppercase"}>
+            <Label className={"text-xs font-semibold tracking-wide text-muted-foreground uppercase"}>
               {isLine ? "Line" : "Shape"}
             </Label>
 
@@ -1100,8 +1100,8 @@ function PropertiesSection() {
             {/* Stroke Width */}
             <div className={"flex flex-col gap-2"}>
               <div className={"flex items-center justify-between"}>
-                <Label className={"text-muted-foreground text-xs"}>Stroke Width</Label>
-                <span className={"text-muted-foreground text-xs"}>{properties.strokeWidth}px</span>
+                <Label className={"text-xs text-muted-foreground"}>Stroke Width</Label>
+                <span className={"text-xs text-muted-foreground"}>{properties.strokeWidth}px</span>
               </div>
               <Slider
                 max={20}
@@ -1115,7 +1115,7 @@ function PropertiesSection() {
 
             {/* Stroke Style */}
             <div className={"flex flex-col gap-2"}>
-              <Label className={"text-muted-foreground text-xs"}>Stroke Style</Label>
+              <Label className={"text-xs text-muted-foreground"}>Stroke Style</Label>
               <Select
                 onValueChange={handleStrokeDashChange}
                 value={
@@ -1141,8 +1141,8 @@ function PropertiesSection() {
             {isRect && (
               <div className={"flex flex-col gap-2"}>
                 <div className={"flex items-center justify-between"}>
-                  <Label className={"text-muted-foreground text-xs"}>Corner Radius</Label>
-                  <span className={"text-muted-foreground text-xs"}>{properties.rx}px</span>
+                  <Label className={"text-xs text-muted-foreground"}>Corner Radius</Label>
+                  <span className={"text-xs text-muted-foreground"}>{properties.rx}px</span>
                 </div>
                 <Slider
                   max={100}
@@ -1164,7 +1164,7 @@ function PropertiesSection() {
       {/* Shadow Effects */}
       <Separator />
       <div className={"flex flex-col gap-4"}>
-        <Label className={"text-muted-foreground text-xs font-semibold tracking-wide uppercase"}>Shadow</Label>
+        <Label className={"text-xs font-semibold tracking-wide text-muted-foreground uppercase"}>Shadow</Label>
 
         {/* Shadow Color */}
         <ColorPicker
@@ -1176,8 +1176,8 @@ function PropertiesSection() {
         {/* Shadow Blur */}
         <div className={"flex flex-col gap-2"}>
           <div className={"flex items-center justify-between"}>
-            <Label className={"text-muted-foreground text-xs"}>Blur</Label>
-            <span className={"text-muted-foreground text-xs"}>{properties.shadowBlur}px</span>
+            <Label className={"text-xs text-muted-foreground"}>Blur</Label>
+            <span className={"text-xs text-muted-foreground"}>{properties.shadowBlur}px</span>
           </div>
           <Slider
             max={50}
@@ -1192,7 +1192,7 @@ function PropertiesSection() {
         {/* Shadow Offset */}
         <div className={"grid grid-cols-2 gap-2"}>
           <div className={"flex flex-col gap-1"}>
-            <Label className={"text-muted-foreground text-xs"}>Offset X</Label>
+            <Label className={"text-xs text-muted-foreground"}>Offset X</Label>
             <Input
               className={"h-8"}
               onBlur={handlePropertyBlur}
@@ -1202,7 +1202,7 @@ function PropertiesSection() {
             />
           </div>
           <div className={"flex flex-col gap-1"}>
-            <Label className={"text-muted-foreground text-xs"}>Offset Y</Label>
+            <Label className={"text-xs text-muted-foreground"}>Offset Y</Label>
             <Input
               className={"h-8"}
               onBlur={handlePropertyBlur}
@@ -1363,9 +1363,9 @@ function AdjustmentsSection() {
   if (!selectedObject) {
     return (
       <div className={"flex flex-col items-center justify-center py-8 text-center"}>
-        <AlertTriangle className={"text-muted-foreground/50 h-10 w-10"} />
-        <p className={"text-muted-foreground mt-2 text-sm"}>No selection</p>
-        <p className={"text-muted-foreground text-xs"}>Select an image to adjust</p>
+        <AlertTriangle className={"h-10 w-10 text-muted-foreground/50"} />
+        <p className={"mt-2 text-sm text-muted-foreground"}>No selection</p>
+        <p className={"text-xs text-muted-foreground"}>Select an image to adjust</p>
       </div>
     );
   }
@@ -1374,9 +1374,9 @@ function AdjustmentsSection() {
   if (selectedObject.type !== "image") {
     return (
       <div className={"flex flex-col items-center justify-center py-8 text-center"}>
-        <Image className={"text-muted-foreground/50 h-10 w-10"} />
-        <p className={"text-muted-foreground mt-2 text-sm"}>Image adjustments only</p>
-        <p className={"text-muted-foreground text-xs"}>Select an image to see adjustments</p>
+        <Image className={"h-10 w-10 text-muted-foreground/50"} />
+        <p className={"mt-2 text-sm text-muted-foreground"}>Image adjustments only</p>
+        <p className={"text-xs text-muted-foreground"}>Select an image to see adjustments</p>
       </div>
     );
   }
@@ -1412,8 +1412,8 @@ function AdjustmentsSection() {
       {/* Brightness */}
       <div className={"flex flex-col gap-2"}>
         <div className={"flex items-center justify-between"}>
-          <Label className={"text-muted-foreground text-xs"}>Brightness</Label>
-          <span className={"text-muted-foreground text-xs"}>
+          <Label className={"text-xs text-muted-foreground"}>Brightness</Label>
+          <span className={"text-xs text-muted-foreground"}>
             {filters.brightness > 0 ? "+" : ""}
             {filters.brightness}
           </span>
@@ -1431,8 +1431,8 @@ function AdjustmentsSection() {
       {/* Contrast */}
       <div className={"flex flex-col gap-2"}>
         <div className={"flex items-center justify-between"}>
-          <Label className={"text-muted-foreground text-xs"}>Contrast</Label>
-          <span className={"text-muted-foreground text-xs"}>
+          <Label className={"text-xs text-muted-foreground"}>Contrast</Label>
+          <span className={"text-xs text-muted-foreground"}>
             {filters.contrast > 0 ? "+" : ""}
             {filters.contrast}
           </span>
@@ -1450,8 +1450,8 @@ function AdjustmentsSection() {
       {/* Saturation */}
       <div className={"flex flex-col gap-2"}>
         <div className={"flex items-center justify-between"}>
-          <Label className={"text-muted-foreground text-xs"}>Saturation</Label>
-          <span className={"text-muted-foreground text-xs"}>
+          <Label className={"text-xs text-muted-foreground"}>Saturation</Label>
+          <span className={"text-xs text-muted-foreground"}>
             {filters.saturation > 0 ? "+" : ""}
             {filters.saturation}
           </span>
@@ -1469,8 +1469,8 @@ function AdjustmentsSection() {
       {/* Blur */}
       <div className={"flex flex-col gap-2"}>
         <div className={"flex items-center justify-between"}>
-          <Label className={"text-muted-foreground text-xs"}>Blur</Label>
-          <span className={"text-muted-foreground text-xs"}>{filters.blur.toFixed(1)}</span>
+          <Label className={"text-xs text-muted-foreground"}>Blur</Label>
+          <span className={"text-xs text-muted-foreground"}>{filters.blur.toFixed(1)}</span>
         </div>
         <Slider
           max={1}
@@ -1485,8 +1485,8 @@ function AdjustmentsSection() {
       {/* Hue Rotation */}
       <div className={"flex flex-col gap-2"}>
         <div className={"flex items-center justify-between"}>
-          <Label className={"text-muted-foreground text-xs"}>Hue</Label>
-          <span className={"text-muted-foreground text-xs"}>{filters.hue}°</span>
+          <Label className={"text-xs text-muted-foreground"}>Hue</Label>
+          <span className={"text-xs text-muted-foreground"}>{filters.hue}°</span>
         </div>
         <Slider
           max={360}
@@ -1500,7 +1500,7 @@ function AdjustmentsSection() {
 
       {/* Grayscale */}
       <div className={"flex items-center justify-between"}>
-        <Label className={"text-muted-foreground text-xs"}>Grayscale</Label>
+        <Label className={"text-xs text-muted-foreground"}>Grayscale</Label>
         <input
           checked={filters.grayscale}
           className={"h-4 w-4"}

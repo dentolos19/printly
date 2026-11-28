@@ -89,7 +89,7 @@ export function VoiceMessagePlayer({ url, duration, className }: VoiceMessagePla
           step={0.1}
           value={[currentTime]}
         />
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {formatDuration(currentTime)} / {formatDuration(duration)}
         </span>
       </div>

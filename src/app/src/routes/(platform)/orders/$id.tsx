@@ -72,7 +72,7 @@ function OrderItemCard({ item }: { item: OrderItemResponse }) {
   const hasCustomization = item.customizationPrice > 0;
 
   return (
-    <div className="bg-card flex gap-4 rounded-xl border p-4 shadow-sm transition-shadow hover:shadow-md">
+    <div className="flex gap-4 rounded-xl border bg-card p-4 shadow-sm transition-shadow hover:shadow-md">
       {/* Product Image */}
       <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800">
         {item.productImageUrl ? (
@@ -83,7 +83,7 @@ function OrderItemCard({ item }: { item: OrderItemResponse }) {
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center">
-            <Package className="text-muted-foreground h-12 w-12" />
+            <Package className="h-12 w-12 text-muted-foreground" />
           </div>
         )}
       </div>
@@ -92,10 +92,10 @@ function OrderItemCard({ item }: { item: OrderItemResponse }) {
         {/* Product Info */}
         <div>
           <h3 className="text-lg font-semibold">{item.productName}</h3>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {ProductSizeLabels[item.size as keyof typeof ProductSizeLabels]} • {item.color}
           </p>
-          <p className="text-muted-foreground mt-1 text-sm">Qty: {item.quantity}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Qty: {item.quantity}</p>
         </div>
 
         {/* Imprint Badge & View Design CTA */}
@@ -120,7 +120,7 @@ function OrderItemCard({ item }: { item: OrderItemResponse }) {
 
         {/* Price */}
         <div className="mt-2 flex items-end justify-between">
-          <div className="text-muted-foreground text-sm">
+          <div className="text-sm text-muted-foreground">
             ${item.unitPrice.toFixed(2)} × {item.quantity}
             {hasCustomization && (
               <span className="text-blue-600 dark:text-blue-400"> + ${item.customizationPrice.toFixed(2)} custom</span>
@@ -196,7 +196,7 @@ function RefundRequestDialog({
               type="number"
               value={amount}
             />
-            <p className="text-muted-foreground text-xs">Maximum: ${order.totalAmount.toFixed(2)}</p>
+            <p className="text-xs text-muted-foreground">Maximum: ${order.totalAmount.toFixed(2)}</p>
           </div>
 
           <div className="space-y-2">
@@ -293,7 +293,7 @@ function OrderDetailsPage() {
 
   if (loading) {
     return (
-      <div className="bg-background min-h-screen p-6">
+      <div className="min-h-screen bg-background p-6">
         <div className="mx-auto max-w-7xl space-y-6">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-32 w-full" />
@@ -311,11 +311,11 @@ function OrderDetailsPage() {
 
   if (!order) {
     return (
-      <div className="bg-background flex min-h-screen items-center justify-center p-6">
+      <div className="flex min-h-screen items-center justify-center bg-background p-6">
         <div className="text-center">
-          <Package className="text-muted-foreground mx-auto mb-4 h-16 w-16" />
+          <Package className="mx-auto mb-4 h-16 w-16 text-muted-foreground" />
           <h2 className="mb-2 text-2xl font-bold">Order not found</h2>
-          <p className="text-muted-foreground mb-6">
+          <p className="mb-6 text-muted-foreground">
             The order you&apos;re looking for doesn&apos;t exist or you don&apos;t have permission to view it.
           </p>
           <Button asChild>
@@ -342,9 +342,9 @@ function OrderDetailsPage() {
   const customizationTotal = order.items.reduce((sum, item) => sum + item.customizationPrice * item.quantity, 0);
 
   return (
-    <div className="bg-background min-h-screen">
+    <div className="min-h-screen bg-background">
       {/* Header */}
-      <div className="bg-card border-b">
+      <div className="border-b bg-card">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-4">
             <Button asChild size="icon" variant="ghost">
@@ -359,7 +359,7 @@ function OrderDetailsPage() {
                   {OrderStatusLabels[order.status]}
                 </Badge>
               </div>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">
                 Placed on{" "}
                 {new Date(order.createdAt).toLocaleDateString("en-US", {
                   year: "numeric",
@@ -381,7 +381,7 @@ function OrderDetailsPage() {
       </div>
 
       {/* Order Progress */}
-      <div className="bg-card border-b py-6">
+      <div className="border-b bg-card py-6">
         <div className="mx-auto max-w-7xl px-6">
           <OrderProgressTracker status={order.status} />
         </div>
@@ -481,20 +481,20 @@ function OrderDetailsPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center gap-3">
-                  <div className="bg-primary/10 rounded-full p-2">
-                    <Package className="text-primary h-4 w-4" />
+                  <div className="rounded-full bg-primary/10 p-2">
+                    <Package className="h-4 w-4 text-primary" />
                   </div>
                   <div>
-                    <p className="text-muted-foreground text-xs">Order Number</p>
+                    <p className="text-xs text-muted-foreground">Order Number</p>
                     <p className="font-mono font-medium">#{order.id.slice(0, 8)}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="bg-primary/10 rounded-full p-2">
-                    <Calendar className="text-primary h-4 w-4" />
+                  <div className="rounded-full bg-primary/10 p-2">
+                    <Calendar className="h-4 w-4 text-primary" />
                   </div>
                   <div>
-                    <p className="text-muted-foreground text-xs">Order Date</p>
+                    <p className="text-xs text-muted-foreground">Order Date</p>
                     <p className="font-medium">
                       {new Date(order.createdAt).toLocaleDateString("en-US", {
                         year: "numeric",
@@ -505,11 +505,11 @@ function OrderDetailsPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="bg-primary/10 rounded-full p-2">
-                    <StatusIcon className="text-primary h-4 w-4" />
+                  <div className="rounded-full bg-primary/10 p-2">
+                    <StatusIcon className="h-4 w-4 text-primary" />
                   </div>
                   <div>
-                    <p className="text-muted-foreground text-xs">Status</p>
+                    <p className="text-xs text-muted-foreground">Status</p>
                     <p className="font-medium">{OrderStatusLabels[order.status]}</p>
                   </div>
                 </div>
@@ -521,7 +521,7 @@ function OrderDetailsPage() {
               <Card>
                 <CardContent className="p-4">
                   <h3 className="mb-2 font-medium">Need help?</h3>
-                  <p className="text-muted-foreground mb-4 text-sm">
+                  <p className="mb-4 text-sm text-muted-foreground">
                     If something went wrong with your order, you can request a refund.
                   </p>
                   <Button className="w-full" onClick={() => setRefundDialogOpen(true)} variant="outline">

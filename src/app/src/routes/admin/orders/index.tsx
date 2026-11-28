@@ -120,7 +120,7 @@ function UpdateStatusDialog({
           <div className="space-y-2">
             <Label>New Status</Label>
             {availableStatuses.length === 0 ? (
-              <p className="text-muted-foreground text-sm">No status changes available for this order.</p>
+              <p className="text-sm text-muted-foreground">No status changes available for this order.</p>
             ) : (
               <Select
                 onValueChange={(value) => setNewStatus(Number(value) as OrderStatus)}
@@ -218,22 +218,22 @@ function OrderDetailsDialog({
                     <div className="rounded-lg border p-3" key={item.id}>
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          <div className="bg-muted flex h-10 w-10 items-center justify-center rounded">
-                            <Package className="text-muted-foreground h-5 w-5" />
+                          <div className="flex h-10 w-10 items-center justify-center rounded bg-muted">
+                            <Package className="h-5 w-5 text-muted-foreground" />
                           </div>
                           <div>
                             <p className="font-medium">
                               {item.productName ||
                                 `${ProductSizeLabels[item.size as keyof typeof ProductSizeLabels]}, ${item.color}`}
                             </p>
-                            <p className="text-muted-foreground text-sm">
+                            <p className="text-sm text-muted-foreground">
                               {ProductSizeLabels[item.size as keyof typeof ProductSizeLabels]} • {item.color}
                             </p>
                           </div>
                         </div>
                         <div className="text-right">
                           <p className="font-medium">${item.subtotal.toFixed(2)}</p>
-                          <p className="text-muted-foreground text-sm">
+                          <p className="text-sm text-muted-foreground">
                             {item.quantity} × ${item.unitPrice.toFixed(2)}
                           </p>
                         </div>
@@ -488,7 +488,7 @@ function AdminOrdersPage() {
         <CardContent>
           <div className="flex flex-col gap-4 sm:flex-row">
             <div className="relative flex-1">
-              <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+              <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="pl-9"
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -529,7 +529,7 @@ function AdminOrdersPage() {
             <OrdersTableSkeleton />
           ) : filteredOrders.length === 0 ? (
             <div className="py-8 text-center">
-              <Package className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
+              <Package className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
               <p className="text-muted-foreground">No orders found</p>
             </div>
           ) : (

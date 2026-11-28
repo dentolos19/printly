@@ -78,7 +78,7 @@ function StatCard({
 }) {
   return (
     <Link to={href}>
-      <Card className="hover:bg-muted/50 transition-colors">
+      <Card className="transition-colors hover:bg-muted/50">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium">{title}</CardTitle>
           <Icon className={`size-4 ${color}`} />
@@ -174,7 +174,7 @@ function StatusDistributionChart({ data, loading }: { data: OrderStatusData[]; l
         {loading ? (
           <Skeleton className="h-[300px] w-full" />
         ) : filteredData.length === 0 ? (
-          <div className="text-muted-foreground flex h-[300px] items-center justify-center">No orders yet</div>
+          <div className="flex h-[300px] items-center justify-center text-muted-foreground">No orders yet</div>
         ) : (
           <ResponsiveContainer height={300} width="100%">
             <PieChart>
@@ -389,7 +389,7 @@ function Page() {
           <DialogContent className="max-h-[80vh] max-w-4xl">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <BrainCircuit className="text-primary h-5 w-5" />
+                <BrainCircuit className="h-5 w-5 text-primary" />
                 AI Sales Analysis
               </DialogTitle>
               <DialogDescription>
@@ -401,7 +401,7 @@ function Page() {
             <ScrollArea className="max-h-[60vh] pr-4">
               {loadingAiAnalysis ? (
                 <div className="space-y-4 py-4">
-                  <div className="text-muted-foreground flex items-center gap-2">
+                  <div className="flex items-center gap-2 text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" />
                     <span>Analyzing sales data, orders, inventory, and trends...</span>
                   </div>
@@ -452,7 +452,7 @@ function Page() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {inventoryCards.slice(0, 5).map((card) => (
                 <Link className="block" key={card.title} to={card.href}>
-                  <div className="hover:bg-muted/50 flex items-center gap-3 rounded-lg border p-3 transition-colors">
+                  <div className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50">
                     <card.icon className={`h-5 w-5 ${card.color}`} />
                     <div>
                       {loadingInventory ? (
@@ -460,7 +460,7 @@ function Page() {
                       ) : (
                         <p className="text-lg font-bold">{card.value}</p>
                       )}
-                      <p className="text-muted-foreground text-xs">{card.title}</p>
+                      <p className="text-xs text-muted-foreground">{card.title}</p>
                     </div>
                   </div>
                 </Link>

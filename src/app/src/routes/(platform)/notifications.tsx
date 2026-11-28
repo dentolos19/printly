@@ -228,7 +228,7 @@ function NotificationsPage() {
 
   const renderNotification = (notification: Notification, showArchive = true) => (
     <div
-      className={`hover:bg-accent cursor-pointer rounded-lg border p-4 transition-colors ${
+      className={`cursor-pointer rounded-lg border p-4 transition-colors hover:bg-accent ${
         !notification.isRead ? "border-blue-200 bg-blue-50 dark:bg-blue-950" : ""
       }`}
       key={notification.id}
@@ -240,8 +240,8 @@ function NotificationsPage() {
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="font-medium">{notification.title}</p>
-              <p className="text-muted-foreground mt-1 text-sm">{notification.message}</p>
-              <p className="text-muted-foreground mt-2 text-xs">{formatTime(notification.createdAt)}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{notification.message}</p>
+              <p className="mt-2 text-xs text-muted-foreground">{formatTime(notification.createdAt)}</p>
             </div>
             {!notification.isRead && (
               <Badge className="flex-shrink-0" variant="default">
@@ -323,7 +323,7 @@ function NotificationsPage() {
               <ScrollArea className="h-[600px]">
                 <div className="space-y-3">
                   {notifications.length === 0 ? (
-                    <div className="text-muted-foreground flex flex-col items-center justify-center py-12">
+                    <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
                       <Bell className="mb-4 size-16 opacity-50" />
                       <p>No notifications</p>
                     </div>
@@ -338,7 +338,7 @@ function NotificationsPage() {
               <ScrollArea className="h-[600px]">
                 <div className="space-y-3">
                   {archivedNotifications.length === 0 ? (
-                    <div className="text-muted-foreground flex flex-col items-center justify-center py-12">
+                    <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
                       <ArchiveIcon className="mb-4 size-16 opacity-50" />
                       <p>No archived notifications</p>
                     </div>

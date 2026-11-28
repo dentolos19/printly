@@ -1,9 +1,13 @@
 *.d.ts
+*.iml
+*.suo
 *.tsbuildinfo
+*.user
 .DS_Store
 .cloudflare/
 .env*
 .idea/
+.playwright-cli/
 .tanstack/
 .tmp/
 .vs/
@@ -11,10 +15,14 @@
 /src/routeTree.gen.ts
 Desktop.ini
 Thumbs.db
+bin/
 build/
+coverage/
 dist/
 node_modules/
+obj/
 out/
+packages/
 
 !.env*.template
 !.gitkeep

@@ -13,9 +13,9 @@ interface EmptyStateProps {
 export function EmptyState({ icon: Icon, title, description, actionLabel, onAction }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center py-12">
-      {Icon && <Icon className="text-muted-foreground h-12 w-12" />}
-      <p className="text-muted-foreground mt-4">{title}</p>
-      {description && <p className="text-muted-foreground text-sm">{description}</p>}
+      {Icon && <Icon className="h-12 w-12 text-muted-foreground" />}
+      <p className="mt-4 text-muted-foreground">{title}</p>
+      {description && <p className="text-sm text-muted-foreground">{description}</p>}
       {actionLabel && onAction && (
         <Button className="mt-4" onClick={onAction}>
           <PlusIcon className="mr-2 h-4 w-4" />

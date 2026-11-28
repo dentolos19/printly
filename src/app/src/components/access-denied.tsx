@@ -18,7 +18,7 @@ export default function AccessDenied(props: ComponentProps<"div">) {
           <CardDescription>You don't have permission to access this resource.</CardDescription>
         </CardHeader>
         <CardContent className={"space-y-4"}>
-          <p className={"text-muted-foreground text-center text-sm"}>
+          <p className={"text-center text-sm text-muted-foreground"}>
             This page or resource requires authentication or special permissions. If you believe this is an error,
             please contact support.
           </p>

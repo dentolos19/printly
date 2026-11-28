@@ -103,15 +103,15 @@ export function AiMessageAssistant({ isOpen, onClose, onInsert, subject, authori
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="text-primary h-5 w-5" />
+            <Sparkles className="h-5 w-5 text-primary" />
             AI Assistant
           </DialogTitle>
-          <p className="text-muted-foreground text-sm">Draft a support message with AI help</p>
+          <p className="text-sm text-muted-foreground">Draft a support message with AI help</p>
         </DialogHeader>
 
         <div className="grid gap-4 py-2">
           {/* Context */}
-          <div className="bg-muted rounded-md px-3 py-2 text-sm">
+          <div className="rounded-md bg-muted px-3 py-2 text-sm">
             <span className="text-muted-foreground">Subject:</span> <span className="font-medium">{subject}</span>
           </div>
 
@@ -119,7 +119,7 @@ export function AiMessageAssistant({ isOpen, onClose, onInsert, subject, authori
           <div className="grid gap-2">
             <Label htmlFor="ai-draft">Your message</Label>
             <div className="flex gap-2">
-              <Sparkles className="text-primary/40 mt-2.5 h-4 w-4 shrink-0" />
+              <Sparkles className="mt-2.5 h-4 w-4 shrink-0 text-primary/40" />
               <Textarea
                 className="border-primary/20 focus-visible:ring-primary/30"
                 disabled={isGenerating}
@@ -139,12 +139,12 @@ export function AiMessageAssistant({ isOpen, onClose, onInsert, subject, authori
           </Button>
 
           {/* Error */}
-          {error && <p className="text-destructive text-sm">{error}</p>}
+          {error && <p className="text-sm text-destructive">{error}</p>}
 
           {/* Refinement section — only after first generation */}
           {hasGenerated && (
             <div className="grid gap-2">
-              <Label className="text-muted-foreground text-sm" htmlFor="ai-refine">
+              <Label className="text-sm text-muted-foreground" htmlFor="ai-refine">
                 Want to refine? Provide additional instructions:
               </Label>
               <div className="flex gap-2">

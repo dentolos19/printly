@@ -49,7 +49,7 @@ export function ProductsSection() {
       {loading ? (
         <ProductsSkeleton />
       ) : products.length === 0 ? (
-        <div className="text-muted-foreground py-12 text-center">
+        <div className="py-12 text-center text-muted-foreground">
           <Package className="mx-auto mb-4 h-12 w-12" />
           <p className="text-lg">No products available at the moment.</p>
           <p className="text-sm">Check back soon!</p>

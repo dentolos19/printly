@@ -18,11 +18,11 @@ export default function ErrorOccurred({ error, ...props }: ComponentProps<"div">
           <CardDescription>An unexpected error occurred.</CardDescription>
         </CardHeader>
         <CardContent className={"space-y-4"}>
-          <p className={"text-muted-foreground text-center text-sm"}>
+          <p className={"text-center text-sm text-muted-foreground"}>
             Something went wrong while processing your request. Please try again or contact support if the issue
             persists.
           </p>
-          <div className={"bg-muted rounded-md p-3"}>
+          <div className={"rounded-md bg-muted p-3"}>
             <p className={"font-mono text-sm leading-relaxed"}>{error.message}</p>
           </div>
           <div className={"flex flex-col gap-2 sm:flex-row"}>

@@ -114,9 +114,9 @@ const ModelPreview = forwardRef<ModelPreviewHandle, ModelPreviewProps>(function 
   return (
     <div className="relative aspect-square w-full overflow-hidden rounded-lg border">
       {hasError ? (
-        <div className="text-destructive flex h-full w-full flex-col items-center justify-center text-center">
+        <div className="flex h-full w-full flex-col items-center justify-center text-center text-destructive">
           <p className="text-sm font-medium">Failed to load 3D model</p>
-          <p className="text-muted-foreground text-xs">The file may be corrupted or in an unsupported format.</p>
+          <p className="text-xs text-muted-foreground">The file may be corrupted or in an unsupported format.</p>
         </div>
       ) : (
         <>
@@ -144,7 +144,7 @@ const ModelPreview = forwardRef<ModelPreviewHandle, ModelPreviewProps>(function 
           </Canvas>
           {!loaded && !hasError && (
             <div className="absolute inset-0 flex items-center justify-center">
-              <div className="border-primary h-6 w-6 animate-spin rounded-full border-2 border-t-transparent" />
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
             </div>
           )}
         </>

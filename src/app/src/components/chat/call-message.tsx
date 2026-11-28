@@ -220,20 +220,20 @@ function AiCallNotesDialog({
 
         {isLoading ? (
           <div className="flex flex-col items-center justify-center gap-3 py-12">
-            <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
-            <p className="text-muted-foreground text-sm">Generating call notes...</p>
-            <p className="text-muted-foreground text-xs">This may take a moment on first use</p>
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">Generating call notes...</p>
+            <p className="text-xs text-muted-foreground">This may take a moment on first use</p>
           </div>
         ) : error ? (
           <div className="py-8 text-center">
-            <p className="text-destructive text-sm">{error}</p>
+            <p className="text-sm text-destructive">{error}</p>
           </div>
         ) : (
           <ScrollArea className="max-h-[60vh]">
             <div className="space-y-4 pr-4">
               {/* Notes section */}
               <div>
-                <h4 className="text-muted-foreground mb-2 text-sm font-semibold tracking-wide uppercase">Notes</h4>
+                <h4 className="mb-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase">Notes</h4>
                 <div className="text-sm leading-relaxed whitespace-pre-wrap">{notes}</div>
               </div>
 
@@ -241,19 +241,19 @@ function AiCallNotesDialog({
               {transcript && (
                 <div className="border-t pt-4 pb-4">
                   <button
-                    className="text-muted-foreground hover:text-foreground flex w-full items-center justify-between text-sm font-semibold tracking-wide uppercase transition-colors"
+                    className="flex w-full items-center justify-between text-sm font-semibold tracking-wide text-muted-foreground uppercase transition-colors hover:text-foreground"
                     onClick={() => setShowTranscript(!showTranscript)}
                   >
                     <span>Transcript</span>
                     {showTranscript ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   </button>
                   {showTranscript && (
-                    <div className="prose prose-sm dark:prose-invert text-muted-foreground mt-3 max-w-none text-sm leading-relaxed">
+                    <div className="prose prose-sm dark:prose-invert mt-3 max-w-none text-sm leading-relaxed text-muted-foreground">
                       <ReactMarkdown
                         components={{
                           p: ({ node: _node, ...props }) => <p className="mb-2" {...props} />,
                           strong: ({ node: _node, ...props }) => (
-                            <strong className="text-foreground font-semibold" {...props} />
+                            <strong className="font-semibold text-foreground" {...props} />
                           ),
                           em: ({ node: _node, ...props }) => <em className="italic" {...props} />,
                         }}
@@ -329,7 +329,7 @@ export function CallMessage({
         <p className="font-semibold">{isVideo ? "Video Call" : "Voice Call"}</p>
 
         {/* Initiator Info */}
-        <div className="text-muted-foreground flex items-center gap-1 text-xs">
+        <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <User className="h-3 w-3" />
           <span>{wasInitiatedByCurrentUser ? "You" : initiatorDisplay} started the call</span>
         </div>
@@ -338,7 +338,7 @@ export function CallMessage({
         <div className="flex items-center gap-2">
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-medium text-xs",
+              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
               statusConfig.badgeBg,
               statusConfig.badgeText,
             )}
@@ -358,7 +358,7 @@ export function CallMessage({
 
         {/* Duration (for completed calls) */}
         {duration && (
-          <div className="text-muted-foreground flex items-center gap-1 text-xs">
+          <div className="flex items-center gap-1 text-xs text-muted-foreground">
             <Clock className="h-3 w-3" />
             <span>Duration: {duration}</span>
           </div>
@@ -412,10 +412,10 @@ export function CallMessage({
         )}
 
         {/* In call indicator */}
-        {isInCall && <div className="text-primary text-xs font-medium">You are in this call</div>}
+        {isInCall && <div className="text-xs font-medium text-primary">You are in this call</div>}
 
         {/* Timestamp */}
-        <p className="text-muted-foreground text-[10px]">{formatTime(createdAt)}</p>
+        <p className="text-[10px] text-muted-foreground">{formatTime(createdAt)}</p>
       </div>
     </div>
   );

@@ -494,7 +494,7 @@ export default function ConversationCenter() {
     return (
       <Card className="mx-auto w-full max-w-3xl">
         <CardContent className="p-6">
-          <p className="text-muted-foreground text-center">Please log in to use messaging.</p>
+          <p className="text-center text-muted-foreground">Please log in to use messaging.</p>
         </CardContent>
       </Card>
     );
@@ -543,11 +543,11 @@ export default function ConversationCenter() {
         <CardContent className="flex-1 overflow-hidden p-0">
           <ScrollArea className="h-full">
             {isLoadingConversations ? (
-              <div className="text-muted-foreground flex items-center justify-center p-6 text-sm">
+              <div className="flex items-center justify-center p-6 text-sm text-muted-foreground">
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading conversations...
               </div>
             ) : filteredConversations.length === 0 ? (
-              <div className="text-muted-foreground p-6 text-sm">No conversations yet.</div>
+              <div className="p-6 text-sm text-muted-foreground">No conversations yet.</div>
             ) : (
               <div className="divide-y">
                 {filteredConversations.map((conversation) => {
@@ -555,7 +555,7 @@ export default function ConversationCenter() {
                   const lastMessage = conversation.lastMessage?.content ?? "";
                   return (
                     <button
-                      className={`hover:bg-muted flex w-full items-start gap-3 px-4 py-3 text-left transition-colors ${selectedConversationId === conversation.id ? "bg-muted" : ""}`}
+                      className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted ${selectedConversationId === conversation.id ? "bg-muted" : ""}`}
                       key={conversation.id}
                       onClick={() => handleSelectConversation(conversation.id)}
                     >
@@ -566,12 +566,12 @@ export default function ConversationCenter() {
                         <div className="flex items-center justify-between">
                           <div className="font-semibold">{title}</div>
                           {conversation.unreadCount > 0 && (
-                            <span className="bg-primary/10 text-primary rounded-full px-2 py-1 text-xs">
+                            <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">
                               {conversation.unreadCount}
                             </span>
                           )}
                         </div>
-                        <div className="text-muted-foreground line-clamp-1 text-xs">
+                        <div className="line-clamp-1 text-xs text-muted-foreground">
                           {lastMessage || "No messages yet"}
                         </div>
                       </div>
@@ -595,7 +595,7 @@ export default function ConversationCenter() {
             </CardTitle>
           </div>
           {connectionError ? (
-            <div className="bg-destructive/10 text-destructive flex items-center gap-2 rounded-md px-3 py-2 text-sm">
+            <div className="flex items-center gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
               <WifiOff className="h-4 w-4" />
               <span className="flex-1 truncate">{connectionError}</span>
               <Button onClick={startConnection} size="sm" variant="ghost">
@@ -609,11 +609,11 @@ export default function ConversationCenter() {
             <div className="flex h-full flex-col">
               <ScrollArea className="flex-1 px-4">
                 {isLoadingMessages ? (
-                  <div className="text-muted-foreground flex items-center justify-center p-6 text-sm">
+                  <div className="flex items-center justify-center p-6 text-sm text-muted-foreground">
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading messages...
                   </div>
                 ) : messages.length === 0 ? (
-                  <div className="text-muted-foreground p-6 text-sm">No messages yet. Say hello! 👋</div>
+                  <div className="p-6 text-sm text-muted-foreground">No messages yet. Say hello! 👋</div>
                 ) : (
                   <div className="space-y-3 pb-8">
                     {messages.map((message) => {
@@ -638,13 +638,13 @@ export default function ConversationCenter() {
               </ScrollArea>
             </div>
           ) : (
-            <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 text-center">
+            <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-muted-foreground">
               <MessageCircle className="h-10 w-10" />
               <p>Select a conversation to get started.</p>
             </div>
           )}
         </CardContent>
-        <CardFooter className="bg-background border-t">
+        <CardFooter className="border-t bg-background">
           <div className="flex w-full items-center gap-2">
             <Input
               disabled={!selectedConversation || connectionState !== "connected"}
@@ -693,7 +693,7 @@ function renderConnectionStatus(state: "disconnected" | "connecting" | "connecte
       );
     default:
       return (
-        <button className="text-muted-foreground flex items-center gap-1 text-xs" onClick={reconnect}>
+        <button className="flex items-center gap-1 text-xs text-muted-foreground" onClick={reconnect}>
           <WifiOff className="h-4 w-4" /> Connect
         </button>
       );

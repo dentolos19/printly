@@ -25,8 +25,8 @@ export function FeaturesSection() {
   return (
     <section className="container mx-auto px-6 py-24 lg:px-12">
       <div className="mx-auto mb-16 max-w-2xl space-y-4 text-center">
-        <h2 className="text-foreground text-3xl font-bold tracking-tight sm:text-4xl">Why Brands Choose Printly</h2>
-        <p className="text-muted-foreground text-lg">
+        <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">Why Brands Choose Printly</h2>
+        <p className="text-lg text-muted-foreground">
           We've redefined custom printing with a focus on quality, speed, and effortless design.
         </p>
       </div>
@@ -34,7 +34,7 @@ export function FeaturesSection() {
       <div className="grid gap-8 md:grid-cols-3">
         {features.map((feature, idx) => (
           <div
-            className="group border-border bg-card hover:shadow-primary/5 relative rounded-3xl border p-8 transition-all hover:-translate-y-1 hover:shadow-2xl"
+            className="group relative rounded-3xl border border-border bg-card p-8 transition-all hover:-translate-y-1 hover:shadow-2xl hover:shadow-primary/5"
             key={idx}
           >
             <div
@@ -43,8 +43,8 @@ export function FeaturesSection() {
               <feature.icon className="size-8" />
             </div>
             <h3 className="mb-3 text-xl font-bold">{feature.title}</h3>
-            <p className="text-muted-foreground leading-relaxed">{feature.description}</p>
-            <div className="via-primary/20 absolute inset-x-0 bottom-0 h-1 bg-linear-to-r from-transparent to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
+            <p className="leading-relaxed text-muted-foreground">{feature.description}</p>
+            <div className="absolute inset-x-0 bottom-0 h-1 bg-linear-to-r from-transparent via-primary/20 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
           </div>
         ))}
       </div>

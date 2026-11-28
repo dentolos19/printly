@@ -591,8 +591,8 @@ export function ImprinterScene() {
         onDrop={handleDrop}
       >
         {isDragging && (
-          <div className="border-primary bg-primary/10 pointer-events-none absolute inset-0 z-50 flex items-center justify-center rounded-lg border-2 border-dashed">
-            <p className="text-primary text-lg font-medium">Drop image to apply as decal</p>
+          <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/10">
+            <p className="text-lg font-medium text-primary">Drop image to apply as decal</p>
           </div>
         )}
         {activeTool === "place" && (

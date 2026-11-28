@@ -174,7 +174,7 @@ function AIGeneratorPanel() {
     <div className={"flex flex-col gap-4 p-3"}>
       {/* Art Style Selection */}
       <div className={"flex flex-col gap-2"}>
-        <Label className={"text-muted-foreground text-xs font-medium tracking-wide uppercase"}>Art Style</Label>
+        <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>Art Style</Label>
         <div className={"grid grid-cols-2 gap-1.5"}>
           {ART_STYLES.map((style) => (
             <Button
@@ -194,7 +194,7 @@ function AIGeneratorPanel() {
           ))}
         </div>
         {selectedStyle && (
-          <p className={"text-muted-foreground text-xs"}>
+          <p className={"text-xs text-muted-foreground"}>
             {ART_STYLES.find((s) => s.value === selectedStyle)?.description}
           </p>
         )}
@@ -202,7 +202,7 @@ function AIGeneratorPanel() {
 
       {/* Prompt input */}
       <div className={"flex flex-col gap-2"}>
-        <Label className={"text-muted-foreground text-xs font-medium tracking-wide uppercase"}>Prompt</Label>
+        <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>Prompt</Label>
         <Textarea
           className={"min-h-20 resize-none"}
           disabled={isGenerating}
@@ -224,7 +224,7 @@ function AIGeneratorPanel() {
 
       {/* Generated results */}
       <div className={"flex flex-col gap-2"}>
-        <Label className={"text-muted-foreground text-xs font-medium tracking-wide uppercase"}>Generated Results</Label>
+        <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>Generated Results</Label>
 
         {isGenerating && (
           <div className={"grid grid-cols-2 gap-2"}>
@@ -239,7 +239,7 @@ function AIGeneratorPanel() {
               <button
                 className={cn(
                   "group relative aspect-square overflow-hidden rounded-lg border",
-                  "hover:ring-2 hover:ring-primary focus:outline-none focus:ring-2 focus:ring-primary",
+                  "hover:ring-2 hover:ring-primary focus:ring-2 focus:ring-primary focus:outline-none",
                 )}
                 key={image.id}
                 onClick={() => handleImageClick(image.url)}
@@ -272,9 +272,9 @@ function AIGeneratorPanel() {
 
         {!isGenerating && generatedImages.length === 0 && (
           <div className={"flex flex-col items-center justify-center py-8 text-center"}>
-            <Sparkles className={"text-muted-foreground/50 h-10 w-10"} />
-            <p className={"text-muted-foreground mt-2 text-sm"}>No images generated yet</p>
-            <p className={"text-muted-foreground text-xs"}>Select a style and enter a prompt</p>
+            <Sparkles className={"h-10 w-10 text-muted-foreground/50"} />
+            <p className={"mt-2 text-sm text-muted-foreground"}>No images generated yet</p>
+            <p className={"text-xs text-muted-foreground"}>Select a style and enter a prompt</p>
           </div>
         )}
       </div>
@@ -326,7 +326,7 @@ function ShapesPanel() {
 
   return (
     <div className={"flex flex-col gap-4 p-3"}>
-      <Label className={"text-muted-foreground text-xs font-medium tracking-wide uppercase"}>Basic Shapes</Label>
+      <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>Basic Shapes</Label>
       <div className={"grid grid-cols-2 gap-2"}>
         {shapes.map((shape) => (
           <Button
@@ -379,7 +379,7 @@ function StickersPanel() {
 
   return (
     <div className={"flex flex-col gap-4 p-3"}>
-      <Label className={"text-muted-foreground text-xs font-medium tracking-wide uppercase"}>Emoji Stickers</Label>
+      <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>Emoji Stickers</Label>
       <div className={"grid grid-cols-4 gap-2"}>
         {stickers.map((sticker) => (
           <Button
@@ -510,7 +510,7 @@ function AssetsPanel() {
 
         <TabsContent className={"mt-4"} value={"library"}>
           <div className={"flex flex-col gap-2"}>
-            <Label className={"text-muted-foreground text-xs font-medium tracking-wide uppercase"}>Your Assets</Label>
+            <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>Your Assets</Label>
 
             {isLoadingAssets && (
               <div className={"grid grid-cols-2 gap-2"}>
@@ -527,7 +527,7 @@ function AssetsPanel() {
                   <button
                     className={cn(
                       "group relative aspect-square overflow-hidden rounded-lg border bg-muted",
-                      "hover:ring-2 hover:ring-primary focus:outline-none focus:ring-2 focus:ring-primary",
+                      "hover:ring-2 hover:ring-primary focus:ring-2 focus:ring-primary focus:outline-none",
                     )}
                     key={asset.id}
                     onClick={() => handleAssetClick(asset.id)}
@@ -553,9 +553,9 @@ function AssetsPanel() {
 
             {!isLoadingAssets && assets.length === 0 && (
               <div className={"flex flex-col items-center justify-center py-8 text-center"}>
-                <ImageIcon className={"text-muted-foreground/50 h-10 w-10"} />
-                <p className={"text-muted-foreground mt-2 text-sm"}>No images in library</p>
-                <p className={"text-muted-foreground text-xs"}>Upload images to see them here</p>
+                <ImageIcon className={"h-10 w-10 text-muted-foreground/50"} />
+                <p className={"mt-2 text-sm text-muted-foreground"}>No images in library</p>
+                <p className={"text-xs text-muted-foreground"}>Upload images to see them here</p>
               </div>
             )}
           </div>
@@ -565,7 +565,7 @@ function AssetsPanel() {
           <div className={"flex flex-col gap-4"}>
             {/* Upload from file */}
             <div className={"flex flex-col gap-2"}>
-              <Label className={"text-muted-foreground text-xs font-medium tracking-wide uppercase"}>
+              <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>
                 Upload Image
               </Label>
               <input
@@ -590,7 +590,7 @@ function AssetsPanel() {
 
             {/* Add from URL */}
             <div className={"flex flex-col gap-2"}>
-              <Label className={"text-muted-foreground text-xs font-medium tracking-wide uppercase"}>From URL</Label>
+              <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>From URL</Label>
               <div className={"flex gap-2"}>
                 <Input
                   disabled={isUploading}

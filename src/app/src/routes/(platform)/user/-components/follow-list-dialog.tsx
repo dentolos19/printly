@@ -117,8 +117,8 @@ export function FollowListDialog({
     if (users.length === 0) {
       return (
         <div className="flex flex-col items-center justify-center gap-2 py-8">
-          <UserIcon className="text-muted-foreground h-10 w-10" />
-          <p className="text-muted-foreground text-sm">No users to show</p>
+          <UserIcon className="h-10 w-10 text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">No users to show</p>
         </div>
       );
     }
@@ -129,7 +129,7 @@ export function FollowListDialog({
           const displayName = extractUsername(user.userName);
           return (
             <button
-              className="hover:bg-muted flex items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors"
+              className="flex items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors hover:bg-muted"
               key={user.userId}
               onClick={() => {
                 onOpenChange(false);
@@ -152,7 +152,7 @@ export function FollowListDialog({
             <Button disabled={page <= 1} onClick={() => onPageChange(page - 1)} size="sm" variant="outline">
               Previous
             </Button>
-            <span className="text-muted-foreground text-sm">
+            <span className="text-sm text-muted-foreground">
               {page} / {totalPages}
             </span>
             <Button disabled={page >= totalPages} onClick={() => onPageChange(page + 1)} size="sm" variant="outline">
@@ -172,10 +172,10 @@ export function FollowListDialog({
             <Tabs onValueChange={(v) => setActiveTab(v as Tab)} value={activeTab}>
               <TabsList className="w-full">
                 <TabsTrigger className="flex-1" value="followers">
-                  Followers <span className="text-muted-foreground ml-1 text-xs">({followerCount})</span>
+                  Followers <span className="ml-1 text-xs text-muted-foreground">({followerCount})</span>
                 </TabsTrigger>
                 <TabsTrigger className="flex-1" value="following">
-                  Following <span className="text-muted-foreground ml-1 text-xs">({followingCount})</span>
+                  Following <span className="ml-1 text-xs text-muted-foreground">({followingCount})</span>
                 </TabsTrigger>
               </TabsList>
             </Tabs>

@@ -660,11 +660,11 @@ function ProductDetailPage() {
             </Button>
           </CardHeader>
           <CardContent>
-            <div className="bg-muted relative aspect-square w-full max-w-[200px] overflow-hidden rounded-lg border">
+            <div className="relative aspect-square w-full max-w-[200px] overflow-hidden rounded-lg border bg-muted">
               {product.imageUrl ? (
                 <img alt={product.name} className="absolute inset-0 size-full object-cover" src={product.imageUrl} />
               ) : (
-                <div className="text-muted-foreground flex h-full w-full flex-col items-center justify-center">
+                <div className="flex h-full w-full flex-col items-center justify-center text-muted-foreground">
                   <ImageIcon className="mb-2 size-8" />
                   <span className="text-sm">No image</span>
                 </div>
@@ -684,7 +684,7 @@ function ProductDetailPage() {
             </Button>
           </CardHeader>
           <CardContent>
-            <div className="bg-muted relative aspect-square w-full max-w-[200px] overflow-hidden rounded-lg border">
+            <div className="relative aspect-square w-full max-w-[200px] overflow-hidden rounded-lg border bg-muted">
               {product.modelPreviewUrl ? (
                 <img
                   alt={`${product.name} 3D preview`}
@@ -693,12 +693,12 @@ function ProductDetailPage() {
                 />
               ) : product.modelUrl ? (
                 <div className="flex h-full flex-col items-center justify-center text-center">
-                  <Box className="text-primary mx-auto mb-2 size-12" />
+                  <Box className="mx-auto mb-2 size-12 text-primary" />
                   <span className="text-sm font-medium">3D Model uploaded</span>
-                  <p className="text-muted-foreground mt-1 text-xs">No preview available</p>
+                  <p className="mt-1 text-xs text-muted-foreground">No preview available</p>
                 </div>
               ) : (
-                <div className="text-muted-foreground flex h-full flex-col items-center justify-center text-center">
+                <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground">
                   <Box className="mx-auto mb-2 size-8" />
                   <span className="text-sm">No 3D model</span>
                 </div>
@@ -737,7 +737,7 @@ function ProductDetailPage() {
               <Skeleton className="h-10 w-full" />
             </div>
           ) : printAreas.length === 0 ? (
-            <div className="text-muted-foreground flex flex-col items-center justify-center py-8 text-center">
+            <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
               <MapPin className="mb-2 size-8 opacity-50" />
               <p className="text-sm">No print areas configured</p>
               <p className="text-xs">Add print areas to enable design placement on this product</p>
@@ -814,7 +814,7 @@ function ProductDetailPage() {
             <TableBody>
               {product.variants.length === 0 ? (
                 <TableRow>
-                  <TableCell className="text-muted-foreground h-24 text-center" colSpan={7}>
+                  <TableCell className="h-24 text-center text-muted-foreground" colSpan={7}>
                     <Package className="mx-auto mb-2 size-8 opacity-50" />
                     No variants yet. Add one to get started.
                   </TableCell>
@@ -838,7 +838,7 @@ function ProductDetailPage() {
                             />
                           </div>
                         ) : (
-                          <div className="bg-muted text-muted-foreground flex h-12 w-12 items-center justify-center rounded-md border">
+                          <div className="flex h-12 w-12 items-center justify-center rounded-md border bg-muted text-muted-foreground">
                             <ImageIcon className="size-5" />
                           </div>
                         )}
@@ -1073,7 +1073,7 @@ function ProductDetailPage() {
                 type="number"
                 value={formReorderLevel}
               />
-              <p className="text-muted-foreground text-xs">You&apos;ll be alerted when stock falls below this level</p>
+              <p className="text-xs text-muted-foreground">You&apos;ll be alerted when stock falls below this level</p>
             </div>
           </div>
           <DialogFooter>
@@ -1158,8 +1158,8 @@ function ProductDetailPage() {
                   </Button>
                 )}
               </div>
-              {selectedImage && <p className="text-muted-foreground text-xs">Selected: {selectedImage.name}</p>}
-              <p className="text-muted-foreground text-xs">Supported formats: JPEG, PNG, WebP, GIF. Max size: 10MB.</p>
+              {selectedImage && <p className="text-xs text-muted-foreground">Selected: {selectedImage.name}</p>}
+              <p className="text-xs text-muted-foreground">Supported formats: JPEG, PNG, WebP, GIF. Max size: 10MB.</p>
             </div>
           </div>
           <DialogFooter>
@@ -1240,9 +1240,9 @@ function ProductDetailPage() {
                 )}
               </div>
               {selectedProductImage && (
-                <p className="text-muted-foreground text-xs">Selected: {selectedProductImage.name}</p>
+                <p className="text-xs text-muted-foreground">Selected: {selectedProductImage.name}</p>
               )}
-              <p className="text-muted-foreground text-xs">Supported formats: JPEG, PNG, WebP, GIF. Max size: 10MB.</p>
+              <p className="text-xs text-muted-foreground">Supported formats: JPEG, PNG, WebP, GIF. Max size: 10MB.</p>
             </div>
           </div>
           <DialogFooter>
@@ -1265,7 +1265,7 @@ function ProductDetailPage() {
             {product?.modelUrl && !selectedProductModel && (
               <div className="space-y-2">
                 <Label>Current 3D Model</Label>
-                <div className="bg-muted relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg border">
+                <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg border bg-muted">
                   {product.modelPreviewUrl ? (
                     <img
                       alt="Current model preview"
@@ -1274,7 +1274,7 @@ function ProductDetailPage() {
                     />
                   ) : (
                     <div className="text-center">
-                      <Box className="text-primary mx-auto mb-2 size-12" />
+                      <Box className="mx-auto mb-2 size-12 text-primary" />
                       <span className="text-sm font-medium">3D Model uploaded</span>
                     </div>
                   )}
@@ -1297,8 +1297,8 @@ function ProductDetailPage() {
                 <Label>3D Preview</Label>
                 <Suspense
                   fallback={
-                    <div className="bg-muted flex h-48 items-center justify-center rounded">
-                      <div className="border-primary h-6 w-6 animate-spin rounded-full border-2 border-t-transparent" />
+                    <div className="flex h-48 items-center justify-center rounded bg-muted">
+                      <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                     </div>
                   }
                 >
@@ -1313,7 +1313,7 @@ function ProductDetailPage() {
                 </Suspense>
                 {modelPreviewImageUrl && (
                   <div className="space-y-1">
-                    <Label className="text-muted-foreground text-xs">Auto-captured preview</Label>
+                    <Label className="text-xs text-muted-foreground">Auto-captured preview</Label>
                     <div className="relative aspect-video w-full overflow-hidden rounded-md border">
                       <img
                         alt="Model screenshot"
@@ -1360,9 +1360,9 @@ function ProductDetailPage() {
                 )}
               </div>
               {selectedProductModel && (
-                <p className="text-muted-foreground text-xs">Selected: {selectedProductModel.name}</p>
+                <p className="text-xs text-muted-foreground">Selected: {selectedProductModel.name}</p>
               )}
-              <p className="text-muted-foreground text-xs">Supported format: GLB. Max size: 50MB.</p>
+              <p className="text-xs text-muted-foreground">Supported format: GLB. Max size: 50MB.</p>
             </div>
           </div>
           <DialogFooter>
@@ -1406,7 +1406,7 @@ function ProductDetailPage() {
                 placeholder="Name of the mesh in the GLB model"
                 value={printAreaFormData.meshName}
               />
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 If specified, designs will be placed on this specific mesh in the 3D model.
               </p>
             </div>
@@ -1414,7 +1414,7 @@ function ProductDetailPage() {
               <Label>Ray Direction</Label>
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <Label className="text-muted-foreground text-xs">X</Label>
+                  <Label className="text-xs text-muted-foreground">X</Label>
                   <Input
                     onChange={(e) => setPrintAreaFormData((p) => ({ ...p, rayDirectionX: e.target.value }))}
                     step="0.1"
@@ -1423,7 +1423,7 @@ function ProductDetailPage() {
                   />
                 </div>
                 <div>
-                  <Label className="text-muted-foreground text-xs">Y</Label>
+                  <Label className="text-xs text-muted-foreground">Y</Label>
                   <Input
                     onChange={(e) => setPrintAreaFormData((p) => ({ ...p, rayDirectionY: e.target.value }))}
                     step="0.1"
@@ -1432,7 +1432,7 @@ function ProductDetailPage() {
                   />
                 </div>
                 <div>
-                  <Label className="text-muted-foreground text-xs">Z</Label>
+                  <Label className="text-xs text-muted-foreground">Z</Label>
                   <Input
                     onChange={(e) => setPrintAreaFormData((p) => ({ ...p, rayDirectionZ: e.target.value }))}
                     step="0.1"
@@ -1441,7 +1441,7 @@ function ProductDetailPage() {
                   />
                 </div>
               </div>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 Direction used for raycasting to find the surface. Common values: Front [0,0,1], Back [0,0,-1]
               </p>
             </div>
@@ -1495,7 +1495,7 @@ function ProductDetailPage() {
               <Label>Ray Direction</Label>
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <Label className="text-muted-foreground text-xs">X</Label>
+                  <Label className="text-xs text-muted-foreground">X</Label>
                   <Input
                     onChange={(e) => setPrintAreaFormData((p) => ({ ...p, rayDirectionX: e.target.value }))}
                     step="0.1"
@@ -1504,7 +1504,7 @@ function ProductDetailPage() {
                   />
                 </div>
                 <div>
-                  <Label className="text-muted-foreground text-xs">Y</Label>
+                  <Label className="text-xs text-muted-foreground">Y</Label>
                   <Input
                     onChange={(e) => setPrintAreaFormData((p) => ({ ...p, rayDirectionY: e.target.value }))}
                     step="0.1"
@@ -1513,7 +1513,7 @@ function ProductDetailPage() {
                   />
                 </div>
                 <div>
-                  <Label className="text-muted-foreground text-xs">Z</Label>
+                  <Label className="text-xs text-muted-foreground">Z</Label>
                   <Input
                     onChange={(e) => setPrintAreaFormData((p) => ({ ...p, rayDirectionZ: e.target.value }))}
                     step="0.1"

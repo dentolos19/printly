@@ -110,7 +110,7 @@ export function PostCard({
           <Link params={{ userId: post.authorId }} to="/user/$userId">
             <p className="cursor-pointer font-semibold hover:underline">{truncateUsername(post.authorName)}</p>
           </Link>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-xs text-muted-foreground">
             {new Date(post.createdAt).toLocaleDateString("en-US", {
               month: "short",
               day: "numeric",
@@ -208,7 +208,7 @@ export function PostCard({
           <div className="flex flex-wrap gap-1">
             {post.tags.map((tag) => (
               <Badge
-                className="hover:bg-primary/20 cursor-pointer text-xs"
+                className="cursor-pointer text-xs hover:bg-primary/20"
                 key={tag}
                 onClick={() => onTagClick?.(tag)}
                 variant="secondary"
@@ -237,7 +237,7 @@ export function PostCard({
             </Button>
             {showReactions && (
               <div className="absolute bottom-full left-0 pb-2">
-                <div className="bg-popover flex gap-1 rounded-full border p-1 shadow-lg">
+                <div className="flex gap-1 rounded-full border bg-popover p-1 shadow-lg">
                   {Object.entries(ReactionTypeEmojis).map(([type, emoji]) => (
                     <button
                       className={cn(
@@ -270,7 +270,7 @@ export function PostCard({
         </div>
         <div className="flex items-center gap-1">
           {post.viewCount > 0 && (
-            <span className="text-muted-foreground flex items-center gap-1 text-xs">
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <EyeIcon className="h-3.5 w-3.5" />
               {post.viewCount}
             </span>

@@ -376,7 +376,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                 <div className="flex flex-wrap gap-1">
                   {post.tags.map((tag) => (
                     <Badge
-                      className="hover:bg-primary/20 cursor-pointer text-xs"
+                      className="cursor-pointer text-xs hover:bg-primary/20"
                       key={tag}
                       onClick={() => onTagClick?.(tag)}
                       variant="secondary"
@@ -411,7 +411,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                   {post.shareCount > 0 && post.shareCount}
                 </Button>
                 {post.viewCount > 0 && (
-                  <span className="text-muted-foreground flex items-center gap-1 text-xs">
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <EyeIcon className="h-3.5 w-3.5" />
                     {post.viewCount}
                   </span>
@@ -460,7 +460,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                     .filter((c) => !c.parentId)
                     .map((comment) => (
                       <div className="space-y-1" key={comment.id}>
-                        <div className="bg-muted space-y-2 rounded-lg p-3">
+                        <div className="space-y-2 rounded-lg bg-muted p-3">
                           <div className="flex gap-3">
                             <Link params={{ userId: comment.authorId }} to="/user/$userId">
                               <Avatar className="h-8 w-8 cursor-pointer transition-opacity hover:opacity-80">
@@ -476,13 +476,13 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                                 </Link>
                                 {comment.authorId === post.authorId && (
                                   <Badge
-                                    className="border-primary/40 text-primary px-1.5 py-0 text-[10px] font-medium"
+                                    className="border-primary/40 px-1.5 py-0 text-[10px] font-medium text-primary"
                                     variant="outline"
                                   >
                                     Owner
                                   </Badge>
                                 )}
-                                <span className="text-muted-foreground text-xs">
+                                <span className="text-xs text-muted-foreground">
                                   {new Date(comment.createdAt).toLocaleDateString()}
                                 </span>
                               </div>
@@ -516,11 +516,11 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                               </button>
                             ))}
                             {comment.reactionCount > 0 && (
-                              <span className="text-muted-foreground ml-1 text-xs">{comment.reactionCount}</span>
+                              <span className="ml-1 text-xs text-muted-foreground">{comment.reactionCount}</span>
                             )}
-                            <span className="text-muted-foreground mx-1">·</span>
+                            <span className="mx-1 text-muted-foreground">·</span>
                             <button
-                              className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs font-medium transition-colors"
+                              className="flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                               onClick={() => handleReplyClick(comment.id, comment.authorName)}
                             >
                               <MessageCircleIcon className="h-3.5 w-3.5" />
@@ -532,7 +532,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                         {/* View replies toggle */}
                         {comment.replyCount > 0 && (
                           <button
-                            className="text-muted-foreground hover:text-foreground ml-11 flex items-center gap-1 text-xs font-medium transition-colors"
+                            className="ml-11 flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                             disabled={loadingReplies[comment.id]}
                             onClick={() => toggleReplies(comment.id)}
                           >
@@ -553,7 +553,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                         {expandedReplies[comment.id] && (
                           <div className="ml-8 space-y-2 border-l-2 pl-3">
                             {expandedReplies[comment.id].map((reply) => (
-                              <div className="bg-muted/60 space-y-1.5 rounded-lg p-2.5" key={reply.id}>
+                              <div className="space-y-1.5 rounded-lg bg-muted/60 p-2.5" key={reply.id}>
                                 <div className="flex gap-2.5">
                                   <Link params={{ userId: reply.authorId }} to="/user/$userId">
                                     <Avatar className="h-6 w-6 cursor-pointer transition-opacity hover:opacity-80">
@@ -571,13 +571,13 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                                       </Link>
                                       {reply.authorId === post.authorId && (
                                         <Badge
-                                          className="border-primary/40 text-primary px-1.5 py-0 text-[10px] font-medium"
+                                          className="border-primary/40 px-1.5 py-0 text-[10px] font-medium text-primary"
                                           variant="outline"
                                         >
                                           Owner
                                         </Badge>
                                       )}
-                                      <span className="text-muted-foreground text-xs">
+                                      <span className="text-xs text-muted-foreground">
                                         {new Date(reply.createdAt).toLocaleDateString()}
                                       </span>
                                     </div>
@@ -611,11 +611,11 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                                     </button>
                                   ))}
                                   {reply.reactionCount > 0 && (
-                                    <span className="text-muted-foreground ml-1 text-xs">{reply.reactionCount}</span>
+                                    <span className="ml-1 text-xs text-muted-foreground">{reply.reactionCount}</span>
                                   )}
-                                  <span className="text-muted-foreground mx-0.5">·</span>
+                                  <span className="mx-0.5 text-muted-foreground">·</span>
                                   <button
-                                    className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs font-medium transition-colors"
+                                    className="flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                                     onClick={() => handleReplyClick(reply.id, reply.authorName, comment.id)}
                                   >
                                     <MessageCircleIcon className="h-3 w-3" />
@@ -630,7 +630,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                         {/* Reply input */}
                         {replyingTo === comment.id && (
                           <div className="ml-8 flex items-center gap-2 pt-1">
-                            <CornerDownRightIcon className="text-muted-foreground h-4 w-4 flex-shrink-0" />
+                            <CornerDownRightIcon className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
                             <Input
                               className="h-8 text-sm"
                               onChange={(e) => setReplyContent(e.target.value)}

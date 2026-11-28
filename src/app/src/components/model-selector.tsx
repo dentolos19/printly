@@ -38,7 +38,7 @@ export function ModelSelector({ selectedModel, onModelChange, models, isLoading 
       <PopoverContent align="start" className="w-[380px] p-0">
         <div className="border-b p-3">
           <h4 className="text-sm font-semibold">Choose AI Model</h4>
-          <p className="text-muted-foreground mt-1 text-xs">
+          <p className="mt-1 text-xs text-muted-foreground">
             Select which AI model to use for your chat. Changing models mid-conversation may affect context.
           </p>
         </div>
@@ -60,12 +60,12 @@ export function ModelSelector({ selectedModel, onModelChange, models, isLoading 
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium">{model.displayName}</span>
                     {model.isDefault && (
-                      <span className="bg-primary/10 text-primary rounded px-1.5 py-0.5 text-xs">Default</span>
+                      <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs text-primary">Default</span>
                     )}
                   </div>
-                  <p className="text-muted-foreground mt-0.5 text-xs">{model.description}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{model.description}</p>
                 </div>
-                {selectedModel === model.id && <Check className="text-primary h-4 w-4 shrink-0" />}
+                {selectedModel === model.id && <Check className="h-4 w-4 shrink-0 text-primary" />}
               </div>
             </button>
           ))}

@@ -15,10 +15,10 @@ export function ProductCard({ product, onClick }: { product: ProductResponse; on
 
   return (
     <Card
-      className="group border-border bg-card hover:border-primary/50 hover:shadow-primary/5 cursor-pointer overflow-hidden transition-all hover:shadow-2xl"
+      className="group cursor-pointer overflow-hidden border-border bg-card transition-all hover:border-primary/50 hover:shadow-2xl hover:shadow-primary/5"
       onClick={onClick}
     >
-      <div className="bg-muted relative aspect-square overflow-hidden">
+      <div className="relative aspect-square overflow-hidden bg-muted">
         {displayImage ? (
           <img
             alt={product.name}
@@ -40,7 +40,7 @@ export function ProductCard({ product, onClick }: { product: ProductResponse; on
       </div>
 
       <CardHeader className="space-y-1">
-        <CardTitle className="group-hover:text-primary text-xl font-bold transition-colors">{product.name}</CardTitle>
+        <CardTitle className="text-xl font-bold transition-colors group-hover:text-primary">{product.name}</CardTitle>
         <CardDescription className="text-sm">
           {uniqueSizes.length} sizes available • {uniqueColors.length} unique colors
         </CardDescription>
@@ -48,8 +48,8 @@ export function ProductCard({ product, onClick }: { product: ProductResponse; on
 
       <CardContent className="flex items-center justify-between pt-0 pb-6">
         <div className="flex flex-col">
-          <span className="text-muted-foreground text-xs font-semibold uppercase">Starting from</span>
-          <span className="text-foreground text-2xl font-black">${product.basePrice.toFixed(2)}</span>
+          <span className="text-xs font-semibold text-muted-foreground uppercase">Starting from</span>
+          <span className="text-2xl font-black text-foreground">${product.basePrice.toFixed(2)}</span>
         </div>
 
         <div className="text-right">

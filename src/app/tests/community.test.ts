@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import initCommunityController, { type UserSearchResponse, updateFollowState } from "../src/lib/server/community";
+import initCommunityController, { updateFollowState, type UserSearchResponse } from "../src/lib/server/community";
 
 const user: UserSearchResponse = {
   id: "user-1",

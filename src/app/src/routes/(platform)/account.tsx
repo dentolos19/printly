@@ -338,8 +338,8 @@ function Page() {
                       </div>
                       <div className="space-y-1">
                         <p className="text-lg font-semibold">{profile?.displayName || profile?.email}</p>
-                        <p className="text-muted-foreground text-sm">{profile?.email}</p>
-                        <p className="text-muted-foreground text-xs">
+                        <p className="text-sm text-muted-foreground">{profile?.email}</p>
+                        <p className="text-xs text-muted-foreground">
                           Member since {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString() : "N/A"}
                         </p>
                       </div>
@@ -633,12 +633,12 @@ function Page() {
                 <CardDescription>Your account is linked to Google</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="bg-muted rounded-lg p-4">
-                  <p className="text-muted-foreground text-sm">
+                <div className="rounded-lg bg-muted p-4">
+                  <p className="text-sm text-muted-foreground">
                     You signed in with Google, so you don&apos;t have a password set for this account. Your email and
                     authentication are managed through your Google account.
                   </p>
-                  <p className="text-muted-foreground mt-2 text-sm">
+                  <p className="mt-2 text-sm text-muted-foreground">
                     To change your email or password, please update your Google account settings directly.
                   </p>
                 </div>
@@ -650,7 +650,7 @@ function Page() {
         <TabsContent value="danger">
           <Card className="border-destructive">
             <CardHeader>
-              <CardTitle className="text-destructive flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-destructive">
                 <Trash2Icon className="h-5 w-5" />
                 Delete Account
               </CardTitle>
@@ -659,9 +659,9 @@ function Page() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="bg-destructive/10 rounded-lg p-4">
+              <div className="rounded-lg bg-destructive/10 p-4">
                 <h4 className="font-medium">Before you delete your account:</h4>
-                <ul className="text-muted-foreground mt-2 list-inside list-disc space-y-1 text-sm">
+                <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-muted-foreground">
                   <li>All your designs and files will be permanently removed</li>
                   <li>Your order history will be deleted</li>
                   <li>You will lose access to any ongoing orders</li>

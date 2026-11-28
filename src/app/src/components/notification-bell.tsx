@@ -303,7 +303,7 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
 
         <ScrollArea className="h-[400px]">
           {notifications.length === 0 ? (
-            <div className="text-muted-foreground flex flex-col items-center justify-center py-12">
+            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
               <Bell className="mb-2 size-12 opacity-50" />
               <p className="text-sm">No notifications</p>
             </div>
@@ -311,7 +311,7 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
             <div className="divide-y">
               {notifications.map((notification) => (
                 <div
-                  className={`hover:bg-accent cursor-pointer p-4 transition-colors ${
+                  className={`cursor-pointer p-4 transition-colors hover:bg-accent ${
                     !notification.isRead ? "bg-blue-50 dark:bg-blue-950" : ""
                   }`}
                   key={notification.id}
@@ -324,9 +324,9 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
                         <p className="text-sm font-medium">{notification.title}</p>
                         {!notification.isRead && <div className="mt-1 size-2 flex-shrink-0 rounded-full bg-blue-500" />}
                       </div>
-                      <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">{notification.message}</p>
+                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{notification.message}</p>
                       <div className="mt-2 flex items-center gap-2">
-                        <span className="text-muted-foreground text-xs">{formatTime(notification.createdAt)}</span>
+                        <span className="text-xs text-muted-foreground">{formatTime(notification.createdAt)}</span>
                       </div>
                     </div>
                     <div className="flex flex-shrink-0 gap-1">

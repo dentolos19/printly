@@ -26,7 +26,7 @@ export function SearchBar({ placeholder = "Search posts...", onSearch, debounceM
 
   return (
     <div className="relative">
-      <SearchIcon className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+      <SearchIcon className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <Input className="pr-9 pl-9" onChange={(e) => setValue(e.target.value)} placeholder={placeholder} value={value} />
       {value && (
         <Button

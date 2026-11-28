@@ -18,7 +18,7 @@ export function SaveIndicator({ status, lastSavedAt, isDirty }: SaveIndicatorPro
     idle: null,
     saving: <Loader2 className="h-3 w-3 animate-spin" />,
     saved: <Cloud className="h-3 w-3" />,
-    error: <AlertTriangle className="text-destructive h-3 w-3" />,
+    error: <AlertTriangle className="h-3 w-3 text-destructive" />,
   };
 
   const saveStatusText = {
@@ -31,7 +31,7 @@ export function SaveIndicator({ status, lastSavedAt, isDirty }: SaveIndicatorPro
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div className="text-muted-foreground flex items-center gap-1 text-xs">
+        <div className="flex items-center gap-1 text-xs text-muted-foreground">
           {saveStatusIcon[status]}
           <span>{saveStatusText[status]}</span>
         </div>

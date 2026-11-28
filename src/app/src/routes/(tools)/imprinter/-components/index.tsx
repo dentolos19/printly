@@ -75,7 +75,7 @@ export function ImprinterContent() {
 
   return (
     <>
-      <div className="bg-background flex h-screen flex-col">
+      <div className="flex h-screen flex-col bg-background">
         <ToolbarHeader />
         <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
           <IconToolbar />
@@ -136,7 +136,7 @@ export function ImprinterContent() {
               </Tabs>
             ) : (
               <div className="flex h-full w-full items-center justify-center">
-                <div className="text-muted-foreground flex flex-col items-center gap-2 text-center">
+                <div className="flex flex-col items-center gap-2 text-center text-muted-foreground">
                   <p className="text-sm">No product selected</p>
                   <p className="text-xs">Select a product from the left panel to get started</p>
                 </div>
@@ -177,7 +177,7 @@ export function ImprinterContent() {
                       src={`/assets/${product.modelPreviewId ?? product.imageId}/view`}
                     />
                   ) : (
-                    <div className="text-muted-foreground flex h-full w-full items-center justify-center text-xs">
+                    <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
                       No image
                     </div>
                   )}

@@ -45,8 +45,8 @@ function CheckoutSuccessContent() {
       <div className="flex min-h-[60vh] items-center justify-center">
         <Card className="w-full max-w-md">
           <CardContent className="flex flex-col items-center justify-center py-12">
-            <Loader2 className="text-primary mb-4 h-12 w-12 animate-spin" />
-            <p className="text-muted-foreground text-lg">Verifying your payment...</p>
+            <Loader2 className="mb-4 h-12 w-12 animate-spin text-primary" />
+            <p className="text-lg text-muted-foreground">Verifying your payment...</p>
           </CardContent>
         </Card>
       </div>
@@ -94,8 +94,8 @@ function CheckoutSuccessPage() {
         <div className="flex min-h-[60vh] items-center justify-center">
           <Card className="w-full max-w-md">
             <CardContent className="flex flex-col items-center justify-center py-12">
-              <Loader2 className="text-primary mb-4 h-12 w-12 animate-spin" />
-              <p className="text-muted-foreground text-lg">Loading...</p>
+              <Loader2 className="mb-4 h-12 w-12 animate-spin text-primary" />
+              <p className="text-lg text-muted-foreground">Loading...</p>
             </CardContent>
           </Card>
         </div>

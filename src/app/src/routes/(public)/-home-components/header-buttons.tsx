@@ -9,10 +9,10 @@ export function HeaderButtons() {
   return (
     <div className="flex items-center gap-4">
       <CartButton />
-      <div className="bg-border hidden h-6 w-px sm:block" />
+      <div className="hidden h-6 w-px bg-border sm:block" />
 
       <LoggedIn>
-        <Button asChild className="shadow-primary/20 rounded-full font-bold shadow-lg" variant="default">
+        <Button asChild className="rounded-full font-bold shadow-lg shadow-primary/20" variant="default">
           <Link className="flex items-center gap-2" to="/dashboard">
             <User className="size-4" />
             Dashboard
@@ -21,7 +21,7 @@ export function HeaderButtons() {
       </LoggedIn>
 
       <LoggedOut>
-        <Button asChild className="shadow-primary/20 rounded-full px-6 font-bold shadow-lg" variant="default">
+        <Button asChild className="rounded-full px-6 font-bold shadow-lg shadow-primary/20" variant="default">
           <Link className="flex items-center gap-2" to="/auth">
             <LogIn className="size-4" />
             Join

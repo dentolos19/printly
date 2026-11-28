@@ -116,7 +116,7 @@ function OrderCard({
             </div>
             <div>
               <p className="font-semibold">Order #{order.id.slice(0, 8)}</p>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 {new Date(order.createdAt).toLocaleDateString("en-US", {
                   month: "short",
                   day: "numeric",
@@ -132,7 +132,7 @@ function OrderCard({
         <div className="p-4">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">
                 {order.itemCount} {order.itemCount === 1 ? "item" : "items"}
               </p>
               <p className="text-xl font-bold">${order.totalAmount.toFixed(2)}</p>
@@ -198,8 +198,8 @@ function OrderDetailsDialog({
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-8">
-            <Loader2 className="text-primary h-8 w-8 animate-spin" />
-            <p className="text-muted-foreground mt-2">Loading order details...</p>
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="mt-2 text-muted-foreground">Loading order details...</p>
           </div>
         ) : !order ? (
           <div className="flex flex-col items-center justify-center py-8">
@@ -270,15 +270,15 @@ function OrderDetailsDialog({
                   <div className="rounded-lg border p-3" key={item.id}>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="bg-muted flex h-12 w-12 items-center justify-center rounded-lg">
-                          <Package className="text-muted-foreground h-6 w-6" />
+                        <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-muted">
+                          <Package className="h-6 w-6 text-muted-foreground" />
                         </div>
                         <div>
                           <p className="font-medium">{item.productName}</p>
-                          <p className="text-muted-foreground text-sm">
+                          <p className="text-sm text-muted-foreground">
                             {ProductSizeLabels[item.size as keyof typeof ProductSizeLabels]} • {item.color}
                           </p>
-                          <p className="text-muted-foreground text-xs">
+                          <p className="text-xs text-muted-foreground">
                             Qty: {item.quantity} × ${item.unitPrice.toFixed(2)}
                           </p>
                         </div>
@@ -313,7 +313,7 @@ function OrderDetailsDialog({
 
               <Separator />
 
-              <div className="bg-muted/50 space-y-2 rounded-lg p-3">
+              <div className="space-y-2 rounded-lg bg-muted/50 p-3">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Subtotal</span>
                   <span>${order.totalAmount.toFixed(2)}</span>
@@ -471,7 +471,7 @@ function RefundRequestDialog({
               type="number"
               value={requestedAmount}
             />
-            <p className="text-muted-foreground text-xs">Order total: ${order.totalAmount.toFixed(2)}</p>
+            <p className="text-xs text-muted-foreground">Order total: ${order.totalAmount.toFixed(2)}</p>
           </div>
 
           <div className="space-y-2">
@@ -531,11 +531,11 @@ function RefundRequestDialog({
 function EmptyOrders() {
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
-      <div className="bg-muted mb-4 rounded-full p-6">
-        <ShoppingBag className="text-muted-foreground h-12 w-12" />
+      <div className="mb-4 rounded-full bg-muted p-6">
+        <ShoppingBag className="h-12 w-12 text-muted-foreground" />
       </div>
       <h2 className="mb-2 text-2xl font-bold">No orders yet</h2>
-      <p className="text-muted-foreground mb-6 max-w-sm">
+      <p className="mb-6 max-w-sm text-muted-foreground">
         When you place an order, it will appear here. Start shopping to see your orders!
       </p>
       <Button asChild>
@@ -778,7 +778,7 @@ function OrdersPage() {
             {filteredOrders.length === 0 ? (
               <Card>
                 <CardContent className="flex flex-col items-center justify-center py-12">
-                  <Package className="text-muted-foreground mb-4 h-12 w-12" />
+                  <Package className="mb-4 h-12 w-12 text-muted-foreground" />
                   <p className="text-muted-foreground">No {activeTab === "all" ? "" : activeTab} orders found</p>
                 </CardContent>
               </Card>

@@ -34,7 +34,7 @@ export function TextPanel() {
   }, [text, fontFamily, fontSize, color, activePrintArea, addTextToProduct]);
 
   return (
-    <div className="bg-popover absolute top-14 left-14 z-50 w-72 rounded-lg border p-4 shadow-lg">
+    <div className="absolute top-14 left-14 z-50 w-72 rounded-lg border bg-popover p-4 shadow-lg">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-semibold">Add Text</h3>
         <Button className="size-7" onClick={() => setActiveTool("select")} size="icon" variant="ghost">
@@ -78,7 +78,7 @@ export function TextPanel() {
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <Label className="text-xs">Size</Label>
-            <span className="text-muted-foreground text-xs">{fontSize}px</span>
+            <span className="text-xs text-muted-foreground">{fontSize}px</span>
           </div>
           <Slider max={128} min={12} onValueChange={([v]) => setFontSize(v)} step={1} value={[fontSize]} />
         </div>

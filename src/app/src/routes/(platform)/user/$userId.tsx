@@ -185,7 +185,7 @@ function UserProfilePage() {
   const isPrivateAndNotFollowing = followStatus?.isPrivate && !isOwnProfile && !following;
 
   return (
-    <div className="bg-background min-h-screen">
+    <div className="min-h-screen bg-background">
       {/* Profile Header */}
       <div className="border-b">
         <div className="container mx-auto max-w-4xl space-y-6 p-6">
@@ -205,7 +205,7 @@ function UserProfilePage() {
                   <div className="flex items-center gap-2">
                     <h1 className="text-2xl font-bold md:text-3xl">{username}</h1>
                     {followStatus?.isPrivate && (
-                      <LockIcon aria-label="Private account" className="text-muted-foreground h-5 w-5" />
+                      <LockIcon aria-label="Private account" className="h-5 w-5 text-muted-foreground" />
                     )}
                   </div>
                   <div className="flex items-center gap-2">
@@ -285,7 +285,7 @@ function UserProfilePage() {
               <div className="flex gap-8">
                 <div className="flex flex-col">
                   <span className="text-xl font-bold md:text-2xl">{userPosts.length}</span>
-                  <span className="text-muted-foreground text-sm">Posts</span>
+                  <span className="text-sm text-muted-foreground">Posts</span>
                 </div>
                 <button
                   className="flex flex-col text-left transition-opacity hover:opacity-70"
@@ -295,7 +295,7 @@ function UserProfilePage() {
                   }}
                 >
                   <span className="text-xl font-bold md:text-2xl">{followerCount}</span>
-                  <span className="text-muted-foreground text-sm">Followers</span>
+                  <span className="text-sm text-muted-foreground">Followers</span>
                 </button>
                 <button
                   className="flex flex-col text-left transition-opacity hover:opacity-70"
@@ -305,7 +305,7 @@ function UserProfilePage() {
                   }}
                 >
                   <span className="text-xl font-bold md:text-2xl">{followingCount}</span>
-                  <span className="text-muted-foreground text-sm">Following</span>
+                  <span className="text-sm text-muted-foreground">Following</span>
                 </button>
               </div>
             </div>
@@ -379,31 +379,31 @@ function UserProfilePage() {
             <CardContent>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 <div className="flex items-center gap-2">
-                  <EyeIcon className="text-muted-foreground h-4 w-4" />
+                  <EyeIcon className="h-4 w-4 text-muted-foreground" />
                   <div>
                     <p className="text-lg font-bold">{profileStats.totalViews}</p>
-                    <p className="text-muted-foreground text-xs">Views</p>
+                    <p className="text-xs text-muted-foreground">Views</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <HeartIcon className="text-muted-foreground h-4 w-4" />
+                  <HeartIcon className="h-4 w-4 text-muted-foreground" />
                   <div>
                     <p className="text-lg font-bold">{profileStats.totalReactions}</p>
-                    <p className="text-muted-foreground text-xs">Reactions</p>
+                    <p className="text-xs text-muted-foreground">Reactions</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <MessageCircleIcon className="text-muted-foreground h-4 w-4" />
+                  <MessageCircleIcon className="h-4 w-4 text-muted-foreground" />
                   <div>
                     <p className="text-lg font-bold">{profileStats.totalComments}</p>
-                    <p className="text-muted-foreground text-xs">Comments</p>
+                    <p className="text-xs text-muted-foreground">Comments</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Share2Icon className="text-muted-foreground h-4 w-4" />
+                  <Share2Icon className="h-4 w-4 text-muted-foreground" />
                   <div>
                     <p className="text-lg font-bold">{profileStats.totalShares}</p>
-                    <p className="text-muted-foreground text-xs">Shares</p>
+                    <p className="text-xs text-muted-foreground">Shares</p>
                   </div>
                 </div>
               </div>
@@ -454,9 +454,9 @@ function UserProfilePage() {
         {/* All Posts */}
         {followStatus?.isPrivate && !isOwnProfile && !following ? (
           <div className="flex flex-col items-center justify-center gap-4 py-16">
-            <LockIcon className="text-muted-foreground h-16 w-16" />
+            <LockIcon className="h-16 w-16 text-muted-foreground" />
             <h3 className="text-xl font-semibold">This account is private</h3>
-            <p className="text-muted-foreground text-center text-sm">Follow this account to see their posts.</p>
+            <p className="text-center text-sm text-muted-foreground">Follow this account to see their posts.</p>
           </div>
         ) : userPosts.length > 0 ? (
           <div className="space-y-3">
@@ -494,8 +494,8 @@ function UserProfilePage() {
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center gap-4 py-12">
-            <UserIcon className="text-muted-foreground h-12 w-12" />
-            <p className="text-muted-foreground text-lg">No posts yet</p>
+            <UserIcon className="h-12 w-12 text-muted-foreground" />
+            <p className="text-lg text-muted-foreground">No posts yet</p>
           </div>
         )}
       </div>

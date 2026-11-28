@@ -80,7 +80,7 @@ export function ResizeDesignDialog({ open, onOpenChange, currentSize, onResize }
             <ScrollArea className={"h-64 pr-4"}>
               <div className={"space-y-4"}>
                 <div>
-                  <h4 className={"text-muted-foreground mb-2 text-sm font-medium"}>Social Media</h4>
+                  <h4 className={"mb-2 text-sm font-medium text-muted-foreground"}>Social Media</h4>
                   <div className={"grid grid-cols-2 gap-2"}>
                     {socialPresets.map((preset) => (
                       <Button
@@ -95,7 +95,7 @@ export function ResizeDesignDialog({ open, onOpenChange, currentSize, onResize }
                       >
                         <div className={"text-left"}>
                           <div className={"text-sm font-medium"}>{preset.name}</div>
-                          <div className={"text-muted-foreground text-xs"}>
+                          <div className={"text-xs text-muted-foreground"}>
                             {preset.width} × {preset.height}
                           </div>
                         </div>
@@ -105,7 +105,7 @@ export function ResizeDesignDialog({ open, onOpenChange, currentSize, onResize }
                 </div>
 
                 <div>
-                  <h4 className={"text-muted-foreground mb-2 text-sm font-medium"}>Print</h4>
+                  <h4 className={"mb-2 text-sm font-medium text-muted-foreground"}>Print</h4>
                   <div className={"grid grid-cols-2 gap-2"}>
                     {printPresets.map((preset) => (
                       <Button
@@ -120,7 +120,7 @@ export function ResizeDesignDialog({ open, onOpenChange, currentSize, onResize }
                       >
                         <div className={"text-left"}>
                           <div className={"text-sm font-medium"}>{preset.name}</div>
-                          <div className={"text-muted-foreground text-xs"}>
+                          <div className={"text-xs text-muted-foreground"}>
                             {preset.width} × {preset.height}
                           </div>
                         </div>
@@ -130,7 +130,7 @@ export function ResizeDesignDialog({ open, onOpenChange, currentSize, onResize }
                 </div>
 
                 <div>
-                  <h4 className={"text-muted-foreground mb-2 text-sm font-medium"}>Presentation</h4>
+                  <h4 className={"mb-2 text-sm font-medium text-muted-foreground"}>Presentation</h4>
                   <div className={"grid grid-cols-2 gap-2"}>
                     {presentationPresets.map((preset) => (
                       <Button
@@ -145,7 +145,7 @@ export function ResizeDesignDialog({ open, onOpenChange, currentSize, onResize }
                       >
                         <div className={"text-left"}>
                           <div className={"text-sm font-medium"}>{preset.name}</div>
-                          <div className={"text-muted-foreground text-xs"}>
+                          <div className={"text-xs text-muted-foreground"}>
                             {preset.width} × {preset.height}
                           </div>
                         </div>

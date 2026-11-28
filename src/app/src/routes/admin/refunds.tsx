@@ -120,7 +120,7 @@ function RefundDetailsDialog({
         <div className="space-y-4">
           {/* Status */}
           <div className="flex items-center justify-between">
-            <span className="text-muted-foreground text-sm">Status</span>
+            <span className="text-sm text-muted-foreground">Status</span>
             <Badge className={RefundStatusColors[refund.status]}>{RefundStatusLabels[refund.status]}</Badge>
           </div>
 
@@ -129,7 +129,7 @@ function RefundDetailsDialog({
           {/* Refund Details */}
           <div className="space-y-3">
             <h4 className="font-medium">Refund Details</h4>
-            <div className="bg-muted/50 space-y-2 rounded-lg p-3 text-sm">
+            <div className="space-y-2 rounded-lg bg-muted/50 p-3 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Requested Amount</span>
                 <span className="font-medium">${refund.requestedAmount.toFixed(2)}</span>
@@ -496,11 +496,11 @@ function AdminRefundsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Pending Review</CardTitle>
-            <Clock className="text-muted-foreground h-4 w-4" />
+            <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{refundCounts.pending}</div>
-            <p className="text-muted-foreground text-xs">Awaiting decision</p>
+            <p className="text-xs text-muted-foreground">Awaiting decision</p>
           </CardContent>
         </Card>
         <Card>
@@ -510,7 +510,7 @@ function AdminRefundsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{refundCounts.approved}</div>
-            <p className="text-muted-foreground text-xs">Approved and ready</p>
+            <p className="text-xs text-muted-foreground">Approved and ready</p>
           </CardContent>
         </Card>
         <Card>
@@ -520,7 +520,7 @@ function AdminRefundsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{refundCounts.completed}</div>
-            <p className="text-muted-foreground text-xs">Successfully refunded</p>
+            <p className="text-xs text-muted-foreground">Successfully refunded</p>
           </CardContent>
         </Card>
         <Card>
@@ -530,7 +530,7 @@ function AdminRefundsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{refundCounts.rejected}</div>
-            <p className="text-muted-foreground text-xs">Denied requests</p>
+            <p className="text-xs text-muted-foreground">Denied requests</p>
           </CardContent>
         </Card>
       </div>
@@ -540,7 +540,7 @@ function AdminRefundsPage() {
       ) : refunds.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16">
-            <RefreshCcw className="text-muted-foreground mb-4 h-12 w-12" />
+            <RefreshCcw className="mb-4 h-12 w-12 text-muted-foreground" />
             <h2 className="mb-2 text-xl font-semibold">No refund requests</h2>
             <p className="text-muted-foreground">Refund requests from customers will appear here.</p>
           </CardContent>
@@ -610,7 +610,7 @@ function AdminRefundsPage() {
                         <TableCell>
                           <div>
                             <span className="font-mono text-sm">#{refund.orderId.slice(0, 8)}</span>
-                            <p className="text-muted-foreground text-xs">
+                            <p className="text-xs text-muted-foreground">
                               {refund.orderItemCount} items • ${refund.orderTotalAmount.toFixed(2)}
                             </p>
                           </div>
@@ -631,7 +631,7 @@ function AdminRefundsPage() {
                             {RefundStatusLabels[refund.status]}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-muted-foreground text-sm">
+                        <TableCell className="text-sm text-muted-foreground">
                           {new Date(refund.requestedAt).toLocaleDateString("en-US", {
                             month: "short",
                             day: "numeric",

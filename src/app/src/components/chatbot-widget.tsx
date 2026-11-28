@@ -300,7 +300,7 @@ export function ChatbotWidget() {
           )}
         >
           {/* Header */}
-          <div className="bg-primary text-primary-foreground flex items-center justify-between rounded-t-lg border-b px-4 py-3">
+          <div className="flex items-center justify-between rounded-t-lg border-b bg-primary px-4 py-3 text-primary-foreground">
             <div className="flex items-center gap-2">
               <Bot className="h-5 w-5" />
               <span className="font-semibold">Printly Assistant</span>
@@ -344,9 +344,9 @@ export function ChatbotWidget() {
                           )}
                         >
                           {message.error ? (
-                            <AlertCircle className="text-destructive h-4 w-4" />
+                            <AlertCircle className="h-4 w-4 text-destructive" />
                           ) : (
-                            <Bot className="text-primary h-4 w-4" />
+                            <Bot className="h-4 w-4 text-primary" />
                           )}
                         </div>
                       )}
@@ -370,7 +370,7 @@ export function ChatbotWidget() {
                                 code: ({ className, children, ...props }) => {
                                   const isInline = !className;
                                   return isInline ? (
-                                    <code className="bg-muted/50 rounded px-1 py-0.5 font-mono text-xs" {...props}>
+                                    <code className="rounded bg-muted/50 px-1 py-0.5 font-mono text-xs" {...props}>
                                       {children}
                                     </code>
                                   ) : (
@@ -381,7 +381,7 @@ export function ChatbotWidget() {
                                 },
                                 // Style code blocks
                                 pre: ({ children }) => (
-                                  <pre className="bg-muted/50 my-2 overflow-x-auto rounded-md p-2 text-xs">
+                                  <pre className="my-2 overflow-x-auto rounded-md bg-muted/50 p-2 text-xs">
                                     {children}
                                   </pre>
                                 ),
@@ -415,20 +415,20 @@ export function ChatbotWidget() {
                           <div className="mt-2 space-y-2">
                             {message.actions.map((action, actionIdx) => (
                               <div
-                                className="border-primary/20 bg-primary/5 flex items-center gap-2 rounded-lg border p-2"
+                                className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 p-2"
                                 key={actionIdx}
                               >
                                 {action.type === "create_support_ticket" && (
                                   <>
-                                    <TicketCheck className="text-primary h-4 w-4 shrink-0" />
+                                    <TicketCheck className="h-4 w-4 shrink-0 text-primary" />
                                     <div className="min-w-0 flex-1">
                                       <p className="text-xs font-medium">Support ticket created</p>
                                       {action.subject && (
-                                        <p className="text-muted-foreground truncate text-xs">{action.subject}</p>
+                                        <p className="truncate text-xs text-muted-foreground">{action.subject}</p>
                                       )}
                                     </div>
                                     <a
-                                      className="text-primary hover:text-primary/80 shrink-0"
+                                      className="shrink-0 text-primary hover:text-primary/80"
                                       href="/chat"
                                       title="Open Chat"
                                     >
@@ -450,7 +450,7 @@ export function ChatbotWidget() {
                         </p>
                       </div>
                       {message.role === "user" && (
-                        <div className="bg-secondary flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary">
                           <User className="h-4 w-4" />
                         </div>
                       )}
@@ -460,13 +460,13 @@ export function ChatbotWidget() {
                   {/* Loading indicator */}
                   {isLoading && (
                     <div className="flex justify-start gap-3">
-                      <div className="bg-primary/10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-                        <Bot className="text-primary h-4 w-4" />
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                        <Bot className="h-4 w-4 text-primary" />
                       </div>
-                      <div className="bg-muted rounded-2xl px-4 py-2.5">
+                      <div className="rounded-2xl bg-muted px-4 py-2.5">
                         <div className="flex items-center gap-2">
                           <Loader2 className="h-4 w-4 animate-spin" />
-                          <span className="text-muted-foreground text-sm">Thinking...</span>
+                          <span className="text-sm text-muted-foreground">Thinking...</span>
                         </div>
                       </div>
                     </div>
@@ -477,8 +477,8 @@ export function ChatbotWidget() {
 
               {/* Error banner */}
               {error && (
-                <div className="border-destructive/20 bg-destructive/10 border-t px-4 py-2">
-                  <p className="text-destructive text-xs">{error}</p>
+                <div className="border-t border-destructive/20 bg-destructive/10 px-4 py-2">
+                  <p className="text-xs text-destructive">{error}</p>
                 </div>
               )}
 
@@ -508,9 +508,9 @@ export function ChatbotWidget() {
                         <Cpu className="h-4 w-4" />
                       </Button>
                       {isModelMenuOpen && (
-                        <div className="border-input bg-popover absolute right-0 bottom-full z-50 mb-2 w-56 rounded-lg border shadow-lg">
+                        <div className="absolute right-0 bottom-full z-50 mb-2 w-56 rounded-lg border border-input bg-popover shadow-lg">
                           <div className="p-3">
-                            <p className="text-muted-foreground mb-2 text-xs font-semibold">AI Model</p>
+                            <p className="mb-2 text-xs font-semibold text-muted-foreground">AI Model</p>
                             <div className="max-h-64 space-y-1 overflow-y-auto">
                               {models.map((model) => (
                                 <button
@@ -545,7 +545,7 @@ export function ChatbotWidget() {
                     {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                   </Button>
                 </div>
-                <p className="text-muted-foreground mt-2 text-center text-xs">
+                <p className="mt-2 text-center text-xs text-muted-foreground">
                   Press Enter to send, Shift+Enter for new line
                 </p>
               </div>

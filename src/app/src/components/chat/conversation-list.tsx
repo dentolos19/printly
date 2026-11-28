@@ -208,7 +208,7 @@ export const ConversationList = forwardRef<HTMLDivElement, ConversationListProps
     if (isLoading) {
       return (
         <div className="flex h-full items-center justify-center p-12">
-          <div className="text-muted-foreground flex flex-col items-center gap-3">
+          <div className="flex flex-col items-center gap-3 text-muted-foreground">
             <div className="h-10 w-10 animate-spin rounded-full border-3 border-current border-t-transparent" />
             <span className="text-sm font-medium">Loading conversations...</span>
           </div>
@@ -218,17 +218,17 @@ export const ConversationList = forwardRef<HTMLDivElement, ConversationListProps
 
     if (conversations.length === 0) {
       return (
-        <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 p-12">
-          <div className="bg-muted/50 rounded-full p-4">
+        <div className="flex h-full flex-col items-center justify-center gap-3 p-12 text-muted-foreground">
+          <div className="rounded-full bg-muted/50 p-4">
             <MessageSquare className="h-10 w-10 opacity-40" />
           </div>
-          <p className="text-foreground text-sm font-medium">{emptyMessage}</p>
+          <p className="text-sm font-medium text-foreground">{emptyMessage}</p>
         </div>
       );
     }
 
     return (
-      <div className="bg-background flex h-full flex-col border-r">
+      <div className="flex h-full flex-col border-r bg-background">
         {showHeader && (
           <div className="border-b px-3 py-2">
             <div className="mb-2 flex items-center justify-between">
@@ -242,7 +242,7 @@ export const ConversationList = forwardRef<HTMLDivElement, ConversationListProps
 
             {showSearch && (
               <div className="relative mb-2">
-                <Search className="text-muted-foreground absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2" />
+                <Search className="absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   className="h-8 pl-8 text-xs"
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -270,11 +270,11 @@ export const ConversationList = forwardRef<HTMLDivElement, ConversationListProps
         )}
 
         {filteredConversations.length === 0 ? (
-          <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 p-12">
-            <div className="bg-muted/50 rounded-full p-4">
+          <div className="flex h-full flex-col items-center justify-center gap-3 p-12 text-muted-foreground">
+            <div className="rounded-full bg-muted/50 p-4">
               <MessageSquare className="h-10 w-10 opacity-40" />
             </div>
-            <p className="text-foreground text-sm font-medium">
+            <p className="text-sm font-medium text-foreground">
               {searchQuery ? "No conversations found" : emptyMessage}
             </p>
           </div>
@@ -301,9 +301,9 @@ export const ConversationList = forwardRef<HTMLDivElement, ConversationListProps
                     key={conversation.id}
                     onClick={() => onSelect(conversation.id)}
                   >
-                    <Avatar className="ring-border/5 h-11 w-11 shrink-0 ring-2">
+                    <Avatar className="h-11 w-11 shrink-0 ring-2 ring-border/5">
                       <AvatarFallback
-                        className={cn("font-semibold text-sm", showPriority && getPriorityColor(conversation.priority))}
+                        className={cn("text-sm font-semibold", showPriority && getPriorityColor(conversation.priority))}
                       >
                         {getInitials(displayName)}
                       </AvatarFallback>
@@ -313,14 +313,14 @@ export const ConversationList = forwardRef<HTMLDivElement, ConversationListProps
                       <div className="flex min-w-0 items-center gap-2 overflow-hidden">
                         <span
                           className={cn(
-                            "min-w-0 flex-1 truncate font-semibold text-sm",
+                            "min-w-0 flex-1 truncate text-sm font-semibold",
                             showPriority && getPriorityColor(conversation.priority),
                           )}
                           title={displayName}
                         >
                           {displayName}
                         </span>
-                        <span className="text-muted-foreground shrink-0 text-xs font-medium">
+                        <span className="shrink-0 text-xs font-medium text-muted-foreground">
                           {formatRelativeTime(conversation.lastMessageAt || conversation.createdAt)}
                         </span>
                       </div>
@@ -330,7 +330,7 @@ export const ConversationList = forwardRef<HTMLDivElement, ConversationListProps
                           {showStatus && (
                             <Badge
                               className={cn(
-                                "gap-1 px-2 py-0.5 font-medium text-[10px]",
+                                "gap-1 px-2 py-0.5 text-[10px] font-medium",
                                 getStatusBadgeClasses(conversation.status),
                               )}
                               variant="outline"
@@ -342,7 +342,7 @@ export const ConversationList = forwardRef<HTMLDivElement, ConversationListProps
                           {showPriority && conversation.priority >= 2 && (
                             <Badge
                               className={cn(
-                                "gap-1 px-2 py-0.5 font-medium text-[10px]",
+                                "gap-1 px-2 py-0.5 text-[10px] font-medium",
                                 getPriorityBadgeClasses(conversation.priority),
                               )}
                               variant="outline"
@@ -365,11 +365,11 @@ export const ConversationList = forwardRef<HTMLDivElement, ConversationListProps
                       )}
 
                       <div className="flex min-w-0 items-center gap-2">
-                        <div className="text-muted-foreground min-w-0 flex-1 text-xs leading-relaxed">
+                        <div className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">
                           {conversation.lastMessage ? (
                             <>
                               <span
-                                className="text-foreground/70 truncate font-medium"
+                                className="truncate font-medium text-foreground/70"
                                 title={conversation.lastMessage.senderName}
                               >
                                 {conversation.lastMessage.senderName}

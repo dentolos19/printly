@@ -228,8 +228,8 @@ function AdminReportsPage() {
       ) : reports.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
-            <AlertTriangle className="text-muted-foreground/50 mx-auto h-12 w-12" />
-            <p className="text-muted-foreground mt-4">No reports found</p>
+            <AlertTriangle className="mx-auto h-12 w-12 text-muted-foreground/50" />
+            <p className="mt-4 text-muted-foreground">No reports found</p>
           </CardContent>
         </Card>
       ) : (
@@ -244,7 +244,7 @@ function AdminReportsPage() {
                     </Avatar>
                     <div>
                       <p className="text-sm font-semibold">{report.reporterName}</p>
-                      <p className="text-muted-foreground text-xs">{new Date(report.createdAt).toLocaleDateString()}</p>
+                      <p className="text-xs text-muted-foreground">{new Date(report.createdAt).toLocaleDateString()}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -281,12 +281,12 @@ function AdminReportsPage() {
               </CardHeader>
               <CardContent className="space-y-2">
                 <div>
-                  <p className="text-muted-foreground text-xs font-semibold">Reason</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Reason</p>
                   <p className="text-sm">{ReportReasonLabels[report.reason]}</p>
                 </div>
                 {report.description && (
                   <div>
-                    <p className="text-muted-foreground text-xs font-semibold">Description</p>
+                    <p className="text-xs font-semibold text-muted-foreground">Description</p>
                     <p className="text-sm">{report.description}</p>
                   </div>
                 )}
@@ -325,42 +325,42 @@ function AdminReportsPage() {
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-muted-foreground text-xs font-semibold">Report ID</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Report ID</p>
                   <p className="font-mono text-sm">{selectedReport.id.slice(0, 8)}</p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground text-xs font-semibold">Status</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Status</p>
                   <Badge className={cn("mt-1", getStatusColor(selectedReport.status))}>
                     {ReportStatusLabels[selectedReport.status]}
                   </Badge>
                 </div>
                 <div>
-                  <p className="text-muted-foreground text-xs font-semibold">Reported By</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Reported By</p>
                   <p className="text-sm">{selectedReport.reporterName}</p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground text-xs font-semibold">Reason</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Reason</p>
                   <p className="text-sm">{ReportReasonLabels[selectedReport.reason]}</p>
                 </div>
               </div>
 
               {selectedReport.description && (
                 <div>
-                  <p className="text-muted-foreground text-xs font-semibold">Description</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Description</p>
                   <p className="text-sm">{selectedReport.description}</p>
                 </div>
               )}
 
               {selectedReport.adminNotes && (
                 <div>
-                  <p className="text-muted-foreground text-xs font-semibold">Admin Notes</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Admin Notes</p>
                   <p className="text-sm">{selectedReport.adminNotes}</p>
                 </div>
               )}
 
               {selectedReport.reviewedAt && (
                 <div>
-                  <p className="text-muted-foreground text-xs font-semibold">Reviewed At</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Reviewed At</p>
                   <p className="text-sm">{new Date(selectedReport.reviewedAt).toLocaleString()}</p>
                 </div>
               )}

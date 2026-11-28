@@ -85,41 +85,44 @@ function LibraryPage() {
   const [uploading, setUploading] = useState(false);
 
   // Load designs
-  const loadDesigns = useCallback(async (signal: AbortSignal, previewUrls: string[]) => {
-    try {
-      setDesignsLoading(true);
-      const data = await api.design.getDesigns();
+  const loadDesigns = useCallback(
+    async (signal: AbortSignal, previewUrls: string[]) => {
+      try {
+        setDesignsLoading(true);
+        const data = await api.design.getDesigns();
 
-      const designsWithPreviews = await Promise.all(
-        data.map(async (design) => {
-          let preview: string | undefined;
+        const designsWithPreviews = await Promise.all(
+          data.map(async (design) => {
+            let preview: string | undefined;
 
-          if (design.coverId) {
-            try {
-              const blob = await api.design.getDesignCover(design.id);
-              if (!signal.aborted) {
-                preview = URL.createObjectURL(blob);
-                previewUrls.push(preview);
+            if (design.coverId) {
+              try {
+                const blob = await api.design.getDesignCover(design.id);
+                if (!signal.aborted) {
+                  preview = URL.createObjectURL(blob);
+                  previewUrls.push(preview);
+                }
+              } catch (error) {
+                if (!signal.aborted) console.error("Failed to load cover:", error);
               }
-            } catch (error) {
-              if (!signal.aborted) console.error("Failed to load cover:", error);
             }
-          }
 
-          return { ...design, preview };
-        }),
-      );
+            return { ...design, preview };
+          }),
+        );
 
-      if (!signal.aborted) setDesigns(designsWithPreviews);
-    } catch (error) {
-      if (!signal.aborted) {
-        toast.error("Failed to load designs");
-        console.error(error);
+        if (!signal.aborted) setDesigns(designsWithPreviews);
+      } catch (error) {
+        if (!signal.aborted) {
+          toast.error("Failed to load designs");
+          console.error(error);
+        }
+      } finally {
+        if (!signal.aborted) setDesignsLoading(false);
       }
-    } finally {
-      if (!signal.aborted) setDesignsLoading(false);
-    }
-  }, [api.design]);
+    },
+    [api.design],
+  );
 
   // Load imprints
   const loadImprints = useCallback(async () => {
@@ -340,12 +343,12 @@ function LibraryPage() {
       {/* Header */}
       <div className="space-y-2">
         <h1 className="text-4xl font-bold tracking-tight">Library</h1>
-        <p className="text-muted-foreground text-lg">Manage your designs, imprints, and assets in one place</p>
+        <p className="text-lg text-muted-foreground">Manage your designs, imprints, and assets in one place</p>
       </div>
 
       {/* Search */}
       <div className="relative max-w-md">
-        <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+        <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           className="pl-9"
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -360,17 +363,17 @@ function LibraryPage() {
           <TabsTrigger className="gap-2" value="designs">
             <FileImage className="h-4 w-4" />
             Designs
-            {!designsLoading && <span className="text-muted-foreground text-xs">({filteredDesigns.length})</span>}
+            {!designsLoading && <span className="text-xs text-muted-foreground">({filteredDesigns.length})</span>}
           </TabsTrigger>
           <TabsTrigger className="gap-2" value="imprints">
             <Box className="h-4 w-4" />
             Imprints
-            {!imprintsLoading && <span className="text-muted-foreground text-xs">({filteredImprints.length})</span>}
+            {!imprintsLoading && <span className="text-xs text-muted-foreground">({filteredImprints.length})</span>}
           </TabsTrigger>
           <TabsTrigger className="gap-2" value="assets">
             <ImageIcon className="h-4 w-4" />
             Assets
-            {!assetsLoading && <span className="text-muted-foreground text-xs">({filteredAssets.length})</span>}
+            {!assetsLoading && <span className="text-xs text-muted-foreground">({filteredAssets.length})</span>}
           </TabsTrigger>
         </TabsList>
 
@@ -401,11 +404,11 @@ function LibraryPage() {
           ) : filteredDesigns.length === 0 ? (
             <Card className="border-dashed">
               <CardContent className="flex flex-col items-center justify-center py-16">
-                <div className="bg-primary/10 mb-4 rounded-full p-4">
-                  <FileImage className="text-primary h-8 w-8" />
+                <div className="mb-4 rounded-full bg-primary/10 p-4">
+                  <FileImage className="h-8 w-8 text-primary" />
                 </div>
                 <h3 className="mb-2 text-xl font-semibold">{searchQuery ? "No designs found" : "No designs yet"}</h3>
-                <p className="text-muted-foreground mb-6 text-center">
+                <p className="mb-6 text-center text-muted-foreground">
                   {searchQuery ? "Try adjusting your search query" : "Create your first design to get started"}
                 </p>
                 {!searchQuery && (
@@ -422,11 +425,11 @@ function LibraryPage() {
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filteredDesigns.map((design) => (
                 <Card
-                  className="group hover:border-primary/50 m-0 cursor-pointer gap-0 overflow-hidden p-0 transition-all hover:shadow-lg"
+                  className="group m-0 cursor-pointer gap-0 overflow-hidden p-0 transition-all hover:border-primary/50 hover:shadow-lg"
                   key={design.id}
                   onClick={() => navigate({ to: "/designer/$id", params: { id: design.id } })}
                 >
-                  <div className="bg-muted relative aspect-square overflow-hidden">
+                  <div className="relative aspect-square overflow-hidden bg-muted">
                     {design.preview ? (
                       <img
                         alt={design.name}
@@ -435,7 +438,7 @@ function LibraryPage() {
                       />
                     ) : (
                       <div className="flex size-full items-center justify-center">
-                        <FileImage className="text-muted-foreground h-12 w-12" />
+                        <FileImage className="h-12 w-12 text-muted-foreground" />
                       </div>
                     )}
                   </div>
@@ -487,8 +490,8 @@ function LibraryPage() {
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
-                    <div className="text-muted-foreground flex items-center justify-between border-t pt-2 text-xs">
-                      <span className="bg-primary/10 text-primary rounded px-2 py-1 font-medium">
+                    <div className="flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
+                      <span className="rounded bg-primary/10 px-2 py-1 font-medium text-primary">
                         {getCanvasSize(design)}
                       </span>
                       <span>{formatDate(design.updatedAt)}</span>
@@ -527,11 +530,11 @@ function LibraryPage() {
           ) : filteredImprints.length === 0 ? (
             <Card className="border-dashed">
               <CardContent className="flex flex-col items-center justify-center py-16">
-                <div className="bg-primary/10 mb-4 rounded-full p-4">
-                  <Box className="text-primary h-8 w-8" />
+                <div className="mb-4 rounded-full bg-primary/10 p-4">
+                  <Box className="h-8 w-8 text-primary" />
                 </div>
                 <h3 className="mb-2 text-xl font-semibold">{searchQuery ? "No imprints found" : "No imprints yet"}</h3>
-                <p className="text-muted-foreground mb-6 text-center">
+                <p className="mb-6 text-center text-muted-foreground">
                   {searchQuery
                     ? "Try adjusting your search query"
                     : "Create your first imprint to visualize designs on 3D products"}
@@ -550,11 +553,11 @@ function LibraryPage() {
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filteredImprints.map((imprint) => (
                 <Card
-                  className="group hover:border-primary/50 m-0 cursor-pointer gap-0 overflow-hidden p-0 transition-all hover:shadow-lg"
+                  className="group m-0 cursor-pointer gap-0 overflow-hidden p-0 transition-all hover:border-primary/50 hover:shadow-lg"
                   key={imprint.id}
                   onClick={() => navigate({ to: "/imprinter/$id", params: { id: imprint.id } })}
                 >
-                  <div className="bg-muted relative aspect-square overflow-hidden">
+                  <div className="relative aspect-square overflow-hidden bg-muted">
                     {imprint.previewId ? (
                       <FallbackImage
                         alt={imprint.name}
@@ -563,7 +566,7 @@ function LibraryPage() {
                       />
                     ) : (
                       <div className="flex size-full items-center justify-center">
-                        <Box className="text-muted-foreground h-12 w-12" />
+                        <Box className="h-12 w-12 text-muted-foreground" />
                       </div>
                     )}
                   </div>
@@ -572,7 +575,7 @@ function LibraryPage() {
                       <div className="min-w-0 flex-1">
                         <h3 className="line-clamp-1 font-semibold">{imprint.name}</h3>
                         {imprint.productName && (
-                          <p className="text-muted-foreground line-clamp-1 text-sm">{imprint.productName}</p>
+                          <p className="line-clamp-1 text-sm text-muted-foreground">{imprint.productName}</p>
                         )}
                       </div>
                       <DropdownMenu>
@@ -602,8 +605,8 @@ function LibraryPage() {
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
-                    <div className="text-muted-foreground flex items-center justify-between border-t pt-2 text-xs">
-                      <span className="bg-primary/10 text-primary rounded px-2 py-1 font-medium">
+                    <div className="flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
+                      <span className="rounded bg-primary/10 px-2 py-1 font-medium text-primary">
                         ${imprint.customizationPrice.toFixed(2)}
                       </span>
                       <span>{formatDate(imprint.updatedAt)}</span>
@@ -640,11 +643,11 @@ function LibraryPage() {
           ) : filteredAssets.length === 0 ? (
             <Card className="border-dashed">
               <CardContent className="flex flex-col items-center justify-center py-16">
-                <div className="bg-primary/10 mb-4 rounded-full p-4">
-                  <ImageIcon className="text-primary h-8 w-8" />
+                <div className="mb-4 rounded-full bg-primary/10 p-4">
+                  <ImageIcon className="h-8 w-8 text-primary" />
                 </div>
                 <h3 className="mb-2 text-xl font-semibold">{searchQuery ? "No assets found" : "No assets yet"}</h3>
-                <p className="text-muted-foreground mb-6 text-center">
+                <p className="mb-6 text-center text-muted-foreground">
                   {searchQuery ? "Try adjusting your search query" : "Upload your first image asset to use in designs"}
                 </p>
                 {!searchQuery && (
@@ -659,11 +662,11 @@ function LibraryPage() {
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filteredAssets.map((asset) => (
                 <Card
-                  className="group hover:border-primary/50 m-0 cursor-pointer gap-0 overflow-hidden p-0 transition-all hover:shadow-lg"
+                  className="group m-0 cursor-pointer gap-0 overflow-hidden p-0 transition-all hover:border-primary/50 hover:shadow-lg"
                   key={asset.id}
                   onClick={() => openAssetDetail(asset)}
                 >
-                  <div className="bg-muted relative aspect-square overflow-hidden">
+                  <div className="relative aspect-square overflow-hidden bg-muted">
                     {imageUrls[asset.id] ? (
                       <FallbackImage
                         alt={asset.name}
@@ -672,11 +675,11 @@ function LibraryPage() {
                       />
                     ) : (
                       <div className="flex size-full items-center justify-center">
-                        <ImageIcon className="text-muted-foreground h-12 w-12" />
+                        <ImageIcon className="h-12 w-12 text-muted-foreground" />
                       </div>
                     )}
                     {asset.isGenerated && (
-                      <div className="bg-primary/90 absolute top-2 right-2 rounded-full p-1.5">
+                      <div className="absolute top-2 right-2 rounded-full bg-primary/90 p-1.5">
                         <Sparkles className="h-3 w-3 text-white" />
                       </div>
                     )}
@@ -711,8 +714,8 @@ function LibraryPage() {
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
-                    <div className="text-muted-foreground flex items-center justify-between border-t pt-2 text-xs">
-                      <span className="bg-primary/10 text-primary rounded px-2 py-1 font-medium">
+                    <div className="flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
+                      <span className="rounded bg-primary/10 px-2 py-1 font-medium text-primary">
                         {formatFileSize(asset.size)}
                       </span>
                       <span>{formatDate(asset.createdAt)}</span>
@@ -832,7 +835,7 @@ function LibraryPage() {
           </DialogHeader>
           {selectedAsset && (
             <div className="space-y-4">
-              <div className="bg-muted relative aspect-video overflow-hidden rounded-lg">
+              <div className="relative aspect-video overflow-hidden rounded-lg bg-muted">
                 {imageUrls[selectedAsset.id] && (
                   <FallbackImage
                     alt={selectedAsset.name}

@@ -18,18 +18,18 @@ export function HeroSection() {
           loading="eager"
           src="/assets/hero.png"
         />
-        <div className="from-background via-background/90 absolute inset-0 bg-linear-to-r to-transparent" />
-        <div className="from-background absolute inset-0 bg-linear-to-t via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-linear-to-r from-background via-background/90 to-transparent" />
+        <div className="absolute inset-0 bg-linear-to-t from-background via-transparent to-transparent" />
       </div>
 
       <div className="relative z-10 container mx-auto px-6 lg:px-12">
-        <div className="fade-in slide-in-from-left animate-in max-w-2xl space-y-8 duration-1000">
+        <div className="max-w-2xl animate-in space-y-8 duration-1000 fade-in slide-in-from-left">
           <h2 className="text-5xl font-extrabold tracking-tight lg:text-7xl">
             Your Brand, <br />
             <span className="text-primary italic">Perfectly</span> Printed.
           </h2>
 
-          <p className="text-muted-foreground text-xl leading-relaxed md:text-2xl">
+          <p className="text-xl leading-relaxed text-muted-foreground md:text-2xl">
             Elevate your team's look with premium custom apparel. High-quality prints, sustainable fabrics, and expert
             craftsmanship.
           </p>
@@ -46,20 +46,20 @@ export function HeroSection() {
             </Button>
           </div>
 
-          <div className="border-border/50 flex items-center gap-8 border-t pt-8">
+          <div className="flex items-center gap-8 border-t border-border/50 pt-8">
             <div>
               <p className="text-2xl font-bold">5k+</p>
-              <p className="text-muted-foreground text-sm font-medium">Happy Brands</p>
+              <p className="text-sm font-medium text-muted-foreground">Happy Brands</p>
             </div>
-            <div className="bg-border/50 h-8 w-px" />
+            <div className="h-8 w-px bg-border/50" />
             <div>
               <p className="text-2xl font-bold">48h</p>
-              <p className="text-muted-foreground text-sm font-medium">Fast Turnaround</p>
+              <p className="text-sm font-medium text-muted-foreground">Fast Turnaround</p>
             </div>
-            <div className="bg-border/50 h-8 w-px" />
+            <div className="h-8 w-px bg-border/50" />
             <div>
               <p className="text-2xl font-bold">100%</p>
-              <p className="text-muted-foreground text-sm font-medium">Quality Guaranteed</p>
+              <p className="text-sm font-medium text-muted-foreground">Quality Guaranteed</p>
             </div>
           </div>
         </div>

@@ -149,8 +149,8 @@ function ProductsPanel() {
   if (availableProducts.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center p-6 text-center">
-        <p className="text-muted-foreground text-sm">No products with 3D models available</p>
-        <p className="text-muted-foreground mt-1 text-xs">Contact admin to add products</p>
+        <p className="text-sm text-muted-foreground">No products with 3D models available</p>
+        <p className="mt-1 text-xs text-muted-foreground">Contact admin to add products</p>
       </div>
     );
   }
@@ -159,7 +159,7 @@ function ProductsPanel() {
     <div className="flex flex-col gap-4 p-3">
       {/* Product Grid */}
       <div className="space-y-2">
-        <span className="text-muted-foreground text-xs font-medium uppercase">Products</span>
+        <span className="text-xs font-medium text-muted-foreground uppercase">Products</span>
         <div className="grid grid-cols-2 gap-2">
           {availableProducts.map((product) => (
             <button
@@ -179,7 +179,7 @@ function ProductsPanel() {
                   src={`/assets/${product.modelPreviewId ?? product.imageId}/view`}
                 />
               ) : (
-                <div className="text-muted-foreground flex h-full w-full items-center justify-center text-xs">
+                <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
                   No image
                 </div>
               )}
@@ -194,7 +194,7 @@ function ProductsPanel() {
       {/* Variant Colors */}
       {selectedProduct && availableColors.length > 0 && (
         <div className="space-y-2">
-          <span className="text-muted-foreground text-xs font-medium uppercase">Variant</span>
+          <span className="text-xs font-medium text-muted-foreground uppercase">Variant</span>
           <div className="flex flex-wrap gap-2">
             {selectedProduct.product.variants.map((variant) => (
               <button
@@ -217,7 +217,7 @@ function ProductsPanel() {
       {/* Model Color Picker */}
       {selectedProduct && (
         <div className="space-y-2">
-          <span className="text-muted-foreground text-xs font-medium uppercase">Model Color</span>
+          <span className="text-xs font-medium text-muted-foreground uppercase">Model Color</span>
           <div className="flex gap-2">
             <input
               className="h-8 w-8 cursor-pointer rounded border"
@@ -226,7 +226,7 @@ function ProductsPanel() {
               value={productColor}
             />
             <input
-              className="border-input bg-background flex-1 rounded-md border px-2 text-xs"
+              className="flex-1 rounded-md border border-input bg-background px-2 text-xs"
               onChange={(e) => changeProductColor(e.target.value)}
               type="text"
               value={productColor}
@@ -273,8 +273,8 @@ function DesignsPanel() {
   if (designs.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center p-6 text-center">
-        <p className="text-muted-foreground text-sm">No designs found</p>
-        <p className="text-muted-foreground mt-1 text-xs">Create designs in the Designer first</p>
+        <p className="text-sm text-muted-foreground">No designs found</p>
+        <p className="mt-1 text-xs text-muted-foreground">Create designs in the Designer first</p>
       </div>
     );
   }
@@ -283,7 +283,7 @@ function DesignsPanel() {
     <div className="grid grid-cols-2 gap-2 p-3">
       {designs.map((design) => (
         <button
-          className="group bg-muted hover:border-primary relative aspect-square w-full overflow-hidden rounded-md border transition-colors"
+          className="group relative aspect-square w-full overflow-hidden rounded-md border bg-muted transition-colors hover:border-primary"
           key={design.id}
           onClick={() => handleDesignClick(design)}
         >
@@ -294,7 +294,7 @@ function DesignsPanel() {
               src={`/assets/${design.coverId}/view`}
             />
           ) : (
-            <div className="text-muted-foreground flex h-full w-full items-center justify-center text-xs">
+            <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
               No preview
             </div>
           )}
@@ -381,14 +381,14 @@ function AssetsPanel() {
           </div>
         ) : assets.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-6 text-center">
-            <p className="text-muted-foreground text-sm">No assets found</p>
-            <p className="text-muted-foreground mt-1 text-xs">Upload images to use them</p>
+            <p className="text-sm text-muted-foreground">No assets found</p>
+            <p className="mt-1 text-xs text-muted-foreground">Upload images to use them</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2 p-3">
             {assets.map((asset) => (
               <button
-                className="group bg-muted hover:border-primary relative aspect-square w-full overflow-hidden rounded-md border transition-colors"
+                className="group relative aspect-square w-full overflow-hidden rounded-md border bg-muted transition-colors hover:border-primary"
                 key={asset.id}
                 onClick={() => handleAssetClick(asset)}
               >
@@ -429,7 +429,7 @@ function AssetsPanel() {
               </>
             )}
           </Button>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-xs text-muted-foreground">
             Upload images to use in your imprints. Supports PNG, JPG, and SVG.
           </p>
         </div>

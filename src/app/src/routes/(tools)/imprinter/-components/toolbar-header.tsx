@@ -215,7 +215,7 @@ export function ToolbarHeader({ className }: ToolbarHeaderProps) {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <div className="bg-border mx-1 h-5 w-px" />
+        <div className="mx-1 h-5 w-px bg-border" />
 
         <Button className="h-8 w-8" disabled={!canUndo} onClick={undo} size="icon" title="Undo" variant="ghost">
           <Undo2 className="h-4 w-4" />
@@ -267,7 +267,7 @@ export function ToolbarHeader({ className }: ToolbarHeaderProps) {
                 variant="outline"
               >
                 <span>{preset.label}</span>
-                <span className="text-muted-foreground text-xs">
+                <span className="text-xs text-muted-foreground">
                   {preset.width}&times;{preset.height}
                 </span>
               </Button>

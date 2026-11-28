@@ -93,7 +93,7 @@ function UserSettingsPage() {
               <Label className="text-base font-medium" htmlFor="private-profile">
                 Private Profile
               </Label>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">
                 When enabled, only approved followers can see your posts and profile details.
               </p>
             </div>

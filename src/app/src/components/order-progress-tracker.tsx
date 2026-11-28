@@ -135,13 +135,13 @@ export function OrderProgressTracker({ status, className }: OrderProgressTracker
 
   return (
     <div className={cn("rounded-lg border bg-card p-4", className)}>
-      <h4 className="text-muted-foreground mb-4 text-sm font-medium">Order Progress</h4>
+      <h4 className="mb-4 text-sm font-medium text-muted-foreground">Order Progress</h4>
 
       {/* Progress bar */}
       <div className="relative mb-6">
-        <div className="bg-muted absolute top-1/2 left-0 h-1 w-full -translate-y-1/2 rounded-full" />
+        <div className="absolute top-1/2 left-0 h-1 w-full -translate-y-1/2 rounded-full bg-muted" />
         <div
-          className="bg-primary absolute top-1/2 left-0 h-1 -translate-y-1/2 rounded-full transition-all duration-500"
+          className="absolute top-1/2 left-0 h-1 -translate-y-1/2 rounded-full bg-primary transition-all duration-500"
           style={{
             width: `${(currentStageIndex / (orderStages.length - 1)) * 100}%`,
           }}
@@ -183,13 +183,13 @@ export function OrderProgressTracker({ status, className }: OrderProgressTracker
             <div className="flex flex-col items-center text-center" key={stage.status} style={{ width: "60px" }}>
               <span
                 className={cn(
-                  "font-medium text-xs transition-colors",
+                  "text-xs font-medium transition-colors",
                   isCompleted || isCurrent ? "text-foreground" : "text-muted-foreground/50",
                 )}
               >
                 {stage.label}
               </span>
-              {isCurrent && <span className="text-muted-foreground mt-0.5 text-[10px]">{stage.description}</span>}
+              {isCurrent && <span className="mt-0.5 text-[10px] text-muted-foreground">{stage.description}</span>}
             </div>
           );
         })}

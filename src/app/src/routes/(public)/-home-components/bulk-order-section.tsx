@@ -9,7 +9,7 @@ export function BulkOrderSection() {
     <section className="container mx-auto px-6 py-24 lg:px-12" id="bulk">
       <div className="relative overflow-hidden rounded-[2.5rem] bg-slate-950 text-white shadow-2xl">
         {/* Decorative Background Elements */}
-        <div className="bg-primary/20 absolute -top-24 -right-24 size-96 rounded-full blur-3xl" />
+        <div className="absolute -top-24 -right-24 size-96 rounded-full bg-primary/20 blur-3xl" />
         <div className="absolute -bottom-24 -left-24 size-96 rounded-full bg-blue-500/10 blur-3xl" />
 
         <div className="relative flex flex-col items-stretch justify-between gap-12 p-8 md:flex-row md:p-16 lg:p-20">
@@ -39,7 +39,7 @@ export function BulkOrderSection() {
                 "Global shipping logistics",
               ].map((item, idx) => (
                 <li className="flex items-center gap-3 text-slate-300" key={idx}>
-                  <div className="bg-primary/20 text-primary flex size-6 shrink-0 items-center justify-center rounded-full">
+                  <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary">
                     <Check className="size-4" />
                   </div>
                   <span className="text-sm font-medium">{item}</span>
@@ -51,7 +51,7 @@ export function BulkOrderSection() {
           <div className="max-w-md flex-1">
             <div className="rounded-3xl border border-white/10 bg-white/5 p-8 backdrop-blur-md">
               <div className="mb-6 flex items-center gap-3">
-                <Calculator className="text-primary size-6" />
+                <Calculator className="size-6 text-primary" />
                 <h3 className="text-xl font-bold italic">Get an Instant Quote</h3>
               </div>
 
@@ -68,7 +68,7 @@ export function BulkOrderSection() {
                   <div className="space-y-2">
                     <label className="text-xs font-semibold tracking-wider text-slate-500 uppercase">First Name</label>
                     <Input
-                      className="focus:ring-primary/50 h-12 border-white/10 bg-white/5 text-white placeholder:text-slate-600"
+                      className="h-12 border-white/10 bg-white/5 text-white placeholder:text-slate-600 focus:ring-primary/50"
                       placeholder="John"
                     />
                   </div>
@@ -104,7 +104,7 @@ export function BulkOrderSection() {
                   />
                 </div>
 
-                <Button className="shadow-primary/20 h-14 w-full text-lg font-bold shadow-xl transition-all hover:scale-[1.02] active:scale-95">
+                <Button className="h-14 w-full text-lg font-bold shadow-xl shadow-primary/20 transition-all hover:scale-[1.02] active:scale-95">
                   Get My Quote
                 </Button>
                 <p className="pt-2 text-center text-xs text-slate-500">

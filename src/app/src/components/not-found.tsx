@@ -18,7 +18,7 @@ export default function NotFound(props: ComponentProps<"div">) {
           <CardDescription>The resource you are looking for does not exist.</CardDescription>
         </CardHeader>
         <CardContent className={"space-y-4"}>
-          <p className={"text-muted-foreground text-center text-sm"}>
+          <p className={"text-center text-sm text-muted-foreground"}>
             The page or resource you requested could not be found. It may have been moved, deleted, or the URL might be
             incorrect.
           </p>

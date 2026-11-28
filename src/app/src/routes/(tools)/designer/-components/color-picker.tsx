@@ -57,7 +57,7 @@ export function ColorPicker({ color, onChange, label, className }: ColorPickerPr
 
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      {label && <Label className={"text-muted-foreground text-xs"}>{label}</Label>}
+      {label && <Label className={"text-xs text-muted-foreground"}>{label}</Label>}
       <Popover onOpenChange={setIsOpen} open={isOpen}>
         <PopoverTrigger asChild>
           <Button
@@ -66,7 +66,7 @@ export function ColorPicker({ color, onChange, label, className }: ColorPickerPr
             variant={"outline"}
           >
             <div
-              className={"border-border h-4 w-4 rounded border"}
+              className={"h-4 w-4 rounded border border-border"}
               style={{ backgroundColor: color || "transparent" }}
             />
             <span className={"flex-1 truncate text-left text-xs"}>{color || "No color"}</span>
@@ -81,7 +81,7 @@ export function ColorPicker({ color, onChange, label, className }: ColorPickerPr
                 <HexColorInput
                   className={cn(
                     "h-8 w-full rounded-md border border-input bg-background px-2 text-xs",
-                    "focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+                    "focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none",
                   )}
                   color={color}
                   onChange={onChange}
@@ -102,7 +102,7 @@ export function ColorPicker({ color, onChange, label, className }: ColorPickerPr
             </div>
 
             <div className={"flex flex-col gap-1.5"}>
-              <Label className={"text-muted-foreground text-xs"}>Presets</Label>
+              <Label className={"text-xs text-muted-foreground"}>Presets</Label>
               <div className={"grid grid-cols-10 gap-1"}>
                 {PRESET_COLORS.map((presetColor) => (
                   <button

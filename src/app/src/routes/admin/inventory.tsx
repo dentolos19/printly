@@ -246,7 +246,7 @@ function InventoryPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalStock.toLocaleString()}</div>
-            <p className="text-muted-foreground text-xs">units across all variants</p>
+            <p className="text-xs text-muted-foreground">units across all variants</p>
           </CardContent>
         </Card>
         <Card>
@@ -255,7 +255,7 @@ function InventoryPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{inventory.length}</div>
-            <p className="text-muted-foreground text-xs">product variations</p>
+            <p className="text-xs text-muted-foreground">product variations</p>
           </CardContent>
         </Card>
         <Card className={lowStockCount > 0 ? "border-yellow-500" : ""}>
@@ -267,7 +267,7 @@ function InventoryPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{lowStockCount}</div>
-            <p className="text-muted-foreground text-xs">items need restocking</p>
+            <p className="text-xs text-muted-foreground">items need restocking</p>
           </CardContent>
         </Card>
         <Card className={outOfStockCount > 0 ? "border-red-500" : ""}>
@@ -279,7 +279,7 @@ function InventoryPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{outOfStockCount}</div>
-            <p className="text-muted-foreground text-xs">items unavailable</p>
+            <p className="text-xs text-muted-foreground">items unavailable</p>
           </CardContent>
         </Card>
       </div>
@@ -293,7 +293,7 @@ function InventoryPage() {
         <CardContent>
           <div className="mb-4 flex flex-col gap-4 md:flex-row md:items-center">
             <div className="relative max-w-sm flex-1">
-              <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="pl-9"
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -344,7 +344,7 @@ function InventoryPage() {
               <TableBody>
                 {filteredInventory.length === 0 ? (
                   <TableRow>
-                    <TableCell className="text-muted-foreground h-24 text-center" colSpan={6}>
+                    <TableCell className="h-24 text-center text-muted-foreground" colSpan={6}>
                       <Package className="mx-auto mb-2 size-8 opacity-50" />
                       No inventory items found
                     </TableCell>
@@ -426,7 +426,7 @@ function InventoryPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="text-muted-foreground text-center text-sm">
+            <div className="text-center text-sm text-muted-foreground">
               Current stock: <strong>{selectedInventory?.quantity ?? 0}</strong>
             </div>
             <div className="space-y-2">
@@ -438,10 +438,10 @@ function InventoryPage() {
                 type="number"
                 value={adjustAmount}
               />
-              <p className="text-muted-foreground text-xs">Use positive numbers to add stock, negative to remove</p>
+              <p className="text-xs text-muted-foreground">Use positive numbers to add stock, negative to remove</p>
             </div>
             {adjustAmount && !isNaN(parseInt(adjustAmount)) && (
-              <div className="bg-muted rounded-lg p-3 text-center">
+              <div className="rounded-lg bg-muted p-3 text-center">
                 New stock will be:{" "}
                 <strong>{Math.max(0, (selectedInventory?.quantity ?? 0) + parseInt(adjustAmount))}</strong>
               </div>
@@ -492,7 +492,7 @@ function InventoryPage() {
                 type="number"
                 value={formReorderLevel}
               />
-              <p className="text-muted-foreground text-xs">You&apos;ll be alerted when stock falls below this level</p>
+              <p className="text-xs text-muted-foreground">You&apos;ll be alerted when stock falls below this level</p>
             </div>
           </div>
           <DialogFooter>

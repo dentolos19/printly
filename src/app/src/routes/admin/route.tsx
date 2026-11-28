@@ -140,7 +140,7 @@ function NestedLayout() {
                     </Avatar>
                     <div className="grid flex-1 text-left text-sm leading-tight">
                       <span className="truncate font-medium">{claims?.role}</span>
-                      <span className="text-muted-foreground truncate text-xs">{claims?.email}</span>
+                      <span className="truncate text-xs text-muted-foreground">{claims?.email}</span>
                     </div>
                     <MoreVerticalIcon className="ml-auto size-4" />
                   </SidebarMenuButton>
@@ -159,7 +159,7 @@ function NestedLayout() {
                       </Avatar>
                       <div className="grid flex-1 text-left text-sm leading-tight">
                         <span className="truncate font-medium">{claims?.role}</span>
-                        <span className="text-muted-foreground truncate text-xs">{claims?.email}</span>
+                        <span className="truncate text-xs text-muted-foreground">{claims?.email}</span>
                       </div>
                     </div>
                   </DropdownMenuLabel>
@@ -223,14 +223,14 @@ function NestedLayout() {
         </SidebarFooter>
       </Sidebar>
       <SidebarInset className="h-svh overflow-hidden">
-        <header className="bg-sidebar flex h-14 shrink-0 items-center gap-2 border-b px-4">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-sidebar px-4">
           <SidebarTrigger />
           <div className="ml-auto flex items-center gap-2">
             <NotificationBell />
           </div>
         </header>
         <div className="flex flex-1 flex-col overflow-hidden">
-          <main className="bg-background flex-1 overflow-auto p-4">
+          <main className="flex-1 overflow-auto bg-background p-4">
             <Outlet />
           </main>
         </div>
@@ -246,8 +246,8 @@ function AdminLayout() {
     return (
       <div className="flex h-dvh items-center justify-center">
         <div className="flex flex-col items-center gap-2">
-          <div className="border-primary h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" />
-          <span className="text-muted-foreground text-sm">Loading...</span>
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          <span className="text-sm text-muted-foreground">Loading...</span>
         </div>
       </div>
     );

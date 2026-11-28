@@ -139,9 +139,9 @@ export const ChatMessage = forwardRef<HTMLDivElement, ChatMessageProps>(
                   isCurrentUser ? "border-l-primary" : "border-l-muted-foreground",
                 )}
               >
-                <CornerUpLeft className="text-muted-foreground h-3 w-3 shrink-0" />
+                <CornerUpLeft className="h-3 w-3 shrink-0 text-muted-foreground" />
                 <div className="min-w-0">
-                  <span className="text-muted-foreground font-medium">{replyToSenderName}: </span>
+                  <span className="font-medium text-muted-foreground">{replyToSenderName}: </span>
                   <span className="text-muted-foreground">{replyToContent.slice(0, 100)}...</span>
                 </div>
               </div>
@@ -286,8 +286,8 @@ export const ChatMessage = forwardRef<HTMLDivElement, ChatMessageProps>(
             </div>
 
             <div className="flex items-center gap-1.5">
-              <span className="text-muted-foreground text-xs">{formatMessageTime(createdAt)}</span>
-              {isEdited && !isDeleted && <span className="text-muted-foreground/60 text-xs">• edited</span>}
+              <span className="text-xs text-muted-foreground">{formatMessageTime(createdAt)}</span>
+              {isEdited && !isDeleted && <span className="text-xs text-muted-foreground/60">• edited</span>}
               {isCurrentUser && !isDeleted && (
                 <span className="text-muted-foreground">
                   {isRead ? <CheckCheck className="h-3 w-3" /> : <Check className="h-3 w-3" />}

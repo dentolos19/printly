@@ -348,7 +348,7 @@ function VariantsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{variants.length}</div>
-            <p className="text-muted-foreground text-xs">across all products</p>
+            <p className="text-xs text-muted-foreground">across all products</p>
           </CardContent>
         </Card>
         <Card>
@@ -357,7 +357,7 @@ function VariantsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{uniqueSizes}</div>
-            <p className="text-muted-foreground text-xs">different sizes</p>
+            <p className="text-xs text-muted-foreground">different sizes</p>
           </CardContent>
         </Card>
         <Card>
@@ -366,7 +366,7 @@ function VariantsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{uniqueColors}</div>
-            <p className="text-muted-foreground text-xs">different colors</p>
+            <p className="text-xs text-muted-foreground">different colors</p>
           </CardContent>
         </Card>
       </div>
@@ -381,7 +381,7 @@ function VariantsPage() {
           {/* Filters */}
           <div className="mb-4 flex flex-col gap-4 md:flex-row md:items-center">
             <div className="relative max-w-sm flex-1">
-              <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="pl-9"
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -460,7 +460,7 @@ function VariantsPage() {
               <TableBody>
                 {filteredVariants.length === 0 ? (
                   <TableRow>
-                    <TableCell className="text-muted-foreground h-24 text-center" colSpan={7}>
+                    <TableCell className="h-24 text-center text-muted-foreground" colSpan={7}>
                       <Package className="mx-auto mb-2 size-8 opacity-50" />
                       No variants found
                     </TableCell>
@@ -484,7 +484,7 @@ function VariantsPage() {
                               />
                             </div>
                           ) : (
-                            <div className="bg-muted text-muted-foreground flex h-12 w-12 items-center justify-center rounded-md border">
+                            <div className="flex h-12 w-12 items-center justify-center rounded-md border bg-muted text-muted-foreground">
                               <ImageIcon className="size-5" />
                             </div>
                           )}
@@ -790,7 +790,7 @@ function VariantsPage() {
                 <Upload className="mr-2 h-4 w-4" />
                 Select Image
               </Button>
-              <p className="text-muted-foreground text-xs">Supported formats: JPEG, PNG, GIF, WebP. Max size: 10MB</p>
+              <p className="text-xs text-muted-foreground">Supported formats: JPEG, PNG, GIF, WebP. Max size: 10MB</p>
             </div>
           </div>
           <DialogFooter className="flex-col gap-2 sm:flex-row">

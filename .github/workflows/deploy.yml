@@ -57,5 +57,3 @@ jobs:
 
       - name: Deploy Worker
         run: just deploy
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}

@@ -10,7 +10,7 @@ import { Input } from "#/components/ui/input";
 import { Skeleton } from "#/components/ui/skeleton";
 import { useDebounce } from "#/hooks/use-debounce";
 import { useServer } from "#/lib/providers/server";
-import { type UserSearchResponse, updateFollowState } from "#/lib/server/community";
+import { updateFollowState, type UserSearchResponse } from "#/lib/server/community";
 
 function UserSearchPage() {
   const { api } = useServer();
@@ -83,15 +83,9 @@ function UserSearchPage() {
       }
       // Update suggested list locally
       setSuggested((prev) =>
-        prev.map((u) =>
-          u.id === userId ? updateFollowState(u, isFollowing, hasPendingRequest) : u,
-        ),
+        prev.map((u) => (u.id === userId ? updateFollowState(u, isFollowing, hasPendingRequest) : u)),
       );
-      setUsers((prev) =>
-        prev.map((u) =>
-          u.id === userId ? updateFollowState(u, isFollowing, hasPendingRequest) : u,
-        ),
-      );
+      setUsers((prev) => prev.map((u) => (u.id === userId ? updateFollowState(u, isFollowing, hasPendingRequest) : u)));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to update follow");
     } finally {
@@ -125,9 +119,9 @@ function UserSearchPage() {
               <Link className="truncate font-semibold hover:underline" params={{ userId: user.id }} to="/user/$userId">
                 {extractUsername(user.userName)}
               </Link>
-              {isPrivate && <LockIcon className="text-muted-foreground h-3.5 w-3.5 flex-shrink-0" />}
+              {isPrivate && <LockIcon className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />}
             </div>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-muted-foreground">
               {user.followerCount} {user.followerCount === 1 ? "follower" : "followers"}
             </p>
           </div>
@@ -167,12 +161,12 @@ function UserSearchPage() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold">Find Users</h1>
-        <p className="text-muted-foreground text-sm">Search for users to follow and connect with</p>
+        <p className="text-sm text-muted-foreground">Search for users to follow and connect with</p>
       </div>
 
       {/* Search Input */}
       <div className="relative">
-        <SearchIcon className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+        <SearchIcon className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           className="pr-9 pl-9"
           onChange={(e) => setQuery(e.target.value)}
@@ -212,7 +206,7 @@ function UserSearchPage() {
             </div>
           ) : users.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-12">
-              <UsersIcon className="text-muted-foreground h-10 w-10" />
+              <UsersIcon className="h-10 w-10 text-muted-foreground" />
               <p className="text-muted-foreground">No users found for &quot;{debouncedQuery}&quot;</p>
             </div>
           ) : (
@@ -223,7 +217,7 @@ function UserSearchPage() {
                   <Button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} size="sm" variant="outline">
                     Previous
                   </Button>
-                  <span className="text-muted-foreground text-sm">
+                  <span className="text-sm text-muted-foreground">
                     Page {page} of {totalPages}
                   </span>
                   <Button
@@ -262,7 +256,7 @@ function UserSearchPage() {
             </div>
           ) : suggested.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-12">
-              <UsersIcon className="text-muted-foreground h-10 w-10" />
+              <UsersIcon className="h-10 w-10 text-muted-foreground" />
               <p className="text-muted-foreground">No suggestions right now</p>
             </div>
           ) : (

@@ -76,7 +76,7 @@ function OrderItemCard({ item }: { item: OrderItemResponse }) {
   const hasCustomization = item.customizationPrice > 0;
 
   return (
-    <div className="bg-card flex gap-4 rounded-xl border p-4 shadow-sm transition-shadow hover:shadow-md">
+    <div className="flex gap-4 rounded-xl border bg-card p-4 shadow-sm transition-shadow hover:shadow-md">
       {/* Product Image */}
       <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800">
         {item.productImageUrl ? (
@@ -87,7 +87,7 @@ function OrderItemCard({ item }: { item: OrderItemResponse }) {
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center">
-            <Package className="text-muted-foreground h-12 w-12" />
+            <Package className="h-12 w-12 text-muted-foreground" />
           </div>
         )}
       </div>
@@ -96,11 +96,11 @@ function OrderItemCard({ item }: { item: OrderItemResponse }) {
         {/* Product Info */}
         <div>
           <h3 className="text-lg font-semibold">{item.productName}</h3>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             {ProductSizeLabels[item.size as keyof typeof ProductSizeLabels]} • {item.color}
           </p>
-          <p className="text-muted-foreground mt-1 text-sm">Qty: {item.quantity}</p>
-          <p className="text-muted-foreground mt-1 font-mono text-xs">Variant: {item.variantId.slice(0, 8)}...</p>
+          <p className="mt-1 text-sm text-muted-foreground">Qty: {item.quantity}</p>
+          <p className="mt-1 font-mono text-xs text-muted-foreground">Variant: {item.variantId.slice(0, 8)}...</p>
         </div>
 
         {/* Imprint Badge & View Design CTA */}
@@ -120,13 +120,13 @@ function OrderItemCard({ item }: { item: OrderItemResponse }) {
                 </Link>
               </Button>
             )}
-            <span className="text-muted-foreground font-mono text-xs">ID: {item.imprintId?.slice(0, 8)}...</span>
+            <span className="font-mono text-xs text-muted-foreground">ID: {item.imprintId?.slice(0, 8)}...</span>
           </div>
         )}
 
         {/* Price */}
         <div className="mt-2 flex items-end justify-between">
-          <div className="text-muted-foreground text-sm">
+          <div className="text-sm text-muted-foreground">
             ${item.unitPrice.toFixed(2)} × {item.quantity}
             {hasCustomization && (
               <span className="text-blue-600 dark:text-blue-400"> + ${item.customizationPrice.toFixed(2)} custom</span>
@@ -181,7 +181,7 @@ function UpdateStatusDialog({
           <div className="space-y-2">
             <Label>New Status</Label>
             {availableStatuses.length === 0 ? (
-              <p className="text-muted-foreground text-sm">No status changes available for this order.</p>
+              <p className="text-sm text-muted-foreground">No status changes available for this order.</p>
             ) : (
               <Select
                 onValueChange={(value) => setNewStatus(Number(value) as OrderStatus)}
@@ -342,7 +342,7 @@ function AdminOrderDetailsPage() {
 
   if (loading) {
     return (
-      <div className="bg-background min-h-screen p-6">
+      <div className="min-h-screen bg-background p-6">
         <div className="mx-auto max-w-7xl space-y-6">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-16 w-full" />
@@ -360,11 +360,11 @@ function AdminOrderDetailsPage() {
 
   if (!order) {
     return (
-      <div className="bg-background flex min-h-screen items-center justify-center p-6">
+      <div className="flex min-h-screen items-center justify-center bg-background p-6">
         <div className="text-center">
-          <Package className="text-muted-foreground mx-auto mb-4 h-16 w-16" />
+          <Package className="mx-auto mb-4 h-16 w-16 text-muted-foreground" />
           <h2 className="mb-2 text-2xl font-bold">Order not found</h2>
-          <p className="text-muted-foreground mb-6">The order you&apos;re looking for doesn&apos;t exist.</p>
+          <p className="mb-6 text-muted-foreground">The order you&apos;re looking for doesn&apos;t exist.</p>
           <Button asChild>
             <Link to="/admin/orders">
               <ArrowLeft className="mr-2 h-4 w-4" />
@@ -382,9 +382,9 @@ function AdminOrderDetailsPage() {
   const customizationTotal = order.items.reduce((sum, item) => sum + item.customizationPrice * item.quantity, 0);
 
   return (
-    <div className="bg-background min-h-screen">
+    <div className="min-h-screen bg-background">
       {/* Header */}
-      <div className="bg-card border-b">
+      <div className="border-b bg-card">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-4">
             <Button asChild size="icon" variant="ghost">
@@ -399,7 +399,7 @@ function AdminOrderDetailsPage() {
                   {OrderStatusLabels[order.status]}
                 </Badge>
               </div>
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">
                 Created on{" "}
                 {new Date(order.createdAt).toLocaleDateString("en-US", {
                   year: "numeric",
@@ -524,20 +524,20 @@ function AdminOrderDetailsPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center gap-3">
-                  <div className="bg-primary/10 rounded-full p-2">
-                    <Package className="text-primary h-4 w-4" />
+                  <div className="rounded-full bg-primary/10 p-2">
+                    <Package className="h-4 w-4 text-primary" />
                   </div>
                   <div>
-                    <p className="text-muted-foreground text-xs">Order Number</p>
+                    <p className="text-xs text-muted-foreground">Order Number</p>
                     <p className="font-mono font-medium">#{order.id.slice(0, 8)}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="bg-primary/10 rounded-full p-2">
-                    <Calendar className="text-primary h-4 w-4" />
+                  <div className="rounded-full bg-primary/10 p-2">
+                    <Calendar className="h-4 w-4 text-primary" />
                   </div>
                   <div>
-                    <p className="text-muted-foreground text-xs">Order Date</p>
+                    <p className="text-xs text-muted-foreground">Order Date</p>
                     <p className="font-medium">
                       {new Date(order.createdAt).toLocaleDateString("en-US", {
                         year: "numeric",
@@ -548,20 +548,20 @@ function AdminOrderDetailsPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="bg-primary/10 rounded-full p-2">
-                    <StatusIcon className="text-primary h-4 w-4" />
+                  <div className="rounded-full bg-primary/10 p-2">
+                    <StatusIcon className="h-4 w-4 text-primary" />
                   </div>
                   <div>
-                    <p className="text-muted-foreground text-xs">Status</p>
+                    <p className="text-xs text-muted-foreground">Status</p>
                     <p className="font-medium">{OrderStatusLabels[order.status]}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="bg-primary/10 rounded-full p-2">
-                    <Clock className="text-primary h-4 w-4" />
+                  <div className="rounded-full bg-primary/10 p-2">
+                    <Clock className="h-4 w-4 text-primary" />
                   </div>
                   <div>
-                    <p className="text-muted-foreground text-xs">Last Updated</p>
+                    <p className="text-xs text-muted-foreground">Last Updated</p>
                     <p className="font-medium">
                       {new Date(order.updatedAt).toLocaleDateString("en-US", {
                         year: "numeric",
@@ -583,20 +583,20 @@ function AdminOrderDetailsPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center gap-3">
-                  <div className="bg-primary/10 rounded-full p-2">
-                    <User className="text-primary h-4 w-4" />
+                  <div className="rounded-full bg-primary/10 p-2">
+                    <User className="h-4 w-4 text-primary" />
                   </div>
                   <div>
-                    <p className="text-muted-foreground text-xs">User ID</p>
+                    <p className="text-xs text-muted-foreground">User ID</p>
                     <p className="font-mono text-sm">{order.userId.slice(0, 12)}...</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="bg-primary/10 rounded-full p-2">
-                    <Mail className="text-primary h-4 w-4" />
+                  <div className="rounded-full bg-primary/10 p-2">
+                    <Mail className="h-4 w-4 text-primary" />
                   </div>
                   <div>
-                    <p className="text-muted-foreground text-xs">Email</p>
+                    <p className="text-xs text-muted-foreground">Email</p>
                     <p className="text-sm">{order.userEmail}</p>
                   </div>
                 </div>

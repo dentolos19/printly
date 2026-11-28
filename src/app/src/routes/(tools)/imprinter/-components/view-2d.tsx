@@ -238,7 +238,7 @@ export function Imprinter2DView() {
   if (availablePrintAreas.length === 0) {
     return (
       <div className="flex h-full w-full items-center justify-center">
-        <p className="text-muted-foreground text-sm">No print areas available</p>
+        <p className="text-sm text-muted-foreground">No print areas available</p>
       </div>
     );
   }

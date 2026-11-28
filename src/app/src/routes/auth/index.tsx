@@ -109,7 +109,7 @@ function LoginPage() {
                 <span className={"w-full border-t"} />
               </div>
               <div className={"relative flex justify-center text-xs uppercase"}>
-                <span className={"bg-card text-muted-foreground px-2"}>Or continue with</span>
+                <span className={"bg-card px-2 text-muted-foreground"}>Or continue with</span>
               </div>
             </div>
             <Button
@@ -139,9 +139,9 @@ function LoginPage() {
               </svg>
               Google
             </Button>
-            <p className={"text-muted-foreground text-center text-sm"}>
+            <p className={"text-center text-sm text-muted-foreground"}>
               Don't have an account?{" "}
-              <Link className={"hover:text-foreground font-medium underline underline-offset-4"} to="/auth/new">
+              <Link className={"font-medium underline underline-offset-4 hover:text-foreground"} to="/auth/new">
                 Sign up
               </Link>
             </p>

@@ -100,11 +100,11 @@ function TagPage() {
         </Link>
         <div>
           <div className="flex items-center gap-2">
-            <HashIcon className="text-primary h-6 w-6" />
+            <HashIcon className="h-6 w-6 text-primary" />
             <h1 className="text-3xl font-bold">{tag}</h1>
           </div>
           {!loading && (
-            <p className="text-muted-foreground mt-1">
+            <p className="mt-1 text-muted-foreground">
               {posts.length > 0 ? `Showing posts tagged with #${tag}` : `No posts tagged with #${tag}`}
             </p>
           )}

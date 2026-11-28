@@ -159,9 +159,9 @@ export function CreatePostDialog({ open, onOpenChange, onPostCreated }: CreatePo
                 </Button>
               </div>
             ) : (
-              <label className="border-muted-foreground/25 hover:border-muted-foreground/50 flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors">
-                <PlusIcon className="text-muted-foreground h-10 w-10" />
-                <span className="text-muted-foreground text-sm">Click to upload</span>
+              <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/25 transition-colors hover:border-muted-foreground/50">
+                <PlusIcon className="h-10 w-10 text-muted-foreground" />
+                <span className="text-sm text-muted-foreground">Click to upload</span>
                 <input accept="image/*" className="hidden" onChange={handleFileChange} type="file" />
               </label>
             )}
@@ -205,14 +205,14 @@ export function CreatePostDialog({ open, onOpenChange, onPostCreated }: CreatePo
           {/* AI Prompt (optional) */}
           {uploadedAssetId && (
             <div className="space-y-2">
-              <Label className="text-muted-foreground text-xs">AI Guidance (optional)</Label>
+              <Label className="text-xs text-muted-foreground">AI Guidance (optional)</Label>
               <Input
                 className="text-sm"
                 onChange={(e) => setAiPrompt(e.target.value)}
                 placeholder="e.g., Make it fun and casual, or professional tone..."
                 value={aiPrompt}
               />
-              <p className="text-muted-foreground text-xs">Give the AI hints about what kind of caption you want</p>
+              <p className="text-xs text-muted-foreground">Give the AI hints about what kind of caption you want</p>
             </div>
           )}
 
@@ -241,14 +241,14 @@ export function CreatePostDialog({ open, onOpenChange, onPostCreated }: CreatePo
                 {tags.map((tag) => (
                   <Badge className="gap-1" key={tag} variant="secondary">
                     #{tag}
-                    <button className="hover:text-destructive ml-0.5" onClick={() => handleRemoveTag(tag)}>
+                    <button className="ml-0.5 hover:text-destructive" onClick={() => handleRemoveTag(tag)}>
                       <XIcon className="h-3 w-3" />
                     </button>
                   </Badge>
                 ))}
               </div>
             )}
-            <p className="text-muted-foreground text-xs">Press Enter or comma to add. Max 10 tags.</p>
+            <p className="text-xs text-muted-foreground">Press Enter or comma to add. Max 10 tags.</p>
           </div>
 
           {/* NSFW & Content Warning */}
@@ -256,7 +256,7 @@ export function CreatePostDialog({ open, onOpenChange, onPostCreated }: CreatePo
             <div className="flex items-center justify-between">
               <div className="space-y-0.5">
                 <Label htmlFor="nsfw-toggle">Mark as NSFW</Label>
-                <p className="text-muted-foreground text-xs">Content will be blurred by default</p>
+                <p className="text-xs text-muted-foreground">Content will be blurred by default</p>
               </div>
               <Switch checked={isNsfw} id="nsfw-toggle" onCheckedChange={setIsNsfw} />
             </div>

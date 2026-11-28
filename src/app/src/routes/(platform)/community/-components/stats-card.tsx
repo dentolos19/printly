@@ -33,15 +33,15 @@ export function StatsCard({ stats, loading }: StatsCardProps) {
       <CardContent className="grid grid-cols-3 gap-4">
         <div className="text-center">
           <p className="text-2xl font-bold">{stats.totalPosts}</p>
-          <p className="text-muted-foreground text-sm">Posts</p>
+          <p className="text-sm text-muted-foreground">Posts</p>
         </div>
         <div className="text-center">
           <p className="text-2xl font-bold">{stats.totalComments}</p>
-          <p className="text-muted-foreground text-sm">Comments</p>
+          <p className="text-sm text-muted-foreground">Comments</p>
         </div>
         <div className="text-center">
           <p className="text-2xl font-bold">{stats.totalReactions}</p>
-          <p className="text-muted-foreground text-sm">Reactions</p>
+          <p className="text-sm text-muted-foreground">Reactions</p>
         </div>
       </CardContent>
     </Card>
