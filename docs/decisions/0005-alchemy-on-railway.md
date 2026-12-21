@@ -35,5 +35,6 @@ Secrets come from the `printly` Infisical project, `prod` for production and `de
 
 - The app's three services and two data stores cost a Railway Hobby plan instead of Workers usage.
 - A new stage is one command away, and `just environment=<name> destroy` removes it.
+- A weekly [drift check](../../.github/workflows/drift.yml) reports changes made outside Alchemy, such as dashboard edits, and never repairs them. See [Deployment](../guides/deployment.md#drift-check).
 - Losing `ALCHEMY_PASSWORD` loses access to the secrets stored in state.
 - There is no rollback to Cloudflare: the old Worker, its container, and Neon were deleted after the cutover on December 21, 2026.
