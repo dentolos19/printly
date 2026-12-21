@@ -7,15 +7,16 @@ namespace PrintlyServer.Services;
 
 public class StorageService : IDisposable
 {
-    private const string Bucket = "main";
     private readonly DatabaseContext _context;
     private readonly AmazonS3Client _client;
+    private readonly string _bucket;
     private readonly string _appUrl;
 
     public StorageService(IConfiguration configuration, DatabaseContext context)
     {
         _context = context;
         _appUrl = (configuration["APP_URL"] ?? "http://localhost:3000").TrimEnd('/');
+        _bucket = configuration["AWS_S3_BUCKET"] ?? "main";
         _client = new AmazonS3Client(
             configuration["AWS_ACCESS_KEY_ID"] ?? throw new InvalidOperationException("AWS_ACCESS_KEY_ID is required."),
             configuration["AWS_SECRET_ACCESS_KEY"] ?? throw new InvalidOperationException("AWS_SECRET_ACCESS_KEY is required."),
@@ -23,7 +24,7 @@ public class StorageService : IDisposable
             {
                 ServiceURL = configuration["AWS_ENDPOINT_URL_S3"] ?? throw new InvalidOperationException("AWS_ENDPOINT_URL_S3 is required."),
                 AuthenticationRegion = configuration["AWS_REGION"] ?? "us-east-2",
-                ForcePathStyle = true,
+                ForcePathStyle = configuration.GetValue("AWS_S3_FORCE_PATH_STYLE", true),
             }
         );
     }
@@ -44,7 +45,7 @@ public class StorageService : IDisposable
 
         await _client.PutObjectAsync(new PutObjectRequest
         {
-            BucketName = Bucket,
+            BucketName = _bucket,
             Key = fileId.ToString(),
             InputStream = file,
             ContentType = fileType,
@@ -72,9 +73,19 @@ public class StorageService : IDisposable
 
     public async Task<Stream> StreamFileAsync(Asset file)
     {
-        var response = await _client.GetObjectAsync(Bucket, file.Id.ToString());
+        var response = await _client.GetObjectAsync(_bucket, file.Id.ToString());
         return response.ResponseStream;
     }
+
+    public Task<GetObjectResponse> GetFileRangeAsync(Asset file, string range) =>
+        _client.GetObjectAsync(
+            new GetObjectRequest
+            {
+                BucketName = _bucket,
+                Key = file.Id.ToString(),
+                ByteRange = new ByteRange(range),
+            }
+        );
 
     public async Task DeleteFileAsync(Asset file)
     {

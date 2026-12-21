@@ -4,14 +4,13 @@
 *.tsbuildinfo
 *.user
 .DS_Store
-.cloudflare/
+.alchemy/
 .env*
 .idea/
 .playwright-cli/
 .tanstack/
 .tmp/
 .vs/
-.wrangler/
 /apps/app/src/routeTree.gen.ts
 Desktop.ini
 Thumbs.db

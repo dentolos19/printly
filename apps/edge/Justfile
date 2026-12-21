@@ -1,0 +1,10 @@
+set dotenv-load
+set dotenv-filename := dotenv_file
+set dotenv-override
+
+environment := ""
+dotenv_file := if environment == "" { ".env" } else { ".env." + environment }
+
+check:
+    docker run --rm --volume "$PWD:/srv" --workdir /srv --env APP_ADDRESS=app:3000 --env SERVER_ADDRESS=server:3001 \
+        caddy:2-alpine sh -c "caddy fmt --overwrite Caddyfile && caddy validate --config Caddyfile"

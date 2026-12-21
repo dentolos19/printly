@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Net.Http.Headers;
 using PrintlyServer.Data;
 using PrintlyServer.Data.Entities;
 using PrintlyServer.Services;
@@ -186,7 +187,7 @@ public class AssetController(DatabaseContext context, StorageService storageServ
     }
 
     /// <summary>
-    /// Streams the full asset file directly from storage.
+    /// Streams the asset file directly from storage, honoring a single byte range for media playback.
     /// </summary>
     [HttpGet("{id}/file")]
     [AllowAnonymous]
@@ -200,8 +201,24 @@ public class AssetController(DatabaseContext context, StorageService storageServ
         if (asset is null)
             return NotFound();
 
-        var stream = await storageService.StreamFileAsync(asset);
-        return File(stream, asset.Type);
+        var entityTag = new EntityTagHeaderValue($"\"{asset.Hash}\"");
+        Response.Headers.AcceptRanges = "bytes";
+
+        var range = Request.Headers.Range.ToString();
+        if (string.IsNullOrEmpty(range))
+        {
+            var stream = await storageService.StreamFileAsync(asset);
+            return File(stream, asset.Type, lastModified: null, entityTag);
+        }
+
+        using var part = await storageService.GetFileRangeAsync(asset, range);
+        Response.StatusCode = StatusCodes.Status206PartialContent;
+        Response.ContentType = asset.Type;
+        Response.ContentLength = part.ContentLength;
+        Response.Headers.ContentRange = part.ContentRange;
+        Response.Headers.ETag = entityTag.ToString();
+        await part.ResponseStream.CopyToAsync(Response.Body, HttpContext.RequestAborted);
+        return new EmptyResult();
     }
 
     /// <summary>

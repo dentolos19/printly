@@ -4,7 +4,7 @@
 *.tsbuildinfo
 *.user
 .DS_Store
-.cloudflare/
+.alchemy/
 .env*
 .git/
 .gitignore
@@ -13,7 +13,6 @@
 .tanstack/
 .tmp/
 .vs/
-.wrangler/
 Desktop.ini
 Dockerfile
 Thumbs.db

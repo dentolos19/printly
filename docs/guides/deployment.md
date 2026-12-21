@@ -1,0 +1,51 @@
+# Deployment
+
+[Alchemy](https://alchemy.run) deploys Printly to [Railway](https://railway.com) from [`alchemy.run.ts`](../../alchemy.run.ts). Each stage is one Railway project with three services and two data stores. See [0005](../decisions/0005-alchemy-on-railway.md).
+
+| Command                           | Action                                                               |
+| --------------------------------- | -------------------------------------------------------------------- |
+| `just plan`                       | Preview the changes `just deploy` would make, with the same options. |
+| `just deploy`                     | Deploy the `production` stage with Infisical's `prod` secrets.       |
+| `just environment=staging deploy` | Deploy a separate `staging` stage with Infisical's `dev` secrets.    |
+| `just environment=<name> destroy` | Delete every resource of a stage. Without `environment`, it refuses. |
+
+## Stages
+
+`environment` selects the stage. An empty environment or `production` deploys the `production` stage; any other name deploys its own project.
+
+| Resource | Production           | Other Stages, Such as `staging` |
+| -------- | -------------------- | ------------------------------- |
+| Project  | `printly`            | `printly-staging`               |
+| Domain   | `printly.dennise.me` | The edge's `*.up.railway.app`   |
+
+Every project holds the same services, reachable on the private network at `{name}.railway.internal`:
+
+| Service    | Runs                                                                 |
+| ---------- | -------------------------------------------------------------------- |
+| `edge`     | Caddy from [`apps/edge`](../../apps/edge), the only public service.  |
+| `app`      | The TanStack Start Node server, built by `Website.TanStackStart`.    |
+| `server`   | The .NET server from [`apps/server/Dockerfile`](../../apps/server/Dockerfile). |
+| `database` | Railway Postgres 17.                                                 |
+| `storage`  | A Railway Bucket, named `storage-<hash>`.                            |
+
+The edge sends `/api/*`, WebSockets included, to `server`, rewrites `/assets/{id}/view` to `/api/asset/{id}/file`, and sends the rest to `app`. To add a route, change [`apps/edge/Caddyfile`](../../apps/edge/Caddyfile) and the matching `server.proxy` in [`apps/app/vite.config.ts`](../../apps/app/vite.config.ts), so local development keeps the same paths.
+
+In production, Alchemy attaches `printly.dennise.me` to the edge and publishes Railway's `CNAME` and `TXT` records in the `dennise.me` Cloudflare zone as DNS-only, so Railway issues the certificate.
+
+Deployed stages keep their state in Cloudflare, in the `printly-state` Worker, so CI and every machine with the credentials share it. Secrets in state are encrypted with `ALCHEMY_PASSWORD`; keep it in a password manager. Supply `ALCHEMY_PASSWORD`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `RAILWAY_API_TOKEN` through the process environment. The Cloudflare token needs Workers Scripts for the state store and DNS edit on `dennise.me`; the Railway token is a workspace token.
+
+## Secrets
+
+The server's third-party keys live in the `printly` project in [Infisical](https://infisical.com): `production` reads `prod`, and every other stage reads `dev` unless a local `.env` exists. `production` never reads `.env`. The keys are listed in [`.env.template`](../../.env.template). Add a new key to `serverSecrets` in `alchemy.run.ts`, to `.env.template`, and to both Infisical environments.
+
+Alchemy sets the rest: `DATABASE_URL`, the `AWS_*` storage keys, and `APP_URL`, the stage's public URL. Locally, connect Alchemy to Infisical once with `bunx alchemy profile edit --add Infisical`, or export an `INFISICAL_TOKEN`.
+
+## Automatic Deployment
+
+A push to `main` runs the [Alchemy Deployment workflow](../../.github/workflows/deploy.yml) after the [Quality Gate](../../.github/workflows/test.yml) passes. It uses the GitHub `Production` environment, sets the credentials from repository secrets, logs into Infisical with its OIDC token through the identity in `INFISICAL_IDENTITY_ID`, and runs `just deploy --yes`. Deployments queue instead of cancelling a running one. The Infisical identity trusts only `main`.
+
+## Data
+
+- The server applies Entity Framework Core migrations when it starts, and Railway's health check on `/api/health` waits for them before the new deployment takes traffic. Keep each migration compatible with the running version.
+- Before a risky migration, take a dump through the database's public TCP proxy. See [0006](../decisions/0006-railway-data.md).
+- Destroying a stage deletes its database and bucket.

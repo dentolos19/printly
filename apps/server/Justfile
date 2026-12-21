@@ -9,14 +9,8 @@ install:
     dotnet restore src/PrintlyServer
     dotnet tool restore
 
-start:
-    cd src/PrintlyServer && dotnet run
-
 build:
     dotnet build src/PrintlyServer --configuration Release --no-restore
 
 check:
     dotnet format src/PrintlyServer && dotnet build src/PrintlyServer --no-restore
-
-migrate:
-    cd src/PrintlyServer && dotnet ef database update

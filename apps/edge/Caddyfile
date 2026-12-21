@@ -1,0 +1,31 @@
+{
+	admin off
+	auto_https off
+}
+
+(upstream) {
+	reverse_proxy {args[0]} {
+		header_up X-Forwarded-Proto https
+	}
+}
+
+:{$PORT:8080} {
+	handle /health {
+		respond 200
+	}
+
+	@asset path_regexp asset ^/assets/([^/]+)/view$
+	handle @asset {
+		rewrite * /api/asset/{re.asset.1}/file
+		import upstream {$SERVER_ADDRESS}
+	}
+
+	@api path /api /api/*
+	handle @api {
+		import upstream {$SERVER_ADDRESS}
+	}
+
+	handle {
+		import upstream {$APP_ADDRESS}
+	}
+}

@@ -19,4 +19,6 @@ ENV ASPNETCORE_URLS=http://*:3001
 
 EXPOSE 3001
 
+USER $APP_UID
+
 ENTRYPOINT ["dotnet", "app.dll"]

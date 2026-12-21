@@ -1,34 +1,40 @@
 # Agent Instructions
 
-Printly is a custom merchandise printing platform. Customers design artwork, place it on 3D product models, and order prints, while community, messaging, and support features surround the store.
+Printly is a custom merchandise printing platform. Customers design artwork, place it on 3D product models, and order prints, while community, messaging, and support features surround the store. It runs on Railway at [printly.dennise.me](https://printly.dennise.me), deployed with Alchemy.
 
 ## Commands
 
-Run every command from the repository root. Local commands start PostgreSQL and an S3 mock with Docker Compose.
+Run every command from the repository root. Each app in `apps/` has its own `Justfile`, which these recipes call.
 
-- `just setup`: Install dependencies, start Compose, and apply migrations.
-- `just install`: Install dependencies for the app with Bun and restore the server with `dotnet restore`.
-- `just start`: Start Compose, run the app and the server together, then stop Compose when they exit.
+- `just setup`: Install dependencies and start PostgreSQL and the S3 mock with Docker Compose.
+- `just install`: Install the Bun workspace from the frozen lockfile, generate the route tree, and restore the server and its .NET tools.
+- `just start`: Start Compose, run the server and the app on this machine through `alchemy dev` on port 3000, then stop Compose when it exits. It creates no remote resources.
 - `just compose`: Start PostgreSQL and the S3 mock with Docker Compose, unless `CI=true`.
 - `just decompose`: Stop the Compose services, unless `CI=true`.
-- `just build`: Build the app and a Release build of the server.
-- `just check`: Lint, format, and type check the app with Bun, and format and build the server with `dotnet format` and `dotnet build`.
+- `just build`: Build the app with Vite and a Release build of the server.
+- `just check`: Lint, format, and type check with Bun, format and build the server with `dotnet format` and `dotnet build`, and validate the Caddyfile.
 - `just test`: Run the app tests with Bun.
-- `just migrate`: Start Compose, restore .NET tools, and apply Entity Framework Core migrations.
-- `just deploy`: Build, migrate, and deploy the Worker with secrets from `apps/app/.env`. Use `just environment=production deploy` to select `apps/app/.env.production`.
+- `just secure`: Scan for leaked secrets, vulnerable dependencies, unsafe workflows, and risky code. See [Security Checks](docs/guides/security-checks.md).
+- `just plan`: Preview what `just deploy` would create or change.
+- `just deploy`: Deploy every Railway service and data store with Alchemy, using secrets from Infisical. Set `environment=<name>` to deploy another stage.
+- `just destroy`: Delete every resource of a stage. Refuses to run without an explicit `environment`.
 
 ## Stack
 
-TanStack Start on Cloudflare Workers with a Durable Object that fronts a server container in [`apps/app`](apps/app); ASP.NET Core with Entity Framework Core, PostgreSQL, S3-compatible storage, SignalR, LiveKit, OpenRouter, and Resend in [`apps/server`](apps/server).
+TanStack Start with React 19 in [`apps/app`](apps/app); ASP.NET Core with Entity Framework Core, PostgreSQL, S3-compatible storage, SignalR, LiveKit, OpenRouter, and Resend in [`apps/server`](apps/server); and a Caddy proxy in [`apps/edge`](apps/edge), all deployed to Railway with Alchemy and Infisical, with Bun and Just.
 
 ## Rules
 
-- Define entities in [`apps/server/src/PrintlyServer/Data/Entities`](apps/server/src/PrintlyServer/Data/Entities), register them in [`apps/server/src/PrintlyServer/Data/DatabaseContext.cs`](apps/server/src/PrintlyServer/Data/DatabaseContext.cs), and add migrations to `apps/server/src/PrintlyServer/Migrations/` with `dotnet ef migrations add`.
-- Declare Worker bindings and secrets in [`apps/app/cloudflare.config.ts`](apps/app/cloudflare.config.ts), list each secret in the matching `.env.template`, and add it to the `Download Secrets` step in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
+- Define entities in [`apps/server/src/PrintlyServer/Data/Entities`](apps/server/src/PrintlyServer/Data/Entities), register them in [`DatabaseContext.cs`](apps/server/src/PrintlyServer/Data/DatabaseContext.cs), and add migrations with `dotnet ef migrations add` from `apps/server/src/PrintlyServer`. The server applies them when it starts.
+- Declare the server's secrets in `serverSecrets` in [`alchemy.run.ts`](alchemy.run.ts), list each in [`.env.template`](.env.template), and add it to the `dev` and `prod` environments of the `printly` Infisical project. Never read database or storage settings from secrets in development. See [0005](docs/decisions/0005-alchemy-on-railway.md).
+- Route a new public path in both [`apps/edge/Caddyfile`](apps/edge/Caddyfile) and the Vite `server.proxy` in [`apps/app/vite.config.ts`](apps/app/vite.config.ts), so development and deployed stages match.
+- Keep API and asset URLs relative (`/api`, `/assets/{id}/view`); the edge serves the app and the server on one origin.
 
 ## Documentation
 
 - [Product Specifications](PRODUCT.md)
 - [Design System](DESIGN.md)
 - [Documentation Guidelines](docs/README.md)
-- [Cloudflare Development](docs/guides/cloudflare.md)
+- [Local Development](docs/guides/development.md)
+- [Deployment](docs/guides/deployment.md)
+- [Security Checks](docs/guides/security-checks.md)

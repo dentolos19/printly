@@ -1,12 +1,10 @@
-using DotNetEnv.Configuration;
 using PrintlyServer.Extensions;
 using PrintlyServer.Hubs;
 using PrintlyServer.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Configuration.AddDotNetEnv();
-
+builder.Services.SetupProxy();
 builder.Services.SetupCors();
 builder.Services.SetupCommunications();
 builder.Services.SetupAuth();
@@ -27,6 +25,7 @@ builder.Services.AddHostedService<NotificationCleanupService>();
 
 var app = builder.Build();
 
+app.SetupProxy();
 app.UsePathBase("/api");
 
 app.SetupMiddlewares();
@@ -40,5 +39,6 @@ await app.SetupRolesAsync();
 
 app.MapControllers();
 app.MapHubs();
+app.MapHealth();
 
 app.Run();

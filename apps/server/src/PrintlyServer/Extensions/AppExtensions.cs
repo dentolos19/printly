@@ -21,6 +21,24 @@ public static class AppExtensions
     }
 
     /// <summary>
+    /// Map an anonymous health check for the host's readiness probe
+    /// </summary>
+    public static WebApplication MapHealth(this WebApplication app)
+    {
+        app.MapGet("/health", () => Results.Ok()).AllowAnonymous();
+        return app;
+    }
+
+    /// <summary>
+    /// Apply the scheme and host forwarded by the edge proxy, which terminates TLS
+    /// </summary>
+    public static WebApplication SetupProxy(this WebApplication app)
+    {
+        app.UseForwardedHeaders();
+        return app;
+    }
+
+    /// <summary>
     /// Setup middlewares for logging, etc.
     /// </summary>
     public static WebApplication SetupMiddlewares(this WebApplication app)
@@ -66,8 +84,6 @@ public static class AppExtensions
         if (!app.Environment.IsProduction())
             return app;
 
-        app.UseHttpsRedirection();
-
         using var scope = app.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<DatabaseContext>().Database.MigrateAsync();
 
@@ -81,8 +97,6 @@ public static class AppExtensions
     {
         if (!app.Environment.IsDevelopment())
             return app;
-
-        app.UseDeveloperExceptionPage();
 
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<DatabaseContext>();

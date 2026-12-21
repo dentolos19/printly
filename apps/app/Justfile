@@ -6,13 +6,10 @@ environment := ""
 dotenv_file := if environment == "" { ".env" } else { ".env." + environment }
 
 install:
-    bun install --frozen-lockfile
-
-start:
-    bun run dev
+    bun x tsr generate
 
 build:
-    bun run build
+    bun x vite build
 
 check:
     bun lint --fix && bun fmt && bun check --no-script

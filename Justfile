@@ -4,18 +4,17 @@ set dotenv-override
 
 environment := ""
 dotenv_file := if environment == "" { ".env" } else { ".env." + environment }
+stage := if environment == "" { "production" } else { environment }
 
 setup: install compose
-    just environment={{ quote(environment) }} migrate
 
 install:
+    bun install --frozen-lockfile
     just apps/app/install
     just apps/server/install
 
 start: compose
-    just apps/app/start & \
-    just apps/server/start & \
-    wait
+    bun x alchemy dev
     just environment={{ quote(environment) }} decompose
 
 compose:
@@ -29,18 +28,44 @@ build:
     just apps/server/build
 
 check:
+    bun lint --fix alchemy.run.ts && bun fmt alchemy.run.ts package.json tsconfig.json && bun check --no-script
     just apps/app/check
     just apps/server/check
+    just apps/edge/check
 
 test:
     just apps/app/test
 
-migrate: compose
-    just apps/server/migrate
+secure:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    status=0
+    docker run --rm \
+        --volume "$(git rev-parse --path-format=absolute --git-common-dir):/repo/.git:ro" \
+        --volume "$PWD/.gitleaksignore:/repo/.gitleaksignore:ro" \
+        --volume "$PWD/.gitleaks.toml:/repo/.gitleaks.toml:ro" \
+        ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --log-opts "--full-history $(git rev-parse HEAD)" \
+        --config /repo/.gitleaks.toml --gitleaks-ignore-path /repo --no-banner --redact --verbose || status=1
+    bun audit --prod --audit-level=high || status=1
+    dotnet list apps/server/src/PrintlyServer package --vulnerable --include-transitive | tee /dev/stderr \
+        | grep -qE "\b(High|Critical)\b" && status=1
+    uvx zizmor@1.33.1 --min-severity high .github || status=1
+    uvx semgrep@1.189.0 scan --metrics off --error --quiet \
+        --config p/typescript --config p/csharp --config p/security-audit --config p/owasp-top-ten \
+        --exclude .github || status=1
+    exit "$status"
 
-deploy: install build
+plan *args:
+    bun x alchemy plan --stage {{ quote(stage) }} {{ args }}
+
+deploy *args: install
+    bun x alchemy deploy --stage {{ quote(stage) }} {{ args }}
+
+destroy *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    test -f {{ quote("apps/app/" + dotenv_file) }}
-    CI=true just --dotenv-path {{ quote("apps/app/" + dotenv_file) }} environment={{ quote(environment) }} migrate
-    cd apps/app && bun run deploy --prebuilt --secrets-file {{ quote(dotenv_file) }}
+    if [ -z {{ quote(environment) }} ]; then
+        echo "Name the environment to destroy, such as: just environment=production destroy" >&2
+        exit 1
+    fi
+    bun x alchemy destroy --stage {{ quote(stage) }} {{ args }}

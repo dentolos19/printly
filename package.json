@@ -1,0 +1,29 @@
+{
+  "name": "printly",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/frontend-frameworks": "2.0.0-beta.88",
+    "@alchemy.run/infisical": "2.0.0-beta.88",
+    "@alchemy.run/railway": "2.0.0-beta.88",
+    "@effect/platform-bun": "~4.2.0",
+    "@effect/platform-node": "~4.2.0",
+    "@types/bun": "^1.4.5",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "~4.2.0"
+  },
+  "overrides": {
+    "brace-expansion": "5.0.12",
+    "fast-uri": "3.1.9",
+    "fflate": "0.8.3",
+    "minimatch": "10.2.3",
+    "path-to-regexp": "8.4.0",
+    "picomatch": "4.0.4",
+    "postcss-selector-parser": "7.1.6"
+  }
+}

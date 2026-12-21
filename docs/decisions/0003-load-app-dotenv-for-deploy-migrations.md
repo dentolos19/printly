@@ -1,6 +1,6 @@
 # 0003. Load the App Dotenv File for Deploy Migrations
 
-- Status: Accepted
+- Status: Superseded by 0005
 - Date: 2026-11-28
 
 ## Context

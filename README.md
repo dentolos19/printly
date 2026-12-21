@@ -4,7 +4,7 @@
 
 Printly is a custom merchandise printing platform. Customers create artwork, place it on 3D models of t-shirts, hoodies, and mugs, and order printed items, while community, messaging, and support features keep them connected with staff.
 
-The TanStack Start frontend runs on Cloudflare Workers and proxies API requests to an ASP.NET Core server running in a Cloudflare Container, backed by PostgreSQL and S3-compatible storage.
+A TanStack Start app and an ASP.NET Core server run on Railway behind a Caddy proxy that serves both on one domain, backed by PostgreSQL and S3-compatible storage.
 
 ## Features
 
@@ -24,40 +24,38 @@ The TanStack Start frontend runs on Cloudflare Workers and proxies API requests 
 - [Fabric.js](https://fabricjs.com) and [React Three Fiber](https://r3f.docs.pmnd.rs) for the 2D designer and 3D previews.
 - [ASP.NET Core](https://dotnet.microsoft.com/apps/aspnet) with [SignalR](https://dotnet.microsoft.com/apps/aspnet/signalr) for the API and real-time messaging.
 - [Entity Framework Core](https://learn.microsoft.com/ef/core) and [PostgreSQL](https://www.postgresql.org) for data and migrations.
-- [Cloudflare Workers](https://developers.cloudflare.com/workers) and [Containers](https://developers.cloudflare.com/containers) for hosting the app and server.
+- [Railway](https://railway.com) and [Caddy](https://caddyserver.com) for hosting the app, server, database, and storage.
+- [Alchemy](https://alchemy.run) and [Infisical](https://infisical.com) for deployments and secrets.
 - [LiveKit](https://livekit.io) for voice and video calls.
 - [OpenRouter](https://openrouter.ai) for AI generation, copyright review, and the chatbot.
 - [Resend](https://resend.com) for email.
-- [Bun](https://bun.sh) for frontend dependencies, linting, formatting, type checking, and tests.
+- [Bun](https://bun.sh) for the workspace's dependencies, linting, formatting, type checking, and tests.
 
 ## Getting Started
 
 ### Prerequisites
 
 - [Bun](https://bun.sh) 1.4 or newer
+- [Node.js](https://nodejs.org) 22.18 or newer
 - [.NET SDK](https://dotnet.microsoft.com/download) 10 or newer
 - [Just](https://just.systems)
 - [Docker](https://www.docker.com) with Docker Compose
 
 ### Setup
 
-1. Copy each project's `.env.template` to `.env` and fill in the keys.
-
-   ```sh
-   cp apps/app/.env.template apps/app/.env
-   ```
-
-   ```sh
-   cp apps/server/src/PrintlyServer/.env.template apps/server/src/PrintlyServer/.env
-   ```
-
-2. Install dependencies, start the local PostgreSQL and S3 services, and migrate the database.
+1. Install dependencies and start the local PostgreSQL and S3 services.
 
    ```sh
    just setup
    ```
 
-3. Start the app and server, then open http://localhost:3000.
+2. Connect Alchemy to Infisical once. Without Infisical access, use your own or ask the owner for the secrets and put them into `.env`, following `.env.template`.
+
+   ```sh
+   bunx alchemy profile edit --add Infisical
+   ```
+
+3. Start the app and server, which apply the database migrations, then open http://localhost:3000.
 
    ```sh
    just start
@@ -65,7 +63,13 @@ The TanStack Start frontend runs on Cloudflare Workers and proxies API requests 
 
 ## Documentation
 
-- [Cloudflare Development](docs/guides/cloudflare.md)
+- [Agent Instructions](AGENTS.md)
+- [Product Specifications](PRODUCT.md)
+- [Design System](DESIGN.md)
+- [Documentation Guidelines](docs/README.md)
+- [Local Development](docs/guides/development.md)
+- [Deployment](docs/guides/deployment.md)
+- [Security Checks](docs/guides/security-checks.md)
 
 ## License
 

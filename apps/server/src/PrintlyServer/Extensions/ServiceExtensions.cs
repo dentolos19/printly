@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
-using DotNetEnv;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +15,22 @@ namespace PrintlyServer.Extensions;
 
 public static class ServiceExtensions
 {
+    /// <summary>
+    /// Trust the forwarded headers from the edge proxy. The server is only reachable on the private network.
+    /// </summary>
+    public static IServiceCollection SetupProxy(this IServiceCollection services)
+    {
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders =
+                ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedHost | ForwardedHeaders.XForwardedProto;
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
+
+        return services;
+    }
+
     /// <summary>
     /// Setup Cross-Origin Resource Sharing (CORS) to allow our app to access this server.
     /// </summary>

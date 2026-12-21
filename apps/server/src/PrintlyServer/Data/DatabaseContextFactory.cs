@@ -1,4 +1,3 @@
-using DotNetEnv;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using PrintlyServer.Extensions;
@@ -9,7 +8,10 @@ public class DatabaseContextFactory : IDesignTimeDbContextFactory<DatabaseContex
 {
     public DatabaseContext CreateDbContext(string[] args)
     {
-        Env.Load();
+        // Design-time commands fall back to the local Compose database.
+        if (Environment.GetEnvironmentVariable("DATABASE_URL") is null)
+            Environment.SetEnvironmentVariable("DATABASE_URL", "postgresql://printly:printly@localhost:5432/main");
+
         var options = new DbContextOptionsBuilder<DatabaseContext>();
         if (!options.IsConfigured)
             options.UseDatabase();
