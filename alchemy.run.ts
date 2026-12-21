@@ -43,6 +43,8 @@ const local = {
   AWS_S3_FORCE_PATH_STYLE: "true",
   AWS_SECRET_ACCESS_KEY: "printly",
   DATABASE_URL: "postgresql://printly:printly@localhost:5432/main",
+  OPENROUTER_REFERER: `http://localhost:${ports.server}`,
+  OPENROUTER_TITLE: "Printly (Development)",
 };
 
 /**
@@ -66,10 +68,7 @@ const serverSecrets = Effect.gen(function* () {
     "OPENROUTER_API_KEY",
     "OPENROUTER_IMAGE_MODEL",
     "OPENROUTER_MODEL",
-    "OPENROUTER_REFERER",
-    "OPENROUTER_TITLE",
     "RESEND_API_KEY",
-    "RESEND_FROM_EMAIL",
     "SECRET_KEY",
   ];
   const entries = yield* Effect.forEach(keys, (key) =>
@@ -155,6 +154,9 @@ const Deployment = Effect.gen(function* () {
       ...(yield* serverSecrets),
       APP_URL: url,
       ASPNETCORE_ENVIRONMENT: "Production",
+      // OpenRouter attributes requests to the stage's public URL and name.
+      OPENROUTER_REFERER: url,
+      OPENROUTER_TITLE: production ? "Printly" : "Printly (Preview)",
       AWS_ACCESS_KEY_ID: storage.accessKeyId,
       AWS_ENDPOINT_URL_S3: storage.endpoint,
       AWS_REGION: storage.s3Region,

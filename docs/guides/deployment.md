@@ -39,7 +39,7 @@ Deployed stages keep their state in Cloudflare, in the `printly-state` Worker, s
 
 The server's third-party keys live in the `printly` project in [Infisical](https://infisical.com): `production` reads `prod`, and every other stage reads `dev` unless a local `.env` exists. `production` never reads `.env`. The keys are listed in [`.env.template`](../../.env.template). Add a new key to `serverSecrets` in `alchemy.run.ts`, to `.env.template`, and to both Infisical environments.
 
-Alchemy sets the rest: `DATABASE_URL`, the `AWS_*` storage keys, and `APP_URL`, the stage's public URL. Locally, connect Alchemy to Infisical once with `bunx alchemy profile edit --add Infisical`, or export an `INFISICAL_TOKEN`.
+Alchemy sets the rest: `DATABASE_URL`, the `AWS_*` storage keys, `APP_URL` and `OPENROUTER_REFERER`, the stage's public URL, and `OPENROUTER_TITLE`, which is `Printly` in production, `Printly (Preview)` in other stages, and `Printly (Development)` locally. The sender address, `apps@dennise.me`, is a constant in the server. Locally, connect Alchemy to Infisical once with `bunx alchemy profile edit --add Infisical`, or export an `INFISICAL_TOKEN`.
 
 ## Automatic Deployment
 
