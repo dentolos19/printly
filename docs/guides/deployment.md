@@ -47,7 +47,7 @@ A push to `main` runs the [Alchemy Deployment workflow](../../.github/workflows/
 
 ## Drift Check
 
-The [Alchemy Drift workflow](../../.github/workflows/drift.yml) runs `just drift` for `production` every Monday at 01:00 UTC and on demand. It never repairs: the job fails with exit code 2 when someone changed a resource outside Alchemy, and with 3 when an interrupted deploy left one unchecked, so GitHub emails the owner. Review the printed plan, then fix the dashboard edit or run `just deploy`. Do not pass `--yes` or `--repair` to `just drift`, since both repair what they find.
+The [Alchemy Drift workflow](../../.github/workflows/drift.yml) runs `just drift` for `production` every Friday at 16:00 UTC (Saturday 00:00 Singapore time) and on demand. It never repairs: the job fails with exit code 2 when someone changed a resource outside Alchemy, and with 3 when an interrupted deploy left one unchecked, so GitHub emails the owner. Review the printed plan, then fix the dashboard edit or run `just deploy`. Do not pass `--yes` or `--repair` to `just drift`, since both repair what they find.
 
 Railway reports a custom domain's verification and certificate status as attributes, and Alchemy saves them when it creates the domain, before Railway has verified it. If the check reports `[Domain] update` after a new domain or a certificate renewal, with nothing changed in Railway, refresh the saved status once with `bun x alchemy drift --stage production --repair --yes`.
 
