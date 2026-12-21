@@ -15,7 +15,7 @@ Printly deployed with the beta `cf` CLI: a Worker ran TanStack Start, and a Dura
 - **Server**: A `Service` built by Railway from [`apps/server/Dockerfile`](../../apps/server/Dockerfile), with no public domain. It applies migrations when it starts, as before, and reads forwarded headers so redirects such as Google sign-in keep the public `https` URL.
 - **Edge**: A Caddy `Service` from [`apps/edge`](../../apps/edge) owns the public domain. It sends `/api/*`, WebSockets included, to the server, rewrites `/assets/{id}/view` to the server's `/api/asset/{id}/file`, and sends everything else to the app, all over the private network.
 - **Data**: Railway Postgres and a Railway Bucket. See [0006](0006-railway-data.md).
-- **Region**: Singapore for the services and the bucket, next to the old Neon region. `Website.TanStackStart` cannot set a region, so the app runs in the workspace's default region.
+- **Region**: Singapore, next to the old Neon region, and the workspace's default region. The edge, server, and bucket set it; the app and Postgres take the default, since `Website.TanStackStart` cannot set a region and Alchemy reads back an empty region for Postgres, which would replace the database on every deploy.
 - **Domain**: In production, a `CustomDomain` on the edge for `printly.dennise.me`, whose records Alchemy publishes in Cloudflare as DNS-only.
 
 The edge keeps one origin, so the relative `/api` and `/assets` URLs, the Google callback, and SignalR need no changes. The generated Node server of `Website.TanStackStart` cannot proxy WebSocket upgrades, and Railway cannot route by path, so a proxy in front was needed.

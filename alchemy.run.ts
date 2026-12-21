@@ -22,7 +22,9 @@ const development = process.env.ALCHEMY_DEV === "true";
 // Production's custom domain, served by the edge. Unset until the domain moves from the old Worker to Railway.
 const domain: string | undefined = undefined;
 
-// Services and the bucket run next to their users in Singapore.
+// Services and the bucket run next to their users in Singapore, the workspace's default region. Postgres and the app
+// take the default: Alchemy cannot set the app's region, and it reads back an empty region for Postgres, which would
+// replace the database on every deploy.
 const region = "asia-southeast1-eqsg3a";
 const bucketRegion = "sin";
 
@@ -102,7 +104,6 @@ const Deployment = Effect.gen(function* () {
     project,
     name: services.database,
     image: "ghcr.io/railwayapp-templates/postgres-ssl:17",
-    region,
     // Public only while the data is copied from Neon. See decision 0006.
     public: true,
   });
