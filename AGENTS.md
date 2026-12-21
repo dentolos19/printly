@@ -16,6 +16,7 @@ Run every command from the repository root. Each app in `apps/` has its own `Jus
 - `just test`: Run the app tests with Bun.
 - `just secure`: Scan for leaked secrets, vulnerable dependencies, unsafe workflows, and risky code. See [Security Checks](docs/guides/security-checks.md).
 - `just plan`: Preview what `just deploy` would create or change.
+- `just drift`: Check whether production differs from the stack, without repairing it. Exits 2 when it does.
 - `just deploy`: Deploy every Railway service and data store with Alchemy, using secrets from Infisical. Set `environment=<name>` to deploy another stage.
 - `just destroy`: Delete every resource of a stage. Refuses to run without an explicit `environment`.
 
