@@ -36,4 +36,4 @@ Secrets come from the `printly` Infisical project, `prod` for production and `de
 - The app's three services and two data stores cost a Railway Hobby plan instead of Workers usage.
 - A new stage is one command away, and `just environment=<name> destroy` removes it.
 - Losing `ALCHEMY_PASSWORD` loses access to the secrets stored in state.
-- Rolling back means redeploying `8a52b44` with the `cf` CLI and a dotenv file rebuilt from Infisical, while Neon still holds the data.
+- There is no rollback to Cloudflare: the old Worker, its container, and Neon were deleted after the cutover on December 21, 2026.

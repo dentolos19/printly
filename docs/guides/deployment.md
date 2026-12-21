@@ -47,6 +47,6 @@ A push to `main` runs the [Alchemy Deployment workflow](../../.github/workflows/
 ## Data
 
 - The server applies Entity Framework Core migrations when it starts, and Railway's health check on `/api/health` waits for them before the new deployment takes traffic. Keep each migration compatible with the running version.
-- Before a risky migration, take a dump through the database's public TCP proxy. See [0006](../decisions/0006-railway-data.md).
+- Before a risky migration, take a dump: set `public: true` on the database in `alchemy.run.ts`, deploy, run `pg_dump` against its `publicConnectionUri`, then set it back to `false` and deploy. See [0006](../decisions/0006-railway-data.md).
 - Destroying a stage deletes its database and bucket.
 - With a workspace token, `just destroy` reports `[Project] fail — RailwayForbidden: Not Authorized` after Railway has deleted the project, because Railway answers a deleted project's lookup with that error. Once the project is gone from the Railway dashboard, drop its record with `bun x alchemy state rm Printly/<stage>/Project`.

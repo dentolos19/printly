@@ -104,8 +104,8 @@ const Deployment = Effect.gen(function* () {
     project,
     name: services.database,
     image: "ghcr.io/railwayapp-templates/postgres-ssl:17",
-    // Public only while the data is copied from Neon. See decision 0006.
-    public: true,
+    // Private; turn on only to take a dump from outside Railway. See decision 0006.
+    public: false,
   });
   const storage = yield* Railway.Bucket("Storage", { project, name: services.storage, region: bucketRegion });
 
