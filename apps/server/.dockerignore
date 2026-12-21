@@ -6,6 +6,8 @@
 .DS_Store
 .cloudflare/
 .env*
+.git/
+.gitignore
 .idea/
 .playwright-cli/
 .tanstack/
@@ -13,6 +15,7 @@
 .vs/
 .wrangler/
 Desktop.ini
+Dockerfile
 Thumbs.db
 bin/
 build/
@@ -21,7 +24,6 @@ dist/
 node_modules/
 obj/
 out/
-packages/
 
 !.env*.template
 !.gitkeep

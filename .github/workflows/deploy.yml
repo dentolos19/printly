@@ -34,7 +34,7 @@ jobs:
       - name: Download Secrets
         uses: SpicyPizza/create-envfile@v2.0
         with:
-          directory: src/app
+          directory: apps/app
           envkey_APP_URL: ${{ toJSON(vars.APP_URL) }}
           envkey_AWS_ACCESS_KEY_ID: ${{ toJSON(secrets.AWS_ACCESS_KEY_ID) }}
           envkey_AWS_ENDPOINT_URL_S3: ${{ toJSON(vars.AWS_ENDPOINT_URL_S3) }}

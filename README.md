@@ -44,11 +44,11 @@ The TanStack Start frontend runs on Cloudflare Workers and proxies API requests 
 1. Copy each project's `.env.template` to `.env` and fill in the keys.
 
    ```sh
-   cp src/app/.env.template src/app/.env
+   cp apps/app/.env.template apps/app/.env
    ```
 
    ```sh
-   cp src/server/.env.template src/server/.env
+   cp apps/server/src/PrintlyServer/.env.template apps/server/src/PrintlyServer/.env
    ```
 
 2. Install dependencies, start the local PostgreSQL and S3 services, and migrate the database.

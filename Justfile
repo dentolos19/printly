@@ -9,12 +9,12 @@ setup: install compose
     just environment={{ quote(environment) }} migrate
 
 install:
-    cd src/app && bun install --frozen-lockfile
-    cd src/server && dotnet restore
+    just apps/app/install
+    just apps/server/install
 
 start: compose
-    cd src/app && bun run dev & \
-    cd src/server && dotnet run & \
+    just apps/app/start & \
+    just apps/server/start & \
     wait
     just environment={{ quote(environment) }} decompose
 
@@ -25,24 +25,22 @@ decompose:
     if [ "${CI:-false}" != "true" ]; then docker compose down; fi
 
 build:
-    cd src/app && bun run build
-    cd src/server && dotnet build --configuration Release --no-restore
+    just apps/app/build
+    just apps/server/build
 
 check:
-    cd src/app && bun lint --fix && bun fmt && bun check --no-script
-    cd src/server && dotnet format && dotnet build --no-restore
+    just apps/app/check
+    just apps/server/check
 
 test:
-    cd src/app && bun test
+    just apps/app/test
 
 migrate: compose
-    dotnet tool restore
-    cd src/server && dotnet ef database update
+    just apps/server/migrate
 
 deploy: install build
     #!/usr/bin/env bash
     set -euo pipefail
-    cd src/app
-    test -f {{ quote(dotenv_file) }}
-    CI=true just --dotenv-path {{ quote("src/app/" + dotenv_file) }} environment={{ quote(environment) }} migrate
-    bun run deploy --prebuilt --secrets-file {{ quote(dotenv_file) }}
+    test -f {{ quote("apps/app/" + dotenv_file) }}
+    CI=true just --dotenv-path {{ quote("apps/app/" + dotenv_file) }} environment={{ quote(environment) }} migrate
+    cd apps/app && bun run deploy --prebuilt --secrets-file {{ quote(dotenv_file) }}

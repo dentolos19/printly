@@ -4,16 +4,16 @@ Printly uses a clean, neutral storefront look that lets product imagery and cust
 
 ## Framework
 
-- The UI uses React 19 with TanStack Router file routes in [`src/app/src/routes`](src/app/src/routes).
-- Components come from shadcn/ui in the `radix-vega` style on Radix UI primitives, configured in [`src/app/components.json`](src/app/components.json). Generated primitives live in [`src/app/src/components/ui`](src/app/src/components/ui).
+- The UI uses React 19 with TanStack Router file routes in [`apps/app/src/routes`](apps/app/src/routes).
+- Components come from shadcn/ui in the `radix-vega` style on Radix UI primitives, configured in [`apps/app/components.json`](apps/app/components.json). Generated primitives live in [`apps/app/src/components/ui`](apps/app/src/components/ui).
 - Icons come from Lucide.
-- The designer canvas uses Fabric.js, and the imprinter and product previews use React Three Fiber and Drei with the GLB models in [`src/app/public/models`](src/app/public/models).
+- The designer canvas uses Fabric.js, and the imprinter and product previews use React Three Fiber and Drei with the GLB models in [`apps/app/public/models`](apps/app/public/models).
 - Charts use Recharts through the shadcn/ui chart wrapper, and toasts use Sonner.
 - Calls use the LiveKit React components.
 
 ## Styling
 
-- Styling uses Tailwind CSS 4 with tokens defined in [`src/app/src/styles.css`](src/app/src/styles.css). Do not add a Tailwind config file.
+- Styling uses Tailwind CSS 4 with tokens defined in [`apps/app/src/styles.css`](apps/app/src/styles.css). Do not add a Tailwind config file.
 - Use the semantic color utilities (`bg-background`, `text-muted-foreground`, `border-border`) instead of raw palette colors.
 - Theme switching uses `next-themes` with the `class` attribute and follows the system theme by default. The `dark` variant targets `.dark` descendants, and every page must render correctly in both themes.
 
@@ -33,6 +33,6 @@ Printly uses a clean, neutral storefront look that lets product imagery and cust
 
 ## Component Rules
 
-- Prefer existing primitives in `src/app/src/components/ui` before adding new ones, and add new primitives with the shadcn CLI.
+- Prefer existing primitives in `apps/app/src/components/ui` before adding new ones, and add new primitives with the shadcn CLI.
 - Use `rounded-md` or `rounded-lg` for controls and cards, and `rounded-full` for avatars, badges, and icon buttons.
-- Reuse the shared chat components in [`src/app/src/components/chat`](src/app/src/components/chat) for customer and staff conversations.
+- Reuse the shared chat components in [`apps/app/src/components/chat`](apps/app/src/components/chat) for customer and staff conversations.

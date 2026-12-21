@@ -12,7 +12,7 @@
 .tmp/
 .vs/
 .wrangler/
-/src/app/src/routeTree.gen.ts
+/apps/app/src/routeTree.gen.ts
 Desktop.ini
 Thumbs.db
 bin/
@@ -22,7 +22,6 @@ dist/
 node_modules/
 obj/
 out/
-packages/
 
 !.env*.template
 !.gitkeep
