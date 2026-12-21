@@ -19,8 +19,8 @@ const productionStage = "production";
 const infisicalProject = "printly";
 const development = process.env.ALCHEMY_DEV === "true";
 
-// Production's custom domain, served by the edge. Unset until the domain moves from the old Worker to Railway.
-const domain: string | undefined = undefined;
+// Production's custom domain, served by the edge.
+const domain = "printly.dennise.me";
 
 // Services and the bucket run next to their users in Singapore, the workspace's default region. Postgres and the app
 // take the default: Alchemy cannot set the app's region, and it reads back an empty region for Postgres, which would
@@ -129,7 +129,7 @@ const Deployment = Effect.gen(function* () {
       SERVER_ADDRESS: `${services.server}.railway.internal:${ports.server}`,
     },
   });
-  if (production && domain) {
+  if (production) {
     const customDomain = yield* Railway.CustomDomain("Domain", {
       service: edge,
       environment: project,
@@ -141,7 +141,7 @@ const Deployment = Effect.gen(function* () {
       customDomain,
     });
   }
-  const url = production && domain ? `https://${domain}` : edge.url;
+  const url = production ? `https://${domain}` : edge.url;
 
   yield* Railway.Service("Server", {
     project,
