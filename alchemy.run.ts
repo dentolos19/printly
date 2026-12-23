@@ -56,7 +56,7 @@ const names = Effect.gen(function* () {
   return `${workerName}${suffix}`;
 });
 
-/** A secret. Local development runs without the ones it lacks, and only the features that use them fail; the server needs `SECRET_KEY`. */
+/** A secret. Local development runs without the ones it lacks, and only the features that use them fail. */
 const secret = (key: string) =>
   development ? Config.Redacted(key).pipe(Config.withDefault(Redacted.make(""))) : Config.Redacted(key);
 
