@@ -6,7 +6,7 @@ This guide covers what goes beyond the [README Setup](../../README.md#setup): th
 
 - `just start` starts PostgreSQL and the S3 mock from [`compose.yml`](../../compose.yml), then runs `alchemy dev` from [`alchemy.run.ts`](../../alchemy.run.ts). It runs the .NET server with `dotnet run` on port 3001 and the app with Vite on port 3000, and stops Compose when it exits.
 - Everything runs on this machine. The local stage creates no Railway, Cloudflare, or other remote resource, and its state stays in `.alchemy/`. The database and storage URLs are fixed to the Compose services in `alchemy.run.ts`, so no secret can point development at a remote resource.
-- The local stage is named after the user, such as `dev_dennise`. It reads Infisical's `dev` environment for the third-party keys, or `.env` when one exists. Without a key, only the feature that uses it fails, but the server needs `SECRET_KEY` and a Google client ID to start.
+- The local stage is named after the user, such as `dev_dennise`. It reads Infisical's `dev` environment for the third-party keys, or `.env` when one exists. Without a key, only the feature that uses it fails. The exception is `SECRET_KEY`, which signs sessions: the server does not start without it.
 - Vite proxies `/api`, WebSockets included, and `/assets/{id}/view` to the server, as the edge does in deployed stages.
 - The server needs the .NET 10 runtime. With only a newer one installed, run `DOTNET_ROLL_FORWARD=Major just start`.
 
@@ -19,6 +19,6 @@ This guide covers what goes beyond the [README Setup](../../README.md#setup): th
 ## Checks
 
 - `just check` runs lint fixes, formatting, and type checks with Bun, formats and builds the server, and validates the Caddyfile with Docker. It can rewrite files.
-- `just test` runs the app's suites in `apps/app/tests`.
+- `just test` starts Compose, then runs the app's suites in `apps/app/tests` and the server's in [`apps/server/tests`](../../apps/server/tests). The server tests create and drop their own database, and call no outside service.
 - `just secure` runs the [security checks](security-checks.md).
 - The [Quality Gate](../../.github/workflows/test.yml) runs `just check` and `just test` on pull requests and before every deployment.

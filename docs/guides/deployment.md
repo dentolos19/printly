@@ -29,7 +29,7 @@ Every project holds the same services, reachable on the private network at `{nam
 | `database` | Railway Postgres 17.                                                 |
 | `storage`  | A Railway Bucket, named `storage-<hash>`.                            |
 
-The edge sends `/api/*`, WebSockets included, to `server`, rewrites `/assets/{id}/view` to `/api/asset/{id}/file`, and sends the rest to `app`. To add a route, change [`apps/edge/Caddyfile`](../../apps/edge/Caddyfile) and the matching `server.proxy` in [`apps/app/vite.config.ts`](../../apps/app/vite.config.ts), so local development keeps the same paths.
+The edge sends `/api/*`, WebSockets included, to `server`, rewrites `/assets/{id}/view` to `/api/asset/{id}/file`, and sends the rest to `app`. It is also the only place that sets security headers, for every response, and it passes the visitor's address from Railway's `X-Real-IP` to the server, whose rate limits depend on it. To add a route, change [`apps/edge/Caddyfile`](../../apps/edge/Caddyfile) and the matching `server.proxy` in [`apps/app/vite.config.ts`](../../apps/app/vite.config.ts), so local development keeps the same paths.
 
 In production, Alchemy attaches `printly.dennise.me` to the edge and publishes Railway's `CNAME` and `TXT` records in the `dennise.me` Cloudflare zone as DNS-only, so Railway issues the certificate.
 
@@ -55,5 +55,5 @@ Railway reports a custom domain's verification and certificate status as attribu
 
 - The server applies Entity Framework Core migrations when it starts, and Railway's health check on `/api/health` waits for them before the new deployment takes traffic. Keep each migration compatible with the running version.
 - Before a risky migration, take a dump: set `public: true` on the database in `alchemy.run.ts`, deploy, run `pg_dump` against its `publicConnectionUri`, then set it back to `false` and deploy. See [0006](../decisions/0006-railway-data.md).
-- Destroying a stage deletes its database and bucket.
+- Destroying a stage deletes its database and bucket. The production project, database, bucket, and app are protected in `alchemy.run.ts`: a change that would replace one, or `just environment=production destroy`, fails at plan time.
 - With a workspace token, `just destroy` reports `[Project] fail — RailwayForbidden: Not Authorized` after Railway has deleted the project, because Railway answers a deleted project's lookup with that error. Once the project is gone from the Railway dashboard, drop its record with `bun x alchemy state rm Printly/<stage>/Project`.
