@@ -1,18 +1,25 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 using PrintlyServer.Data;
 using PrintlyServer.Data.Entities;
+using PrintlyServer.Extensions;
 using PrintlyServer.Services;
 
 namespace PrintlyServer.Controllers;
 
 [Route("asset")]
 [Authorize(Roles = "User,Admin")]
-public class AssetController(DatabaseContext context, StorageService storageService, CopyrightService copyrightService)
-    : BaseController(context)
+public class AssetController(
+    DatabaseContext context,
+    StorageService storageService,
+    CopyrightService copyrightService,
+    ILogger<AssetController> logger
+) : BaseController(context)
 {
     public record AssetResponse(
         Guid Id,
@@ -26,7 +33,7 @@ public class AssetController(DatabaseContext context, StorageService storageServ
         DateTime UpdatedAt
     );
 
-    public record UpdateAssetDto(string? Name, string? Description);
+    public record UpdateAssetDto([StringLength(255)] string? Name, [StringLength(2000)] string? Description);
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<AssetResponse>>> GetAssets()
@@ -83,10 +90,11 @@ public class AssetController(DatabaseContext context, StorageService storageServ
     }
 
     [HttpPost]
-    [RequestSizeLimit(100_000_000)] // 100 MB
+    [EnableRateLimiting(RateLimits.Upload)]
+    [RequestSizeLimit(25_000_000)] // 25 MB
     public async Task<ActionResult<AssetResponse>> UploadAsset(
         IFormFile file,
-        [FromForm] string? description = null,
+        [FromForm][StringLength(2000)] string? description = null,
         [FromForm] string? category = null
     )
     {
@@ -96,6 +104,10 @@ public class AssetController(DatabaseContext context, StorageService storageServ
 
         if (file is null || file.Length == 0)
             return BadRequest("No file uploaded.");
+
+        // Other categories mark files that the server stores for conversations and covers
+        if (category is not (AssetCategory.Cover or AssetCategory.Avatar))
+            category = AssetCategory.User;
 
         // Upload file to storage and create database record
         await using var stream = file.OpenReadStream();
@@ -131,7 +143,7 @@ public class AssetController(DatabaseContext context, StorageService storageServ
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[AssetController] Copyright check failed, allowing upload: {ex.Message}");
+                logger.LogError(ex, "The copyright check failed for asset {AssetId}, so it was allowed", asset.Id);
             }
         }
 
@@ -201,14 +213,30 @@ public class AssetController(DatabaseContext context, StorageService storageServ
         if (asset is null)
             return NotFound();
 
+        // Anyone can upload, so a page or script must never run on the app's origin
+        if (!Utilities.IsSafeInline(asset.Type))
+        {
+            var disposition = new ContentDispositionHeaderValue("attachment");
+            disposition.SetHttpFileName(asset.Name);
+            Response.Headers.ContentDisposition = disposition.ToString();
+        }
+
         var entityTag = new EntityTagHeaderValue($"\"{asset.Hash}\"");
         Response.Headers.AcceptRanges = "bytes";
 
+        // The specification says to ignore a range that is not valid
         var range = Request.Headers.Range.ToString();
-        if (string.IsNullOrEmpty(range))
+        if (!RangeHeaderValue.TryParse(range, out var ranges) || ranges.Unit != "bytes" || ranges.Ranges.Count != 1)
         {
             var stream = await storageService.StreamFileAsync(asset);
             return File(stream, asset.Type, lastModified: null, entityTag);
+        }
+
+        // A range that starts past the end
+        if (ranges.Ranges.Single().From >= asset.Size)
+        {
+            Response.Headers.ContentRange = $"bytes */{asset.Size}";
+            return StatusCode(StatusCodes.Status416RangeNotSatisfiable);
         }
 
         using var part = await storageService.GetFileRangeAsync(asset, range);

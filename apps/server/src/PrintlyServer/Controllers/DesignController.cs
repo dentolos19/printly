@@ -1,4 +1,4 @@
-using System.Security.Claims;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,9 +13,19 @@ namespace PrintlyServer.Controllers;
 [Authorize(Roles = "User,Admin")]
 public class DesignController(DatabaseContext context, StorageService storageService) : BaseController(context)
 {
-    public record CreateDesignDto(string Name, string? Description, string Data, string? Cover);
+    public record CreateDesignDto(
+        [Required][StringLength(200)] string Name,
+        [StringLength(2000)] string? Description,
+        [Required] string Data,
+        string? Cover
+    );
 
-    public record UpdateDesignDto(string? Name, string? Description, string? Data, string? Cover);
+    public record UpdateDesignDto(
+        [StringLength(200)] string? Name,
+        [StringLength(2000)] string? Description,
+        string? Data,
+        string? Cover
+    );
 
     public record DesignResponse(
         Guid Id,
@@ -85,6 +95,9 @@ public class DesignController(DatabaseContext context, StorageService storageSer
         if (userId is null)
             return Unauthorized();
 
+        if (!IsJson(body.Data))
+            return BadRequest(new { message = "Invalid design data" });
+
         var design = new Design
         {
             Id = Guid.NewGuid(),
@@ -148,6 +161,9 @@ public class DesignController(DatabaseContext context, StorageService storageSer
 
         if (body.Description is not null)
             design.Description = body.Description;
+
+        if (body.Data is not null && !IsJson(body.Data))
+            return BadRequest(new { message = "Invalid design data" });
 
         if (body.Data is not null)
             design.Data = body.Data;
@@ -240,14 +256,19 @@ public class DesignController(DatabaseContext context, StorageService storageSer
 
             var base64Data = parts[1];
             var imageBytes = Convert.FromBase64String(base64Data);
-            var stream = new MemoryStream(imageBytes);
+            await using var stream = new MemoryStream(imageBytes);
+
+            // The cover is public, so it has to be an image and nothing else
+            var type = Utilities.GetContentType(stream);
+            if (!type.StartsWith("image/", StringComparison.Ordinal) || !Utilities.IsSafeInline(type))
+                return null;
 
             var asset = await storageService.UploadFileAsync(stream, $"{designName}-cover.png", AssetCategory.Cover);
             asset.UserId = userId;
 
             return asset;
         }
-        catch
+        catch (FormatException)
         {
             return null;
         }

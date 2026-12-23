@@ -1,4 +1,4 @@
-using System.Security.Claims;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,16 +13,16 @@ namespace PrintlyServer.Controllers;
 public class ImprintController(DatabaseContext context) : BaseController(context)
 {
     public record CreateImprintDto(
-        string Name,
-        string? Description,
-        string Data,
+        [Required][StringLength(200)] string Name,
+        [StringLength(2000)] string? Description,
+        [Required] string Data,
         Guid? ProductId = null,
         Guid? PreviewId = null
     );
 
     public record UpdateImprintDto(
-        string? Name,
-        string? Description,
+        [StringLength(200)] string? Name,
+        [StringLength(2000)] string? Description,
         string? Data,
         Guid? ProductId = null,
         Guid? PreviewId = null
@@ -125,6 +125,12 @@ public class ImprintController(DatabaseContext context) : BaseController(context
         if (userId is null)
             return Unauthorized();
 
+        if (!IsJson(body.Data))
+            return BadRequest(new { message = "Invalid imprint data" });
+
+        if (body.PreviewId is { } previewId && !await OwnsAssetAsync(userId, previewId))
+            return BadRequest(new { message = "Preview not found" });
+
         // Validate product exists if ProductId is provided
         Product? product = null;
         if (body.ProductId.HasValue)
@@ -189,6 +195,16 @@ public class ImprintController(DatabaseContext context) : BaseController(context
 
         if (imprint is null)
             return NotFound();
+
+        if (body.Data is not null && !IsJson(body.Data))
+            return BadRequest(new { message = "Invalid imprint data" });
+
+        if (
+            body.PreviewId is { } previewId
+            && previewId != imprint.PreviewId
+            && !await OwnsAssetAsync(userId, previewId)
+        )
+            return BadRequest(new { message = "Preview not found" });
 
         if (body.Name is not null)
             imprint.Name = body.Name;

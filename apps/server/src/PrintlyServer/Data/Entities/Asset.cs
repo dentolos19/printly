@@ -5,6 +5,7 @@ public static class AssetCategory
     public const string User = "user";
     public const string Generated = "generated";
     public const string Cover = "cover";
+    public const string Avatar = "avatar";
 }
 
 public class Asset : BaseEntity

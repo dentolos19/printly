@@ -6,16 +6,28 @@ namespace PrintlyServer;
 
 public static class Utilities
 {
+    private static readonly Lazy<IContentInspector> Inspector = new(() =>
+        new ContentInspectorBuilder { Definitions = DefaultDefinitions.All() }.Build()
+    );
+
     public static string GetContentType(Stream stream, string defaultType = "application/octet-stream")
     {
-        var contentType = new ContentInspectorBuilder { Definitions = DefaultDefinitions.All() }
-            .Build()
-            .Inspect(stream)
+        var contentType = Inspector
+            .Value.Inspect(stream)
             .ByMimeType()
             .FirstOrDefault()
             ?.MimeType;
         return contentType ?? defaultType;
     }
+
+    /// <summary>
+    /// Whether a browser can show the type from the app's origin without running anything in it.
+    /// </summary>
+    public static bool IsSafeInline(string contentType) =>
+        contentType == "application/pdf"
+        || contentType.StartsWith("audio/", StringComparison.Ordinal)
+        || contentType.StartsWith("video/", StringComparison.Ordinal)
+        || (contentType.StartsWith("image/", StringComparison.Ordinal) && !contentType.Contains("svg"));
 
     public static string ComputeHash(Stream stream)
     {
