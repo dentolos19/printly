@@ -2,7 +2,7 @@ import {
   ArrowLeftIcon,
   FileTextIcon,
   MessageSquareIcon,
-  PanelLeftIcon,
+  MessagesSquareIcon,
   PhoneIcon,
   RefreshCwIcon,
   VideoIcon,
@@ -164,7 +164,7 @@ function OpenConversation({
             variant="ghost"
           >
             <ArrowLeftIcon className="md:hidden" />
-            <PanelLeftIcon className="hidden md:block" />
+            <MessagesSquareIcon className="hidden md:block" />
           </Button>
           <div className="min-w-0">
             <h2 className="truncate font-semibold">{conversation.subject || "Conversation"}</h2>

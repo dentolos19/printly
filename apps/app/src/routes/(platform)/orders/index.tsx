@@ -108,16 +108,16 @@ function OrderCard({
       </CardContent>
       <CardFooter className="mt-auto flex-wrap gap-2">
         {isAwaitingPayment && (
-          <Button className="flex-1" disabled={isPaying} onClick={onPay}>
+          <Button className="flex-1 sm:flex-none" disabled={isPaying} onClick={onPay}>
             {isPaying ? <Spinner data-icon="inline-start" /> : <CreditCard data-icon="inline-start" />}
             {isPaying ? "Processing…" : "Pay Now"}
           </Button>
         )}
-        <Button className="flex-1" onClick={onViewDetails} variant="outline">
+        <Button className="flex-1 sm:flex-none" onClick={onViewDetails} variant="outline">
           View Details
         </Button>
         {isAwaitingPayment && (
-          <Button className="text-destructive hover:text-destructive" onClick={onCancel} variant="ghost">
+          <Button className="text-destructive hover:text-destructive sm:ml-auto" onClick={onCancel} variant="ghost">
             Cancel
           </Button>
         )}

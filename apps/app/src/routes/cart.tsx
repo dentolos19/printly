@@ -3,6 +3,7 @@ import { ArrowLeft, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "#/components/confirm-dialog";
 import { ProductImage } from "#/components/product-image";
 import { SiteHeader } from "#/components/site-header";
 import { Button } from "#/components/ui/button";
@@ -115,6 +116,7 @@ function CartPage() {
   const server = useServer();
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const handleCheckout = async () => {
     if (!claims) {
@@ -203,7 +205,7 @@ function CartPage() {
                   <CardTitle>
                     <h2>Items</h2>
                   </CardTitle>
-                  <Button onClick={clearCart} size="sm" variant="ghost">
+                  <Button onClick={() => setConfirmClearOpen(true)} size="sm" variant="ghost">
                     Clear All
                   </Button>
                 </CardHeader>
@@ -269,6 +271,17 @@ function CartPage() {
           </div>
         )}
       </main>
+      <ConfirmDialog
+        action="Clear Cart"
+        description="This removes every item from your cart. This cannot be undone."
+        onConfirm={() => {
+          clearCart();
+          setConfirmClearOpen(false);
+        }}
+        onOpenChange={setConfirmClearOpen}
+        open={confirmClearOpen}
+        title="Clear Your Cart?"
+      />
     </>
   );
 }

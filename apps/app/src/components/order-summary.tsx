@@ -62,7 +62,7 @@ export function RefundSummary({ refund, staff = false }: { refund: RefundRespons
       </dl>
       {refund.conversationId && activeRefundStatuses.includes(refund.status) && (
         <Button asChild className="w-fit" size="sm" variant="outline">
-          <Link search={{ conversation: refund.conversationId }} to={staff ? "/admin/support" : "/messages"}>
+          <Link search={{ conversation: refund.conversationId }} to={staff ? "/admin/chat" : "/chat"}>
             <MessageSquare data-icon="inline-start" />
             Continue in Chat
           </Link>

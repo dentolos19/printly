@@ -2,8 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRightIcon } from "lucide-react";
 
 import { Button } from "#/components/ui/button";
+import { useAuth } from "#/lib/providers/auth";
 
 export function HeroSection() {
+  const { tokens } = useAuth();
+
   return (
     <section className="relative">
       <div className="mx-auto flex max-w-7xl flex-col justify-center gap-6 px-4 py-14 sm:px-6 md:py-20 lg:min-h-[min(42rem,calc(100dvh-4rem-var(--concept-notice-height)))] lg:px-8">
@@ -16,7 +19,7 @@ export function HeroSection() {
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild className="h-12 rounded-full px-6 text-base has-data-[icon=inline-end]:pr-5">
-              <Link to="/auth">
+              <Link to={tokens ? "/dashboard" : "/auth"}>
                 Start Designing
                 <ArrowRightIcon data-icon="inline-end" />
               </Link>

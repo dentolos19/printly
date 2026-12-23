@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { HelpCircle, Package } from "lucide-react";
+import { CreditCard, HelpCircle, Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "#/components/confirm-dialog";
 import { OrderItemRow } from "#/components/order-item-row";
 import { OrderProgressTracker } from "#/components/order-progress-tracker";
 import { OrderTotals, RefundSummary } from "#/components/order-summary";
@@ -13,6 +14,7 @@ import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
 import { Skeleton } from "#/components/ui/skeleton";
+import { Spinner } from "#/components/ui/spinner";
 import { useServer } from "#/lib/providers/server";
 import { type OrderResponse, OrderStatus, OrderStatusColors, OrderStatusLabels } from "#/lib/server/order";
 import { canRequestRefund, type RefundResponse } from "#/lib/server/refund";
@@ -26,6 +28,8 @@ function OrderDetailsPage() {
   const [refund, setRefund] = useState<RefundResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refundDialogOpen, setRefundDialogOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [isPaying, setIsPaying] = useState(false);
 
   useEffect(() => {
     async function loadOrder() {
@@ -84,16 +88,59 @@ function OrderDetailsPage() {
     );
   }
 
+  const handlePay = async () => {
+    setIsPaying(true);
+    try {
+      const { checkoutUrl } = await api.payment.createCheckout(order.id);
+      window.location.href = checkoutUrl;
+    } catch (error) {
+      toast.error("Failed to start payment", {
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+      setIsPaying(false);
+    }
+  };
+
+  const handleCancel = async () => {
+    setCancelOpen(false);
+    try {
+      const updated = await api.order.cancelMyOrder(order.id);
+      setOrder(updated);
+      toast.success("Order cancelled", {
+        description: `Order #${order.id.slice(0, 8)} has been cancelled.`,
+      });
+    } catch (error) {
+      toast.error("Failed to cancel order", {
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    }
+  };
+
+  const isAwaitingPayment = order.status === OrderStatus.PendingPayment;
+
   return (
     <Page>
       <PageHeader
         actions={
-          <Button asChild variant="outline">
-            <Link to="/support">
-              <HelpCircle data-icon="inline-start" />
-              Contact Support
-            </Link>
-          </Button>
+          <>
+            {isAwaitingPayment && (
+              <>
+                <Button disabled={isPaying} onClick={handlePay}>
+                  {isPaying ? <Spinner data-icon="inline-start" /> : <CreditCard data-icon="inline-start" />}
+                  {isPaying ? "Processing…" : "Pay Now"}
+                </Button>
+                <Button onClick={() => setCancelOpen(true)} variant="outline">
+                  Cancel Order
+                </Button>
+              </>
+            )}
+            <Button asChild variant="outline">
+              <Link to="/chat">
+                <HelpCircle data-icon="inline-start" />
+                Contact Support
+              </Link>
+            </Button>
+          </>
         }
         badge={<Badge className={OrderStatusColors[order.status]}>{OrderStatusLabels[order.status]}</Badge>}
         description={`Placed on ${new Date(order.createdAt).toLocaleDateString("en-US", {
@@ -158,6 +205,15 @@ function OrderDetailsPage() {
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        action="Cancel Order"
+        description={`Are you sure you want to cancel order #${order.id.slice(0, 8)}? This action cannot be undone.`}
+        onConfirm={handleCancel}
+        onOpenChange={setCancelOpen}
+        open={cancelOpen}
+        title="Cancel This Order?"
+      />
 
       <RefundRequestDialog
         onOpenChange={setRefundDialogOpen}
