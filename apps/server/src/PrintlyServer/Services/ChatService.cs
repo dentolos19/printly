@@ -283,7 +283,8 @@ public class ChatService(
         string userId
     )
     {
-        var subject = args.GetProperty("subject").GetString() ?? "Support Request";
+        var subject = args.GetProperty("subject").GetString()?.Trim() ?? "";
+        subject = subject == "" ? "Support Request" : subject[..Math.Min(subject.Length, 200)];
         var messageContent = args.GetProperty("message").GetString() ?? "";
         var priorityStr = args.TryGetProperty("priority", out var p) ? p.GetString() ?? "normal" : "normal";
 
@@ -304,7 +305,7 @@ public class ChatService(
         // Create the conversation
         var conversation = new Conversation
         {
-            Subject = subject.Trim(),
+            Subject = subject,
             CustomerId = userId,
             SupportMode = true,
             Status = ConversationStatus.Pending,

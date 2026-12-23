@@ -292,4 +292,136 @@ public class ConversationTests(ServerFixture server)
         Assert.DoesNotContain("evil.test\">", html);
         Assert.Contains($"href=\"{ServerFixture.AppUrl}/notifications\"", html);
     }
+
+    [Fact]
+    public async Task EachSideCountsWhatItHasNotRead()
+    {
+        var admin = await server.SignUpAdmin();
+        var colleague = await server.SignUpAdmin();
+        var customer = await server.SignUp();
+        var conversation = await SupportConversation(customer);
+        await using var customerHub = await Connect(customer);
+        await using var adminHub = await Connect(admin);
+        await using var colleagueHub = await Connect(colleague);
+
+        async Task<int> Unread(Account account, string query = "")
+        {
+            var conversations = await account.Client.GetFromJsonAsync<JsonElement>($"conversation{query}", Cancel);
+            return conversations
+                .EnumerateArray()
+                .Single(c => c.GetProperty("id").GetGuid() == conversation.Id)
+                .GetProperty("unreadCount")
+                .GetInt32();
+        }
+
+        await customerHub.InvokeAsync("SendMessage", conversation.Id, "Hello", null, Cancel);
+        Assert.Equal(0, await Unread(customer));
+        Assert.Equal(1, await Unread(admin, "?includeAllForStaff=true"));
+
+        await adminHub.InvokeAsync("SendMessage", conversation.Id, "Hi", null, Cancel);
+        await colleagueHub.InvokeAsync("MarkConversationRead", conversation.Id, Cancel);
+        Assert.Equal(0, await Unread(admin, "?includeAllForStaff=true"));
+
+        // A colleague saw the reply, but the customer has not
+        Assert.Equal(1, await Unread(customer));
+        Assert.False((await Messages(conversation.Id))[1].IsRead);
+
+        await customer.Client.PostAsync($"conversation/{conversation.Id}/read", null, Cancel);
+        Assert.Equal(0, await Unread(customer));
+        Assert.True((await Messages(conversation.Id))[1].IsRead);
+    }
+
+    [Fact]
+    public async Task ClosedConversationsTakeNoMessages()
+    {
+        var admin = await server.SignUpAdmin();
+        var customer = await server.SignUp();
+        var conversation = await SupportConversation(customer);
+        await using var hub = await Connect(customer);
+        var closed = await admin.Client.PatchAsJsonAsync($"conversation/{conversation.Id}/status", new { status = 3 }, Cancel);
+        Assert.Equal(HttpStatusCode.NoContent, closed.StatusCode);
+
+        await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync("SendMessage", conversation.Id, "Hello", null, Cancel));
+
+        Assert.Empty(await Messages(conversation.Id));
+    }
+
+    [Theory]
+    [InlineData("status")]
+    [InlineData("priority")]
+    public async Task UnknownStatusesAndPrioritiesAreRefused(string field)
+    {
+        var admin = await server.SignUpAdmin();
+        var conversation = await SupportConversation(await server.SignUp());
+
+        var response = await admin.Client.PatchAsJsonAsync(
+            $"conversation/{conversation.Id}/{field}",
+            new Dictionary<string, int> { [field] = 99 },
+            Cancel
+        );
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task BannedPeopleCannotKeepWritingOnAnOpenConnection()
+    {
+        var customer = await server.SignUp();
+        var conversation = await SupportConversation(customer);
+        await using var hub = await Connect(customer);
+        await hub.InvokeAsync("SendMessage", conversation.Id, "Hello", null, Cancel);
+        await server.Database(db => db.Users.Where(u => u.Id == customer.Id).ExecuteUpdateAsync(set => set.SetProperty(u => u.IsBanned, true)));
+
+        await Assert.ThrowsAnyAsync<Exception>(() => hub.InvokeAsync("SendMessage", conversation.Id, "Again", null, Cancel));
+
+        Assert.Single(await Messages(conversation.Id));
+    }
+
+    [Theory]
+    [InlineData(true, HttpStatusCode.OK)]
+    [InlineData(false, HttpStatusCode.Forbidden)]
+    public async Task StaffOnlyReadNotesOfSupportCalls(bool support, HttpStatusCode expected)
+    {
+        var admin = await server.SignUpAdmin();
+        var caller = await server.SignUp();
+        var conversation = support ? await SupportConversation(caller) : await PeerConversation(caller, await server.SignUp());
+        var call = await server.Save(
+            new CallLog { ConversationId = conversation.Id, InitiatorId = caller.Id, AiCallNotes = "Private", StartedAt = DateTime.UtcNow }
+        );
+
+        var response = await admin.Client.PostAsync($"conversation/call/{call.Id}/notes", null, Cancel);
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task VoiceMessagesFromIPhonesAreAccepted()
+    {
+        var customer = await server.SignUp();
+        var conversation = await SupportConversation(customer);
+        var file = new ByteArrayContent([0, 0, 0, 28, .. "ftypM4A "u8.ToArray(), .. new byte[32]]);
+        file.Headers.ContentType = new MediaTypeHeaderValue("audio/mp4");
+        using var form = new MultipartFormDataContent { { file, "audioFile", "voice.m4a" }, { new StringContent("3"), "duration" } };
+
+        var response = await customer.Client.PostAsync($"conversation/{conversation.Id}/upload-voice", form, Cancel);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TheStaffInboxHearsAboutNewConversations()
+    {
+        var admin = await server.SignUpAdmin();
+        var customer = await server.SignUp();
+        await using var hub = await Connect(admin);
+        var heard = new System.Collections.Concurrent.ConcurrentQueue<Guid>();
+        hub.On<JsonElement>("ConversationUpdated", update => heard.Enqueue(update.GetProperty("conversationId").GetGuid()));
+
+        var response = await customer.Client.PostAsJsonAsync("conversation/support", new { subject = "Help" }, Cancel);
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
+
+        for (var i = 0; i < 50 && !heard.Contains(created.GetProperty("id").GetGuid()); i++)
+            await Task.Delay(100, Cancel);
+        Assert.Contains(created.GetProperty("id").GetGuid(), heard);
+    }
 }

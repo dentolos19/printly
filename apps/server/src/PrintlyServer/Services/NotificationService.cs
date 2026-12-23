@@ -149,6 +149,21 @@ public class NotificationService(
     {
         var adminUserIds = await _context.Users.Where(u => u.Role == Roles.Admin).Select(u => u.Id).ToListAsync();
 
+        // The staff inbox lists the conversation as soon as it exists, not after the next refresh
+        if (conversationId != null)
+        {
+            try
+            {
+                await _conversationHubContext
+                    .Clients.Group(ConversationHub.StaffGroupName)
+                    .SendAsync("ConversationUpdated", new { conversationId });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[NotificationService] Failed to update the staff inbox");
+            }
+        }
+
         foreach (var adminId in adminUserIds)
         {
             await CreateNotificationAsync(

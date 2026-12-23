@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -103,9 +104,13 @@ public class ConversationController(
     public record CreateSupportConversationRequest(string Subject, Guid? OrderId, string? InitialMessage);
 
     // Request for updating status/priority
-    public record UpdateConversationStatusRequest(ConversationStatus Status);
+    public record UpdateConversationStatusRequest(
+        [EnumDataType(typeof(ConversationStatus))] ConversationStatus Status
+    );
 
-    public record UpdateConversationPriorityRequest(ConversationPriority Priority);
+    public record UpdateConversationPriorityRequest(
+        [EnumDataType(typeof(ConversationPriority))] ConversationPriority Priority
+    );
 
     // File upload response
     public record FileUploadResponse(Guid AssetId, string FileUrl, string FileName, string FileType, long FileSize);
@@ -132,6 +137,7 @@ public class ConversationController(
         "audio/wav",
         "audio/m4a",
         "audio/x-m4a",
+        "audio/mp4",
         "audio/webm",
     ];
 
@@ -153,7 +159,7 @@ public class ConversationController(
                 )
         );
 
-    private ConversationResponse ToResponse(Conversation conversation, string viewerId)
+    private ConversationResponse ToResponse(Conversation conversation, string viewerId, int unreadCount)
     {
         var isAdmin = User.IsInRole(Roles.Admin);
         string NameOf(User user) => isAdmin ? user.ContactName : user.PublicName;
@@ -169,7 +175,7 @@ public class ConversationController(
             conversation.Priority,
             conversation.OrderId,
             conversation.LastMessageAt,
-            conversation.UnreadCount,
+            unreadCount,
             conversation.CreatedAt,
             conversation.UpdatedAt,
             lastMessage == null
@@ -221,8 +227,9 @@ public class ConversationController(
 
         // Staff see every support conversation. Everyone else sees the ones they opened, and those between people that
         // they take part in.
+        var forStaff = includeAllForStaff && User.IsInRole(Roles.Admin);
         var query =
-            includeAllForStaff && User.IsInRole(Roles.Admin)
+            forStaff
                 ? Context.Conversations.Where(c => c.SupportMode)
                 : Context.Conversations.Where(c =>
                     c.CustomerId == currentUserId
@@ -236,7 +243,17 @@ public class ConversationController(
             .OrderByDescending(c => c.LastMessageAt ?? c.CreatedAt)
             .ToListAsync();
 
-        return Ok(conversations.Select(c => ToResponse(c, currentUserId)));
+        // The stored count is what staff have not read. Everyone else counts the messages from others.
+        var unread = forStaff
+            ? conversations.ToDictionary(c => c.Id, c => c.UnreadCount)
+            : await Context
+                .ConversationMessages.Where(m =>
+                    query.Any(c => c.Id == m.ConversationId) && m.Participant.UserId != currentUserId && !m.IsRead
+                )
+                .GroupBy(m => m.ConversationId)
+                .ToDictionaryAsync(g => g.Key, g => g.Count());
+
+        return Ok(conversations.Select(c => ToResponse(c, currentUserId, unread.GetValueOrDefault(c.Id))));
     }
 
     /// <summary>
@@ -322,7 +339,8 @@ public class ConversationController(
 
         var response = ToResponse(
             await WithSummary(Context.Conversations).FirstAsync(c => c.Id == conversation.Id),
-            currentUserId
+            currentUserId,
+            unreadCount: 0
         );
         return CreatedAtAction(nameof(GetConversations), new { id = response.Id }, response);
     }
@@ -512,27 +530,7 @@ public class ConversationController(
         if (!await CanAccessAsync(conversation, currentUserId))
             return Forbid();
 
-        var unreadMessages = await Context
-            .ConversationMessages.Where(m =>
-                m.ConversationId == conversationId && m.Participant.UserId != currentUserId && !m.IsRead
-            )
-            .ToListAsync();
-
-        if (unreadMessages.Count == 0)
-        {
-            return NoContent();
-        }
-
-        var now = DateTime.UtcNow;
-        foreach (var message in unreadMessages)
-        {
-            message.IsRead = true;
-            message.ReadAt = now;
-        }
-        if (conversation.SupportMode && conversation.CustomerId != currentUserId)
-            conversation.UnreadCount = 0;
-
-        await Context.SaveChangesAsync();
+        await ConversationHub.MarkReadAsync(Context, conversation, currentUserId);
 
         return NoContent();
     }
@@ -638,7 +636,7 @@ public class ConversationController(
         {
             "audio/mpeg" or "audio/mp3" => "mp3",
             "audio/wav" => "wav",
-            "audio/m4a" or "audio/x-m4a" => "m4a",
+            "audio/m4a" or "audio/x-m4a" or "audio/mp4" => "m4a",
             "audio/webm" => "webm",
             _ => "audio",
         };
@@ -827,6 +825,7 @@ public class ConversationController(
 
         var callLog = await Context
             .CallLogs.Include(c => c.Participants)
+            .Include(c => c.Conversation)
             .Include(c => c.RecordingAsset)
             .FirstOrDefaultAsync(c => c.Id == callId);
 
@@ -834,8 +833,8 @@ public class ConversationController(
             return NotFound("Call not found");
 
         var isParticipant = callLog.Participants.Any(p => p.UserId == currentUserId);
-        var isAdmin = User.IsInRole(Roles.Admin);
-        if (!isParticipant && !isAdmin)
+        var isSupport = callLog.Conversation.SupportMode && User.IsInRole(Roles.Admin);
+        if (!isParticipant && !isSupport)
             return Forbid();
 
         // If notes already exist, return them immediately (cached in DB)

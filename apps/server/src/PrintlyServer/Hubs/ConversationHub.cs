@@ -41,7 +41,7 @@ public class ConversationHub(
 
     public static string ConversationGroupName(Guid conversationId) => $"conversation-{conversationId}";
 
-    private const string StaffGroupName = "staff";
+    public const string StaffGroupName = "staff";
 
     #region Response DTOs
 
@@ -96,8 +96,10 @@ public class ConversationHub(
 
     private async Task<bool> HasConversationAccessAsync(Guid conversationId, string userId, bool isAdmin)
     {
+        // A connection can outlive the ban that would refuse its next request
+        var user = await _context.Users.FindAsync(userId);
         var conversation = await _context.Conversations.FindAsync(conversationId);
-        if (conversation == null)
+        if (conversation == null || user is not { IsBanned: false })
             return false;
 
         // Admins can access all support mode conversations
@@ -349,6 +351,10 @@ public class ConversationHub(
         if (message.Content.Length > MaxContentLength)
             throw new HubException($"Messages can have at most {MaxContentLength} characters");
 
+        var conversation = await _context.Conversations.FirstAsync(c => c.Id == conversationId);
+        if (conversation.Status == ConversationStatus.Closed)
+            throw new HubException("This conversation is closed");
+
         if (assetCategory != null)
         {
             var asset =
@@ -372,7 +378,7 @@ public class ConversationHub(
         }
 
         var participant = await GetOrAddParticipantAsync(conversationId, userId, isAdmin);
-        var conversation = await _context.Conversations.FirstAsync(c => c.Id == conversationId);
+        conversation = await _context.Conversations.FirstAsync(c => c.Id == conversationId);
         var fromStaff = isAdmin && conversation.SupportMode && conversation.CustomerId != userId;
 
         var replyTo =
@@ -631,45 +637,58 @@ public class ConversationHub(
         if (!await HasConversationAccessAsync(conversationId, userId, isAdmin))
             throw new HubException("Not authorized to mark read");
 
-        // Find messages sent by others that haven't been read yet
-        var unreadMessages = await _context
-            .ConversationMessages.Where(m =>
-                m.ConversationId == conversationId && m.Participant.UserId != userId && !m.IsRead
-            )
-            .ToListAsync();
-
-        if (unreadMessages.Count == 0)
+        var conversation = await _context.Conversations.FirstAsync(c => c.Id == conversationId);
+        var readMessages = await MarkReadAsync(_context, conversation, userId);
+        if (readMessages.Count == 0)
             return;
 
-        var now = DateTime.UtcNow;
-        foreach (var message in unreadMessages)
-        {
-            message.IsRead = true;
-            message.ReadAt = now;
-        }
-
-        // If admin is reading, reset the unread count
-        if (isAdmin)
-        {
-            var conversation = await _context.Conversations.FindAsync(conversationId);
-            if (conversation != null)
-            {
-                conversation.UnreadCount = 0;
-            }
-        }
-
-        await _context.SaveChangesAsync();
-
-        var response = new ReadReceiptResponse(conversationId, userId, unreadMessages.Select(m => m.Id).ToList(), now);
+        var response = new ReadReceiptResponse(
+            conversationId,
+            userId,
+            readMessages.Select(m => m.Id).ToList(),
+            readMessages[0].ReadAt!.Value
+        );
 
         await Clients.Group(ConversationGroupName(conversationId)).SendAsync("ConversationMessagesRead", response);
 
         _logger.LogDebug(
             "[ConversationHub] {UserId} marked {Count} messages as read in {ConversationId}",
             userId,
-            unreadMessages.Count,
+            readMessages.Count,
             conversationId
         );
+    }
+
+    /// <summary>
+    /// Marks the messages a reader has now seen. Staff share one inbox, so a colleague opening a conversation does not
+    /// mean that the customer read the replies.
+    /// </summary>
+    internal static async Task<List<ConversationMessage>> MarkReadAsync(
+        DatabaseContext context,
+        Conversation conversation,
+        string readerId
+    )
+    {
+        var asStaff = conversation.SupportMode && conversation.CustomerId != readerId;
+        var messages = await context
+            .ConversationMessages.Where(m =>
+                m.ConversationId == conversation.Id
+                && !m.IsRead
+                && (asStaff ? m.Participant.UserId == conversation.CustomerId : m.Participant.UserId != readerId)
+            )
+            .ToListAsync();
+
+        var now = DateTime.UtcNow;
+        foreach (var message in messages)
+        {
+            message.IsRead = true;
+            message.ReadAt = now;
+        }
+        if (asStaff)
+            conversation.UnreadCount = 0;
+
+        await context.SaveChangesAsync();
+        return messages;
     }
 
     #endregion
