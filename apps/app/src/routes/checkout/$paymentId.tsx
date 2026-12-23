@@ -175,7 +175,7 @@ function CheckoutPage() {
                           autoComplete="cc-exp"
                           id="expiry"
                           inputMode="numeric"
-                          pattern="(0[1-9]|1[0-2]) ?/ ?[0-9]{2}"
+                          pattern="(0[1-9]|1[0-2]) ?/? ?[0-9]{2}"
                           placeholder="MM / YY"
                           required
                         />

@@ -152,7 +152,13 @@ function OrderCard({
               </Button>
             )}
             {canCancel && (
-              <Button className="text-destructive hover:text-destructive" onClick={onCancel} size="sm" variant="ghost">
+              <Button
+                aria-label="Cancel Order"
+                className="text-destructive hover:text-destructive"
+                onClick={onCancel}
+                size="sm"
+                variant="ghost"
+              >
                 <XCircle className="h-4 w-4" />
               </Button>
             )}
@@ -425,7 +431,7 @@ function RefundRequestDialog({
   if (!order) return null;
 
   const handleSubmit = () => {
-    if (!reason) {
+    if (reason === "") {
       toast.error("Please select a reason for your refund request");
       return;
     }
@@ -519,7 +525,7 @@ function RefundRequestDialog({
           <Button disabled={isLoading} onClick={() => onOpenChange(false)} variant="outline">
             Cancel
           </Button>
-          <Button disabled={isLoading || !reason} onClick={handleSubmit}>
+          <Button disabled={isLoading || reason === ""} onClick={handleSubmit}>
             {isLoading ? "Submitting..." : "Submit Request"}
           </Button>
         </DialogFooter>
@@ -747,7 +753,7 @@ function OrdersPage() {
         <EmptyOrders />
       ) : (
         <Tabs onValueChange={setActiveTab} value={activeTab}>
-          <TabsList className="mb-6 grid w-full grid-cols-4">
+          <TabsList className="mb-6 w-full sm:grid sm:grid-cols-4">
             <TabsTrigger value="all">
               All{" "}
               <Badge className="ml-2" variant="secondary">
