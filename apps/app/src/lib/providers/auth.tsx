@@ -141,31 +141,29 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   }, []);
 
   // A refresh token works once, so only one tab may use it. The others take the tokens that tab stored.
-  const refreshAccess = useCallback(
-    () =>
-      navigator.locks.request("printly-refresh", async () => {
-        const stored = readStoredTokens();
-        if (!stored) {
-          setTokens(null);
-          throw new Error("No refresh token available.");
-        }
+  const refreshAccess = useCallback(async () => {
+    await navigator.locks.request("printly-refresh", async () => {
+      const stored = readStoredTokens();
+      if (!stored) {
+        setTokens(null);
+        throw new Error("No refresh token available.");
+      }
 
-        if (tokens && stored.accessToken !== tokens.accessToken && isValid(stored.accessToken)) {
-          setTokens(stored);
-          return;
-        }
+      if (tokens && stored.accessToken !== tokens.accessToken && isValid(stored.accessToken)) {
+        setTokens(stored);
+        return;
+      }
 
-        const response = await post("/auth/refresh", { refreshToken: stored.refreshToken });
-        if (response.status === 401) {
-          endSession();
-        }
-        if (!response.ok) {
-          throw new Error("Failed to refresh the session.");
-        }
-        startSession(await response.json());
-      }),
-    [tokens, startSession, endSession],
-  );
+      const response = await post("/auth/refresh", { refreshToken: stored.refreshToken });
+      if (response.status === 401) {
+        endSession();
+      }
+      if (!response.ok) {
+        throw new Error("Failed to refresh the session.");
+      }
+      startSession(await response.json());
+    });
+  }, [tokens, startSession, endSession]);
 
   useEffect(() => {
     const stored = readStoredTokens();

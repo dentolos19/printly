@@ -1,8 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 import Loading from "#/components/loading";
+import { finishGoogleSignIn } from "#/lib/google";
 import { useAuth } from "#/lib/providers/auth";
 
 export const Route = createFileRoute("/auth/callback")({
@@ -12,25 +13,22 @@ export const Route = createFileRoute("/auth/callback")({
 function AuthCallbackPage() {
   const navigate = useNavigate();
   const auth = useAuth();
+  const finished = useRef(false);
 
   useEffect(() => {
-    if (auth.tokens) {
-      navigate({ to: "/dashboard" });
-      return;
-    }
+    // The state works once, and signing in runs this again
+    if (finished.current) return;
+    finished.current = true;
 
-    const fragment = new URLSearchParams(window.location.hash.slice(1));
-    const accessToken = fragment.get("accessToken");
-    const refreshToken = fragment.get("refreshToken");
-
-    if (accessToken && refreshToken) {
-      auth.loginWithToken(accessToken, refreshToken);
+    // Replacing the entry keeps the tokens out of the history
+    const session = finishGoogleSignIn(new URL(window.location.href), sessionStorage);
+    if (session && !auth.tokens) {
+      auth.loginWithToken(session.accessToken, session.refreshToken);
       toast.success("Signed in with Google.");
-      navigate({ to: "/dashboard" });
-    } else {
+    } else if (!auth.tokens) {
       toast.error("Could not sign in with Google.");
-      navigate({ to: "/auth" });
     }
+    navigate({ replace: true, to: session || auth.tokens ? "/dashboard" : "/auth" });
   }, [auth, navigate]);
 
   return (

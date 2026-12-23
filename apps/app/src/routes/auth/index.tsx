@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -10,7 +9,9 @@ import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "#/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
 import { Input } from "#/components/ui/input";
+import { Spinner } from "#/components/ui/spinner";
 import { API_URL } from "#/environment";
+import { startGoogleSignIn } from "#/lib/google";
 import { useAuth } from "#/lib/providers/auth";
 
 const loginSchema = z.object({
@@ -50,19 +51,18 @@ function LoginPage() {
   });
 
   const handleGoogle = () => {
-    const returnUrl = `${window.location.origin}/auth/callback`;
-    window.location.href = `${API_URL}/auth/google?returnUrl=${encodeURIComponent(returnUrl)}`;
+    window.location.href = startGoogleSignIn(API_URL, window.location.origin, sessionStorage);
   };
 
   return (
     <Form {...form}>
-      <form className={"grid h-dvh place-items-center p-4"} onSubmit={handleSubmit}>
-        <Card className={"w-full max-w-md"}>
-          <CardHeader className={"space-y-1"}>
-            <CardTitle className={"text-2xl"}>
+      <form className="w-full max-w-md" onSubmit={handleSubmit}>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xl font-semibold">
               <h1>Welcome Back</h1>
             </CardTitle>
-            <CardDescription>Enter your email and password to access your account</CardDescription>
+            <CardDescription>Sign in to your designs and orders.</CardDescription>
           </CardHeader>
           <CardContent className={"space-y-4"}>
             <FormField
@@ -76,7 +76,7 @@ function LoginPage() {
                       {...field}
                       disabled={isLoading}
                       autoComplete="email"
-                      placeholder={"john@example.com"}
+                      placeholder={"you@example.com"}
                       type={"email"}
                     />
                   </FormControl>
@@ -99,11 +99,11 @@ function LoginPage() {
             />
           </CardContent>
           <CardFooter className={"flex-col gap-3"}>
-            <Button className={"w-full"} disabled={isLoading} type={"submit"} variant={"default"}>
+            <Button className={"h-10 w-full"} disabled={isLoading} type={"submit"} variant={"default"}>
               {isLoading ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Signing In...
+                  <Spinner data-icon="inline-start" />
+                  Signing In…
                 </>
               ) : (
                 "Sign In"
@@ -113,12 +113,12 @@ function LoginPage() {
               <div className={"absolute inset-0 flex items-center"}>
                 <span className={"w-full border-t"} />
               </div>
-              <div className={"relative flex justify-center text-xs uppercase"}>
-                <span className={"bg-card px-2 text-muted-foreground"}>Or continue with</span>
+              <div className={"relative flex justify-center text-xs"}>
+                <span className={"bg-card px-2 text-muted-foreground"}>or</span>
               </div>
             </div>
             <Button
-              className={"w-full"}
+              className={"h-10 w-full"}
               disabled={isLoading}
               onClick={handleGoogle}
               type={"button"}
@@ -142,7 +142,7 @@ function LoginPage() {
                   fill="#EA4335"
                 />
               </svg>
-              Google
+              Continue With Google
             </Button>
             <p className={"text-center text-sm text-muted-foreground"}>
               Don't have an account?{" "}

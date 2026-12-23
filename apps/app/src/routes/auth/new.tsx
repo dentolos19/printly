@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Check, Loader2, X } from "lucide-react";
+import { CheckIcon, CircleIcon } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -10,7 +10,9 @@ import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "#/components/ui/card";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
 import { Input } from "#/components/ui/input";
+import { Spinner } from "#/components/ui/spinner";
 import { useAuth } from "#/lib/providers/auth";
+import { cn } from "#/lib/utils";
 
 const registerSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters").max(50, "Name must be at most 50 characters"),
@@ -27,11 +29,13 @@ const registerSchema = z.object({
 type RegisterForm = z.infer<typeof registerSchema>;
 
 function PasswordRequirement({ met, text }: { met: boolean; text: string }) {
+  const Icon = met ? CheckIcon : CircleIcon;
+
   return (
-    <div className={"flex items-center gap-2 text-xs"}>
-      {met ? <Check className="h-3 w-3 text-green-600" /> : <X className="h-3 w-3 text-muted-foreground" />}
-      <span className={met ? "text-green-600" : "text-muted-foreground"}>{text}</span>
-    </div>
+    <li className={cn("flex items-center gap-2 text-xs", met ? "text-foreground" : "text-muted-foreground")}>
+      <Icon aria-label={met ? "Met" : "Not met"} className="size-3" />
+      {text}
+    </li>
   );
 }
 
@@ -77,13 +81,13 @@ function RegistrationPage() {
 
   return (
     <Form {...form}>
-      <form className={"grid h-dvh place-items-center p-4"} onSubmit={handleSubmit}>
-        <Card className={"w-full max-w-md"}>
-          <CardHeader className={"space-y-1"}>
-            <CardTitle className={"text-2xl"}>
+      <form className="w-full max-w-md" onSubmit={handleSubmit}>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xl font-semibold">
               <h1>Create an Account</h1>
             </CardTitle>
-            <CardDescription>Enter your details to get started with Printly</CardDescription>
+            <CardDescription>Save your designs and order prints of them.</CardDescription>
           </CardHeader>
           <CardContent className={"space-y-4"}>
             <FormField
@@ -93,7 +97,7 @@ function RegistrationPage() {
                 <FormItem>
                   <FormLabel>Full Name</FormLabel>
                   <FormControl>
-                    <Input {...field} disabled={isLoading} autoComplete="name" placeholder={"John Doe"} type={"text"} />
+                    <Input {...field} disabled={isLoading} autoComplete="name" type={"text"} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -110,7 +114,7 @@ function RegistrationPage() {
                       {...field}
                       disabled={isLoading}
                       autoComplete="email"
-                      placeholder={"john@example.com"}
+                      placeholder={"you@example.com"}
                       type={"email"}
                     />
                   </FormControl>
@@ -125,22 +129,16 @@ function RegistrationPage() {
                 <FormItem>
                   <FormLabel>Password</FormLabel>
                   <FormControl>
-                    <Input
-                      {...field}
-                      disabled={isLoading}
-                      autoComplete="new-password"
-                      placeholder={"Create a strong password"}
-                      type={"password"}
-                    />
+                    <Input {...field} disabled={isLoading} autoComplete="new-password" type={"password"} />
                   </FormControl>
                   <FormDescription asChild>
-                    <div className={"mt-2 space-y-1"}>
+                    <ul className="mt-1 grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
                       <PasswordRequirement met={passwordRequirements.length} text={"At least 8 characters"} />
                       <PasswordRequirement met={passwordRequirements.lowercase} text={"One lowercase letter"} />
                       <PasswordRequirement met={passwordRequirements.uppercase} text={"One uppercase letter"} />
                       <PasswordRequirement met={passwordRequirements.number} text={"One number"} />
                       <PasswordRequirement met={passwordRequirements.special} text={"One special character"} />
-                    </div>
+                    </ul>
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -148,11 +146,11 @@ function RegistrationPage() {
             />
           </CardContent>
           <CardFooter className={"flex-col gap-3"}>
-            <Button className={"w-full"} disabled={isLoading} type={"submit"} variant={"default"}>
+            <Button className={"h-10 w-full"} disabled={isLoading} type={"submit"} variant={"default"}>
               {isLoading ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Creating Account...
+                  <Spinner data-icon="inline-start" />
+                  Creating Account…
                 </>
               ) : (
                 "Sign Up"
