@@ -240,4 +240,64 @@ public class CommunityTests(ServerFixture server)
         Assert.DoesNotContain(popular.Id, await Ids(reader.Client, "community/posts/explore?pageSize=100"));
         Assert.Contains(popular.Id, await Ids((await server.SignUpAdmin()).Client, $"community/admin/posts?authorId={author.Id}"));
     }
+
+    [Fact]
+    public async Task OnlyStaffDeletePostsOfOthers()
+    {
+        var author = await server.SignUp();
+        var post = await Post(author);
+
+        var other = await (await server.SignUp()).Client.DeleteAsync($"community/posts/{post.Id}", Cancel);
+        var staff = await (await server.SignUpAdmin()).Client.DeleteAsync($"community/posts/{post.Id}", Cancel);
+
+        Assert.Equal(HttpStatusCode.Forbidden, other.StatusCode);
+        Assert.True(staff.IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await author.Client.GetAsync($"community/posts/{post.Id}", Cancel)).StatusCode);
+    }
+
+    [Fact]
+    public async Task StaffFindUsersByNameAndSeeWhoIsBanned()
+    {
+        var admin = await server.SignUpAdmin();
+        var name = $"Zelda {Guid.NewGuid():N}"[..20];
+        var user = await server.SignUp(name: name);
+        await server.Database(d => d.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsBanned, true), Cancel));
+
+        var users = await admin.Client.GetFromJsonAsync<JsonElement>($"community/admin/users?search={Uri.EscapeDataString(name.ToUpperInvariant())}", Cancel);
+        var stats = await admin.Client.GetFromJsonAsync<JsonElement>("community/admin/stats/overview", Cancel);
+
+        Assert.Equal(user.Id, Assert.Single(users.GetProperty("users").EnumerateArray()).GetProperty("id").GetString());
+        Assert.True(stats.GetProperty("bannedUsers").GetInt32() > 0);
+    }
+
+    [Fact]
+    public async Task ReportsNeedAKnownTypeAndAVisibleTarget()
+    {
+        var author = await server.SignUp();
+        var reporter = await server.SignUp();
+        var draft = await Post(author, PostStatus.Draft);
+        var comment = await server.Save(new PostComment { PostId = draft.Id, AuthorId = author.Id, Content = "Hidden" });
+
+        var type = await reporter.Client.PostAsJsonAsync("community/reports", new { reportType = 9, reason = 0 }, Cancel);
+        var reason = await reporter.Client.PostAsJsonAsync("community/reports", new { reportType = 2, reportedUserId = author.Id, reason = 99 }, Cancel);
+        var hidden = await reporter.Client.PostAsJsonAsync("community/reports", new { reportType = 1, commentId = comment.Id, reason = 0 }, Cancel);
+
+        Assert.Equal(HttpStatusCode.BadRequest, type.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, reason.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+    }
+
+    [Fact]
+    public async Task BlockingWithdrawsFollowRequests()
+    {
+        var author = await server.SignUp();
+        var other = await server.SignUp();
+        await server.Database(d => d.Users.Where(u => u.Id == author.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsPrivate, true), Cancel));
+        await other.Client.PostAsync($"community/follow/{author.Id}", null, Cancel);
+        Assert.True(await server.Database(d => d.FollowRequests.AnyAsync(r => r.TargetId == author.Id, Cancel)));
+
+        await author.Client.PostAsync($"community/block/{other.Id}", null, Cancel);
+
+        Assert.False(await server.Database(d => d.FollowRequests.AnyAsync(r => r.TargetId == author.Id, Cancel)));
+    }
 }

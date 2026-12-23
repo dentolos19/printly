@@ -257,11 +257,11 @@ public record NotificationCountResponse(int TotalCount, int UnreadCount);
 // ============ Report DTOs ============
 
 public record CreateReportDto(
-    [Required] ReportType ReportType,
+    [Required][EnumDataType(typeof(ReportType))] ReportType ReportType,
     Guid? PostId,
     Guid? CommentId,
     string? ReportedUserId,
-    [Required] ReportReason Reason,
+    [Required][EnumDataType(typeof(ReportReason))] ReportReason Reason,
     [StringLength(1000)] string? Description
 );
 
@@ -445,7 +445,9 @@ public record AdminStatsResponse(
     int TotalReports,
     int PendingReports,
     int PostsToday,
-    int NewUsersToday
+    int NewUsersToday,
+    int FlaggedPosts,
+    int BannedUsers
 );
 
 public record AdminUserResponse(

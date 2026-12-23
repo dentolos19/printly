@@ -419,7 +419,7 @@ public class CommunityController(
     }
 
     /// <summary>
-    /// Soft deletes a post.
+    /// Soft deletes a post. Staff may delete anyone's, because they act on reports.
     /// </summary>
     [HttpDelete("posts/{id:guid}")]
     public async Task<ActionResult> DeletePost(Guid id)
@@ -433,7 +433,7 @@ public class CommunityController(
         if (post is null)
             return NotFound(new { message = "Post not found" });
 
-        if (post.AuthorId != userId)
+        if (post.AuthorId != userId && !User.IsInRole(Roles.Admin))
             return Forbid();
 
         post.Visibility = PostVisibility.Deleted;
@@ -1528,7 +1528,7 @@ public class CommunityController(
                 if (!dto.CommentId.HasValue)
                     return BadRequest("CommentId is required for comment reports");
                 var comment = await Context.PostComments.FindAsync(dto.CommentId.Value);
-                if (comment == null)
+                if (comment == null || await FindPostAsync(comment.PostId, userId) == null)
                     return NotFound("Comment not found");
                 break;
 
@@ -1649,7 +1649,7 @@ public class CommunityController(
                 r.ReporterId,
                 r.Reporter.UserName ?? "Unknown",
                 r.ReportType,
-                r.PostId,
+                r.PostId ?? (r.ReportedComment != null ? r.ReportedComment.PostId : null),
                 r.CommentId,
                 r.ReportedUserId,
                 r.ReportedUser != null ? r.ReportedUser.UserName : null,
@@ -1730,6 +1730,18 @@ public class CommunityController(
             .ToListAsync();
 
         Context.UserFollowers.RemoveRange(followsToRemove);
+
+        // A request that is still waiting could otherwise be accepted later
+        var requestsToRemove = await Context
+            .FollowRequests.Where(r =>
+                r.Status == FollowRequestStatus.Pending
+                && (
+                    (r.RequesterId == currentUserId && r.TargetId == userId)
+                    || (r.RequesterId == userId && r.TargetId == currentUserId)
+                )
+            )
+            .ToListAsync();
+        Context.FollowRequests.RemoveRange(requestsToRemove);
 
         await Context.SaveChangesAsync();
 
@@ -2609,6 +2621,10 @@ public class CommunityController(
         var pendingReports = await Context.Reports.CountAsync(r => r.Status == ReportStatus.Pending);
         var postsToday = await Context.Posts.CountAsync(p => p.CreatedAt >= today);
         var newUsersToday = await Context.Users.CountAsync(u => u.CreatedAt >= today);
+        var flaggedPosts = await Context.Posts.CountAsync(p =>
+            p.Visibility == PostVisibility.Visible && (p.IsNsfw || p.ContentWarning != null)
+        );
+        var bannedUsers = await Context.Users.CountAsync(u => u.IsBanned);
 
         return Ok(
             new AdminStatsResponse(
@@ -2619,7 +2635,9 @@ public class CommunityController(
                 totalReports,
                 pendingReports,
                 postsToday,
-                newUsersToday
+                newUsersToday,
+                flaggedPosts,
+                bannedUsers
             )
         );
     }
@@ -2659,7 +2677,12 @@ public class CommunityController(
         var usersQuery = Context.Users.AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
-            usersQuery = usersQuery.Where(u => u.UserName!.Contains(query.Search) || u.Email!.Contains(query.Search));
+        {
+            var search = query.Search.Trim().ToLower();
+            usersQuery = usersQuery.Where(u =>
+                u.Email!.ToLower().Contains(search) || u.DisplayName!.ToLower().Contains(search)
+            );
+        }
 
         var totalCount = await usersQuery.CountAsync();
         var totalPages = Paging.Pages(totalCount, query.PageSize);
