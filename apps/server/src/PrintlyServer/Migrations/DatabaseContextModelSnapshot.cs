@@ -272,7 +272,7 @@ namespace PrintlyServer.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<string>("LiveKitRoomName")
+                    b.Property<string>("MeetingId")
                         .HasColumnType("text");
 
                     b.Property<Guid?>("RecordingAssetId")

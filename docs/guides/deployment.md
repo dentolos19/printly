@@ -33,13 +33,19 @@ The edge sends `/api/*`, WebSockets included, to `server`, rewrites `/assets/{id
 
 In production, Alchemy attaches `printly.dennise.me` to the edge and publishes Railway's `CNAME` and `TXT` records in the `dennise.me` Cloudflare zone as DNS-only, so Railway issues the certificate.
 
-Deployed stages keep their state in Cloudflare, in the `printly-state` Worker, so CI and every machine with the credentials share it. Secrets in state are encrypted with `ALCHEMY_PASSWORD`; keep it in a password manager. Supply `ALCHEMY_PASSWORD`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `RAILWAY_API_TOKEN` through the process environment. The Cloudflare token needs Workers Scripts for the state store and DNS edit on `dennise.me`; the Railway token is a workspace token.
+Deployed stages keep their state in Cloudflare, in the `printly-state` Worker, so CI and every machine with the credentials share it. Secrets in state are encrypted with `ALCHEMY_PASSWORD`; keep it in a password manager. Supply `ALCHEMY_PASSWORD`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `RAILWAY_API_TOKEN` through the process environment. The Cloudflare token needs Workers Scripts for the state store, Realtime edit for the calls app, and DNS edit on `dennise.me`; the Railway token is a workspace token.
 
 ## Secrets
 
 The server's third-party keys live in the `printly` project in [Infisical](https://infisical.com): `production` reads `prod`, and every other stage reads `dev` unless a local `.env` exists. `production` never reads `.env`. The keys are listed in [`.env.template`](../../.env.template). Add a new key to `serverSecrets` in `alchemy.run.ts`, to `.env.template`, and to both Infisical environments.
 
-Alchemy sets the rest: `DATABASE_URL`, the `AWS_*` storage keys, `APP_URL` and `OPENROUTER_REFERER`, the stage's public URL, and `OPENROUTER_TITLE`, which is `Printly` in production, `Printly (Preview)` in other stages, and `Printly (Development)` locally. The sender address, `apps@dennise.me`, is a constant in the server. Locally, connect Alchemy to Infisical once with `bunx alchemy profile edit --add Infisical`, or export an `INFISICAL_TOKEN`.
+`CLOUDFLARE_APP_TOKEN` is the server's own Cloudflare API token, which creates meetings and participant tokens for calls. It holds only the account's Realtime edit permission. Never use the deployment token here. A deployed stage fails to plan without it.
+
+Alchemy sets the rest: `CLOUDFLARE_ACCOUNT_ID` and `REALTIMEKIT_APP_ID`, from the `printly` RealtimeKit app, `DATABASE_URL`, the `AWS_*` storage keys, `APP_URL` and `OPENROUTER_REFERER`, the stage's public URL, and `OPENROUTER_TITLE`, which is `Printly` in production, `Printly (Preview)` in other stages, and `Printly (Development)` locally. The sender address, `apps@dennise.me`, is a constant in the server. Locally, connect Alchemy to Infisical once with `bunx alchemy profile edit --add Infisical`, or export an `INFISICAL_TOKEN`.
+
+## Calls
+
+The `production` stage owns the `printly` RealtimeKit app and its `video_call` and `voice_call` presets. Every other stage looks the app up by name and shares it, so `production` must be deployed first. Cloudflare has no API to delete an app: `just destroy` only forgets it, and it is deleted in the dashboard. See [0007](../decisions/0007-realtimekit-calls.md).
 
 ## Automatic Deployment
 

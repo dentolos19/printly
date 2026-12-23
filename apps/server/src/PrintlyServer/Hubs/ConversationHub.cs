@@ -19,13 +19,15 @@ public class ConversationHub(
     DatabaseContext context,
     ILogger<ConversationHub> logger,
     INotificationService notificationService,
-    StorageService storageService
+    StorageService storageService,
+    RealtimeKitClient realtimeKit
 ) : Hub
 {
     private readonly DatabaseContext _context = context;
     private readonly ILogger<ConversationHub> _logger = logger;
     private readonly INotificationService _notificationService = notificationService;
     private readonly StorageService _storageService = storageService;
+    private readonly RealtimeKitClient _realtimeKit = realtimeKit;
 
     /// <summary>
     /// The conversations each open connection is viewing. Someone with two tabs has two entries, so closing one tab does
@@ -725,8 +727,13 @@ public class ConversationHub(
             .ConversationParticipants.Where(p => p.ConversationId == conversationId)
             .ToListAsync();
 
-        var roomName = $"call-{Guid.NewGuid()}";
+        if (!_realtimeKit.IsConfigured)
+            throw new HubException("Calls are not available");
+
         var callLogId = Guid.NewGuid();
+        var meetingId = await _realtimeKit.CreateMeetingAsync(
+            callType == CallType.Video ? "Video Call" : "Voice Call"
+        );
 
         var callLog = new CallLog
         {
@@ -736,7 +743,7 @@ public class ConversationHub(
             Type = callType,
             Status = CallStatus.Ongoing, // Start as ongoing since initiator auto-joins
             StartedAt = DateTime.UtcNow,
-            LiveKitRoomName = roomName,
+            MeetingId = meetingId,
             Participants = participants
                 .Select(p => new CallParticipant
                 {
@@ -824,7 +831,6 @@ public class ConversationHub(
             InitiatorId = userId,
             InitiatorName = initiatorName,
             CallType = callType,
-            RoomName = roomName,
             Status = CallStatus.Ringing,
         };
 
@@ -950,6 +956,8 @@ public class ConversationHub(
         }
 
         await _context.SaveChangesAsync();
+        if (callLog.EndedAt != null)
+            await EndMeetingAsync(callLog);
 
         await Clients
             .Group(ConversationGroupName(callLog.ConversationId))
@@ -1054,6 +1062,8 @@ public class ConversationHub(
         }
 
         await _context.SaveChangesAsync();
+        if (ends)
+            await EndMeetingAsync(callLog);
 
         var userName = await GetUserDisplayNameAsync(userId);
 
@@ -1086,6 +1096,25 @@ public class ConversationHub(
         }
 
         _logger.LogInformation("[ConversationHub] User {UserId} left call {CallId}", userId, callId);
+    }
+
+    /// <summary>
+    /// Closes the call's meeting. The call has already ended for everyone in Printly, so a failure here only leaves an
+    /// empty meeting behind.
+    /// </summary>
+    private async Task EndMeetingAsync(CallLog callLog)
+    {
+        if (string.IsNullOrEmpty(callLog.MeetingId))
+            return;
+
+        try
+        {
+            await _realtimeKit.EndMeetingAsync(callLog.MeetingId);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(ex, "[ConversationHub] Failed to close the meeting of call {CallId}", callLog.Id);
+        }
     }
 
     #endregion

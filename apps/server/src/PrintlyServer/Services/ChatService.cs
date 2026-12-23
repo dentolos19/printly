@@ -83,7 +83,7 @@ public class ChatService(
            - Edit and delete your messages
            - Reply to specific messages
            - See typing indicators and read receipts
-           - **Voice & Video Calls**: Start audio or video calls with support staff using LiveKit
+           - **Voice & Video Calls**: Start audio or video calls with support staff
 
         9. **Notifications**:
            - Real-time notifications for important updates

@@ -26,7 +26,7 @@ A TanStack Start app and an ASP.NET Core server run on Railway behind a Caddy pr
 - [Entity Framework Core](https://learn.microsoft.com/ef/core) and [PostgreSQL](https://www.postgresql.org) for data and migrations.
 - [Railway](https://railway.com) and [Caddy](https://caddyserver.com) for hosting the app, server, database, and storage.
 - [Alchemy](https://alchemy.run) and [Infisical](https://infisical.com) for deployments and secrets.
-- [LiveKit](https://livekit.io) for voice and video calls.
+- [Cloudflare RealtimeKit](https://developers.cloudflare.com/realtime/realtimekit) for voice and video calls.
 - [OpenRouter](https://openrouter.ai) for AI generation, copyright review, and the chatbot.
 - [Resend](https://resend.com) for email.
 - [Bun](https://bun.sh) for the workspace's dependencies, linting, formatting, type checking, and tests.

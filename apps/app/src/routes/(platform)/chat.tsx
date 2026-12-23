@@ -132,7 +132,7 @@ function ChatPage() {
   const [currentCall, setCurrentCall] = useState<{
     callId: string;
     token: string;
-    serverUrl: string;
+    isCaller: boolean;
     callType: CallType;
   } | null>(null);
   const [incomingCall, setIncomingCall] = useState<IncomingCallData | null>(null);
@@ -849,7 +849,7 @@ function ChatPage() {
             setCurrentCall({
               callId,
               token: tokenData.token,
-              serverUrl: tokenData.wsUrl,
+              isCaller: true,
               callType,
             });
             setIsInCall(true);
@@ -888,7 +888,7 @@ function ChatPage() {
         setCurrentCall({
           callId,
           token: tokenData.token,
-          serverUrl: tokenData.wsUrl,
+          isCaller: false,
           callType,
         });
         setIsInCall(true);
@@ -962,7 +962,7 @@ function ChatPage() {
         setCurrentCall({
           callId: callLogId,
           token: tokenData.token,
-          serverUrl: tokenData.wsUrl,
+          isCaller: false,
           callType: callDetails.type as CallType,
         });
         setIsInCall(true);
@@ -1404,9 +1404,8 @@ function ChatPage() {
           accessToken={auth.tokens?.accessToken || ""}
           callId={currentCall.callId}
           callType={currentCall.callType}
+          isCaller={currentCall.isCaller}
           onLeave={handleLeaveCall}
-          participantName={auth.claims?.email || "Customer"}
-          serverUrl={currentCall.serverUrl}
           token={currentCall.token}
         />
       )}

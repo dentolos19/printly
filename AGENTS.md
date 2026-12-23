@@ -22,12 +22,13 @@ Run every command from the repository root. Each app in `apps/` has its own `Jus
 
 ## Stack
 
-TanStack Start with React 19 in [`apps/app`](apps/app); ASP.NET Core with Entity Framework Core, PostgreSQL, S3-compatible storage, SignalR, LiveKit, OpenRouter, and Resend in [`apps/server`](apps/server); and a Caddy proxy in [`apps/edge`](apps/edge), all deployed to Railway with Alchemy and Infisical, with Bun and Just.
+TanStack Start with React 19 in [`apps/app`](apps/app); ASP.NET Core with Entity Framework Core, PostgreSQL, S3-compatible storage, SignalR, Cloudflare RealtimeKit, OpenRouter, and Resend in [`apps/server`](apps/server); and a Caddy proxy in [`apps/edge`](apps/edge), all deployed to Railway with Alchemy and Infisical, with Bun and Just.
 
 ## Rules
 
 - Define entities in [`apps/server/src/PrintlyServer/Data/Entities`](apps/server/src/PrintlyServer/Data/Entities), register them in [`DatabaseContext.cs`](apps/server/src/PrintlyServer/Data/DatabaseContext.cs), and add migrations with `dotnet ef migrations add` from `apps/server/src/PrintlyServer`. The server applies them when it starts.
 - Declare the server's secrets in `serverSecrets` in [`alchemy.run.ts`](alchemy.run.ts), list each in [`.env.template`](.env.template), and add it to the `dev` and `prod` environments of the `printly` Infisical project. Never read database or storage settings from secrets in development. See [0005](docs/decisions/0005-alchemy-on-railway.md).
+- Never pass the deployment's `CLOUDFLARE_API_TOKEN` to the server. It calls RealtimeKit with its own `CLOUDFLARE_APP_TOKEN`. See [0007](docs/decisions/0007-realtimekit-calls.md).
 - Route a new public path in both [`apps/edge/Caddyfile`](apps/edge/Caddyfile) and the Vite `server.proxy` in [`apps/app/vite.config.ts`](apps/app/vite.config.ts), so development and deployed stages match. Set security headers only in the Caddyfile.
 - Load a record by its ID and its owner in every server endpoint, take prices and roles from the database and never from the request, and give each new endpoint that costs money a policy from [`RateLimits.cs`](apps/server/src/PrintlyServer/Extensions/RateLimits.cs).
 - Keep API and asset URLs relative (`/api`, `/assets/{id}/view`); the edge serves the app and the server on one origin.

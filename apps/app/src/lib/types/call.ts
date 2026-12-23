@@ -18,12 +18,9 @@ export interface IncomingCallData {
   initiatorId: string;
   initiatorName: string;
   callType: CallType;
-  roomName: string;
   status: CallStatus;
 }
 
 export interface CallTokenResponse {
   token: string;
-  roomName: string;
-  wsUrl: string;
 }

@@ -645,16 +645,15 @@ public class ConversationController(
 
     #region Calling
 
-    public record CallTokenResponse(string Token, string RoomName, string WsUrl);
+    public record CallTokenResponse(string Token);
 
     /// <summary>
-    /// Gets a LiveKit token to join a call.
+    /// Gets a RealtimeKit token to join a call.
     /// </summary>
     [HttpPost("call/{callId:guid}/token")]
     public async Task<ActionResult<CallTokenResponse>> GetCallToken(
         Guid callId,
-        [FromServices] ILiveKitService liveKitService,
-        [FromServices] IConfiguration configuration
+        [FromServices] RealtimeKitClient realtimeKit
     )
     {
         var currentUserId = User.GetUserId();
@@ -673,23 +672,18 @@ public class ConversationController(
         if (callLog.EndedAt != null)
             return Conflict("This call has ended");
 
-        if (string.IsNullOrEmpty(callLog.LiveKitRoomName))
+        if (string.IsNullOrEmpty(callLog.MeetingId))
             return BadRequest("Call room not initialized");
 
-        var wsUrl = configuration["LIVEKIT_URL"];
-        if (string.IsNullOrEmpty(wsUrl))
+        if (!realtimeKit.IsConfigured)
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "Calls are not available." });
 
         var user = await Context.Users.FindAsync(currentUserId);
         var userName = user?.PublicName ?? "Unknown";
 
-        var token = liveKitService.GenerateToken(
-            participantId: currentUserId,
-            participantName: userName,
-            roomName: callLog.LiveKitRoomName
-        );
+        var token = await realtimeKit.CreateTokenAsync(callLog.MeetingId, currentUserId, userName, callLog.Type);
 
-        return Ok(new CallTokenResponse(token, callLog.LiveKitRoomName, wsUrl));
+        return Ok(new CallTokenResponse(token));
     }
 
     public record CallParticipantResponse(string Id, string Name, bool DidAnswer, DateTime? JoinedAt, DateTime? LeftAt);
@@ -702,7 +696,6 @@ public class ConversationController(
         DateTime StartedAt,
         DateTime? EndedAt,
         int? DurationSeconds,
-        string LiveKitRoomName,
         CallParticipantResponse Initiator,
         List<CallParticipantResponse> Participants,
         bool HasRecording,
@@ -741,7 +734,6 @@ public class ConversationController(
                 callLog.StartedAt,
                 callLog.EndedAt,
                 callLog.DurationSeconds,
-                callLog.LiveKitRoomName ?? "",
                 new CallParticipantResponse(
                     callLog.Initiator.Id,
                     callLog.Initiator.PublicName,

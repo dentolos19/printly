@@ -14,6 +14,7 @@ builder.Services.SetupRouting();
 builder.Services.SetupDocumentation();
 
 builder.Services.AddHttpClient<OpenRouterClient>(OpenRouterClient.Configure);
+builder.Services.AddHttpClient<RealtimeKitClient>(RealtimeKitClient.Configure);
 builder.Services.AddScoped<IdentityService>();
 builder.Services.AddScoped<StorageService>();
 builder.Services.AddScoped<ModelDetectionService>();
@@ -21,7 +22,6 @@ builder.Services.AddScoped<GenerativeService>();
 builder.Services.AddScoped<CopyrightService>();
 builder.Services.AddScoped<ChatService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
-builder.Services.AddSingleton<ILiveKitService, LiveKitService>();
 builder.Services.AddSingleton<IEmailService, EmailService>();
 builder.Services.AddHostedService<NotificationCleanupService>();
 

@@ -19,7 +19,7 @@ public class CallLog : BaseEntity
     public DateTime StartedAt { get; set; } = DateTime.UtcNow;
     public DateTime? EndedAt { get; set; }
     public int? DurationSeconds { get; set; }
-    public string? LiveKitRoomName { get; set; }
+    public string? MeetingId { get; set; }
 
     // AI Call Notes fields
     public Guid? RecordingAssetId { get; set; }

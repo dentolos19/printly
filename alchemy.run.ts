@@ -65,11 +65,9 @@ const protectProduction = Alchemy.RemovalPolicy.protect(Effect.map(Stack, ({ sta
 
 const serverSecrets = Effect.gen(function* () {
   const keys = [
+    "CLOUDFLARE_APP_TOKEN",
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
-    "LIVEKIT_API_KEY",
-    "LIVEKIT_API_SECRET",
-    "LIVEKIT_URL",
     "OPENROUTER_API_KEY",
     "OPENROUTER_IMAGE_MODEL",
     "OPENROUTER_MODEL",
@@ -80,12 +78,54 @@ const serverSecrets = Effect.gen(function* () {
   return Object.fromEntries(entries);
 });
 
+/**
+ * The RealtimeKit app behind voice and video calls. Production owns it and its presets, and every other stage only
+ * looks it up, because Cloudflare has no API to delete an app that a stage leaves behind. The server names the presets
+ * in `RealtimeKitClient.cs`. See decision 0007.
+ */
+const Calls = Effect.gen(function* () {
+  const { stage } = yield* Stack;
+  if (stage !== productionStage) return Cloudflare.RealtimeKit.App.lookup({ name: workerName });
+
+  const app = yield* Cloudflare.RealtimeKit.App("Calls", { name: workerName });
+  const attendee = Cloudflare.RealtimeKit.defaultRealtimeKitPresetPermissions();
+  const config = Cloudflare.RealtimeKit.defaultRealtimeKitPresetConfig();
+  const permissions = {
+    ...attendee,
+    chat: {
+      private: { canReceive: false, canSend: false, files: false, text: false },
+      public: { canSend: true, files: false, text: true },
+    },
+    plugins: { canClose: false, canEditConfig: false, canStart: false, config: {} },
+    polls: { canCreate: false, canView: false, canVote: false },
+  };
+  yield* Cloudflare.RealtimeKit.Preset("VideoCall", { appId: app.appId, name: "video_call", config, permissions });
+  yield* Cloudflare.RealtimeKit.Preset("VoiceCall", {
+    appId: app.appId,
+    name: "voice_call",
+    config: { ...config, viewType: "AUDIO_ROOM" },
+    permissions: {
+      ...permissions,
+      media: { ...attendee.media, screenshare: { canProduce: "NOT_ALLOWED" }, video: { canProduce: "NOT_ALLOWED" } },
+    },
+  });
+  return app;
+});
+
 const Development = Effect.gen(function* () {
+  // Calls have no local emulation. Without Cloudflare credentials in the shell, everything else still runs.
+  const calls = process.env.CLOUDFLARE_API_TOKEN ? yield* Calls : undefined;
   const server = yield* Command.Dev("Server", {
     command: "dotnet run",
     cwd: "apps/server/src/PrintlyServer",
     port: ports.server,
-    env: { ...(yield* serverSecrets), ...local, ASPNETCORE_ENVIRONMENT: "Development" },
+    env: {
+      ...(yield* serverSecrets),
+      ...local,
+      ASPNETCORE_ENVIRONMENT: "Development",
+      CLOUDFLARE_ACCOUNT_ID: calls?.accountId ?? "",
+      REALTIMEKIT_APP_ID: calls?.appId ?? "",
+    },
   });
   const app = yield* Railway.Website.TanStackStart("App", {
     rootDir: "apps/app",
@@ -144,6 +184,7 @@ const Deployment = Effect.gen(function* () {
     });
   }
   const url = production ? `https://${domain}` : edge.url;
+  const calls = yield* Calls;
 
   yield* Railway.Service("Server", {
     project,
@@ -157,6 +198,8 @@ const Deployment = Effect.gen(function* () {
       ...(yield* serverSecrets),
       APP_URL: url,
       ASPNETCORE_ENVIRONMENT: "Production",
+      CLOUDFLARE_ACCOUNT_ID: calls.accountId,
+      REALTIMEKIT_APP_ID: calls.appId,
       // OpenRouter attributes requests to the stage's public URL and name.
       OPENROUTER_REFERER: url,
       OPENROUTER_TITLE: production ? title : `${title} (Preview)`,

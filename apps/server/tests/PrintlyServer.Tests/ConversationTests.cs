@@ -256,7 +256,16 @@ public class ConversationTests(ServerFixture server)
         await calleeHub.InvokeAsync("DeclineCall", callId, Cancel);
         token = await callee.Client.PostAsync($"conversation/call/{callId}/token", null, Cancel);
         Assert.Equal(HttpStatusCode.Conflict, token.StatusCode);
-        Assert.Equal(CallStatus.Missed, (await server.Database(d => d.CallLogs.SingleAsync(c => c.Id == callId, Cancel))).Status);
+        var call = await server.Database(d => d.CallLogs.SingleAsync(c => c.Id == callId, Cancel));
+        Assert.Equal(CallStatus.Missed, call.Status);
+
+        // The callee joined once, as themselves, and only with a voice preset. Ending the call closed the meeting.
+        var requests = server.Meetings.Requests.Where(r => r.Path.StartsWith($"meetings/{call.MeetingId}", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, requests.Count);
+        Assert.Equal(callee.Id, requests[0].Body.GetProperty("custom_participant_id").GetString());
+        Assert.Equal("voice_call", requests[0].Body.GetProperty("preset_name").GetString());
+        Assert.Equal(HttpMethod.Patch, requests[1].Method);
+        Assert.Equal("INACTIVE", requests[1].Body.GetProperty("status").GetString());
     }
 
     [Fact]

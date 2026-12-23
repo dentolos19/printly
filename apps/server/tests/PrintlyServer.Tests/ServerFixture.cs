@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +33,8 @@ public sealed class ServerFixture : WebApplicationFactory<Program>, IAsyncLifeti
 
     public FakeModel Model { get; } = new();
 
+    public FakeMeetings Meetings { get; } = new();
+
     public async ValueTask InitializeAsync()
     {
         await ExecuteAsync($"CREATE DATABASE {_database}");
@@ -47,16 +51,16 @@ public sealed class ServerFixture : WebApplicationFactory<Program>, IAsyncLifeti
                 ["AWS_S3_FORCE_PATH_STYLE"] = "true",
                 ["AWS_SECRET_ACCESS_KEY"] = "printly",
                 ["DATABASE_URL"] = $"postgresql://printly:printly@localhost:5432/{_database}",
+                ["CLOUDFLARE_ACCOUNT_ID"] = "test",
+                ["CLOUDFLARE_APP_TOKEN"] = "test",
                 ["GOOGLE_CLIENT_ID"] = "test",
                 ["GOOGLE_CLIENT_SECRET"] = "test",
-                ["LIVEKIT_API_KEY"] = "test",
-                ["LIVEKIT_API_SECRET"] = "test-secret-that-is-long-enough-for-hs256",
-                ["LIVEKIT_URL"] = "wss://livekit.test",
                 ["OPENROUTER_API_KEY"] = "test",
                 ["OPENROUTER_IMAGE_MODEL"] = "test/image",
                 ["OPENROUTER_MODEL"] = "test/text",
                 ["OPENROUTER_REFERER"] = AppUrl,
                 ["OPENROUTER_TITLE"] = "Printly (Test)",
+                ["REALTIMEKIT_APP_ID"] = "test",
                 ["RESEND_API_KEY"] = "test",
                 ["SECRET_KEY"] = "a-test-secret-that-is-at-least-32-characters",
             }
@@ -72,8 +76,9 @@ public sealed class ServerFixture : WebApplicationFactory<Program>, IAsyncLifeti
         builder.ConfigureLogging(logging => logging.ClearProviders());
         builder.ConfigureServices(services =>
         {
-            // No test may reach a model or an inbox
+            // No test may reach a model, a meeting, or an inbox
             services.ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(() => Model));
+            services.AddHttpClient<RealtimeKitClient>().ConfigurePrimaryHttpMessageHandler(() => Meetings);
             services.AddSingleton<IEmailService, SilentEmailService>();
         });
     }
@@ -190,4 +195,22 @@ public sealed class FakeModel : HttpMessageHandler
     }
 
     public string? LastBody { get; private set; }
+}
+
+/// <summary>
+/// Stands in for RealtimeKit and records what each request asked for.
+/// </summary>
+public sealed class FakeMeetings : HttpMessageHandler
+{
+    public ConcurrentQueue<(HttpMethod Method, string Path, JsonElement Body)> Requests { get; } = new();
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var path = request.RequestUri!.AbsolutePath.Split("/realtime/kit/test/")[1];
+        Requests.Enqueue((request.Method, path, await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken)));
+        return new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(new { success = true, data = new { id = Guid.NewGuid().ToString(), token = "meeting-token" } }),
+        };
+    }
 }
