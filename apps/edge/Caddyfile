@@ -6,10 +6,24 @@
 (upstream) {
 	reverse_proxy {args[0]} {
 		header_up X-Forwarded-Proto https
+		# Railway puts the visitor's address here. Without it, everyone shares the proxy's address and one rate limit.
+		header_up X-Forwarded-For {http.request.header.X-Real-IP}
 	}
 }
 
 :{$PORT:8080} {
+	# The only place that sets these, for the app, the server, and assets. The ">" replaces what an upstream sent.
+	header {
+		>Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+		>Permissions-Policy "camera=(self), geolocation=(), microphone=(self), payment=(), usb=()"
+		>Referrer-Policy strict-origin-when-cross-origin
+		>Strict-Transport-Security max-age=31536000
+		>X-Content-Type-Options nosniff
+		-Server
+		-Via
+		-X-Powered-By
+	}
+
 	handle /health {
 		respond 200
 	}
