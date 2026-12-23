@@ -15,6 +15,12 @@ public class User : IdentityUser
     /// The name other people see. The username is the email address, so it is never the fallback.
     /// </summary>
     public string PublicName => string.IsNullOrWhiteSpace(DisplayName) ? $"User {Id[..6]}" : DisplayName;
+
+    /// <summary>
+    /// The name staff see, which falls back to the email address so they can tell customers apart.
+    /// </summary>
+    public string ContactName => string.IsNullOrWhiteSpace(DisplayName) ? Email ?? PublicName : DisplayName;
+
     public string? Bio { get; set; }
     public Guid? AvatarId { get; set; }
     public Asset? Avatar { get; set; }

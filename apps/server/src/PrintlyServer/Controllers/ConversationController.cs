@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using PrintlyServer.Data;
@@ -27,8 +28,6 @@ public class ConversationController(
     private readonly IHubContext<ConversationHub> _hubContext = hubContext;
     private readonly ChatService _chatService = chatService;
     private readonly ILogger<ConversationController> _logger = logger;
-
-    public record ContactResponse(string Id, string Name, string Email, string Role);
 
     public record ParticipantResponse(
         Guid Id,
@@ -100,8 +99,6 @@ public class ConversationController(
         IEnumerable<ParticipantResponse> Participants
     );
 
-    public record CreateConversationRequest(List<string> ParticipantIds, string? Subject);
-
     // New request for creating support conversations
     public record CreateSupportConversationRequest(string Subject, Guid? OrderId, string? InitialMessage);
 
@@ -115,9 +112,6 @@ public class ConversationController(
 
     // Voice upload response
     public record VoiceUploadResponse(Guid AssetId, string VoiceUrl, int Duration);
-
-    // Admin list response for assignment dropdown
-    public record AdminResponse(string Id, string Name, string Email);
 
     // Allowed file types for attachments
     private static readonly HashSet<string> AllowedImageTypes =
@@ -146,37 +140,74 @@ public class ConversationController(
     private const long MaxFileSize = 50 * 1024 * 1024; // 50MB
     private const long MaxVoiceSize = 10 * 1024 * 1024; // 10MB
 
-    [HttpGet("contacts")]
-    public async Task<ActionResult<IEnumerable<ContactResponse>>> GetContacts()
+    /// <summary>
+    /// Whether the caller may see a conversation: its customer, staff for support, or a participant otherwise.
+    /// </summary>
+    private async Task<bool> CanAccessAsync(Conversation conversation, string userId) =>
+        conversation.CustomerId == userId
+        || (
+            conversation.SupportMode
+                ? User.IsInRole(Roles.Admin)
+                : await Context.ConversationParticipants.AnyAsync(p =>
+                    p.ConversationId == conversation.Id && p.UserId == userId
+                )
+        );
+
+    private ConversationResponse ToResponse(Conversation conversation, string viewerId)
     {
-        var currentUserId = User.GetUserId();
-        if (currentUserId is null)
-            return Unauthorized();
+        var isAdmin = User.IsInRole(Roles.Admin);
+        string NameOf(User user) => isAdmin ? user.ContactName : user.PublicName;
 
-        var users = await Context.Users.Where(u => u.Id != currentUserId).ToListAsync();
-
-        var userIds = users.Select(u => u.Id).ToList();
-        var userRoleMap = await Context
-            .UserRoles.Where(ur => userIds.Contains(ur.UserId))
-            .Join(Context.Roles, ur => ur.RoleId, r => r.Id, (ur, role) => new { ur.UserId, RoleName = role.Name })
-            .ToListAsync();
-
-        var roleDict = userRoleMap
-            .GroupBy(x => x.UserId)
-            .ToDictionary(g => g.Key, g => g.First().RoleName ?? Roles.User);
-
-        var contacts = users
-            .Select(u => new ContactResponse(
-                u.Id,
-                u.UserName ?? u.Email ?? "Unknown",
-                u.Email ?? string.Empty,
-                roleDict.TryGetValue(u.Id, out var role) ? role : Roles.User
+        var lastMessage = conversation.Messages.MaxBy(m => m.CreatedAt);
+        return new ConversationResponse(
+            conversation.Id,
+            conversation.Subject,
+            conversation.CustomerId,
+            NameOf(conversation.Customer),
+            conversation.SupportMode,
+            conversation.Status,
+            conversation.Priority,
+            conversation.OrderId,
+            conversation.LastMessageAt,
+            conversation.UnreadCount,
+            conversation.CreatedAt,
+            conversation.UpdatedAt,
+            lastMessage == null
+                ? null
+                : new MessagePreview(
+                    lastMessage.Id,
+                    lastMessage.Content,
+                    lastMessage.Participant.UserId,
+                    NameOf(lastMessage.Participant.User),
+                    lastMessage.IsRead,
+                    lastMessage.IsDeleted,
+                    lastMessage.IsEdited,
+                    lastMessage.CreatedAt
+                ),
+            conversation.Participants.Select(p => new ParticipantResponse(
+                p.Id,
+                p.UserId,
+                NameOf(p.User),
+                isAdmin || p.UserId == viewerId ? p.User.Email ?? "" : "",
+                p.Role,
+                p.UserId == viewerId
             ))
-            .OrderBy(c => c.Name)
-            .ToList();
-
-        return Ok(contacts);
+        );
     }
+
+    /// <summary>
+    /// Loads what <see cref="ToResponse"/> needs, with only the latest message of each conversation.
+    /// </summary>
+    private static IQueryable<Conversation> WithSummary(IQueryable<Conversation> conversations) =>
+        conversations
+            .Include(c => c.Customer)
+            .Include(c => c.Participants)
+                .ThenInclude(p => p.User)
+            .Include(c => c.Messages.OrderByDescending(m => m.CreatedAt).Take(1))
+                .ThenInclude(m => m.Participant)
+                    .ThenInclude(p => p.User)
+            .AsSplitQuery()
+            .AsNoTracking();
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ConversationResponse>>> GetConversations(
@@ -188,112 +219,24 @@ public class ConversationController(
         if (currentUserId is null)
             return Unauthorized();
 
-        var isAdmin = User.IsInRole(Roles.Admin);
-        if (!isAdmin)
-        {
-            includeAllForStaff = false;
-        }
+        // Staff see every support conversation. Everyone else sees the ones they opened, and those between people that
+        // they take part in.
+        var query =
+            includeAllForStaff && User.IsInRole(Roles.Admin)
+                ? Context.Conversations.Where(c => c.SupportMode)
+                : Context.Conversations.Where(c =>
+                    c.CustomerId == currentUserId
+                    || (!c.SupportMode && c.Participants.Any(p => p.UserId == currentUserId))
+                );
 
-        var query = Context.Conversations.AsQueryable();
-
-        if (includeAllForStaff)
-        {
-            // Staff sees only support mode conversations
-            query = query.Where(c => c.SupportMode);
-        }
-        else
-        {
-            // Users see conversations they created OR non-support conversations they participate in.
-            // For support conversations, only the customer (creator) can see them — not other participants.
-            query = query.Where(c =>
-                c.CustomerId == currentUserId || (!c.SupportMode && c.Participants.Any(p => p.UserId == currentUserId))
-            );
-        }
-
-        // Filter by status if provided
         if (status.HasValue)
-        {
             query = query.Where(c => c.Status == status.Value);
-        }
 
-        // Fetch conversations with all fields
-        var conversationList = await query
-            .Include(c => c.Customer)
-            .Select(c => new
-            {
-                c.Id,
-                c.Subject,
-                c.CustomerId,
-                CustomerName = c.Customer.UserName ?? c.Customer.Email ?? "Unknown",
-                c.SupportMode,
-                c.Status,
-                c.Priority,
-                c.OrderId,
-                c.LastMessageAt,
-                c.UnreadCount,
-                c.CreatedAt,
-                c.UpdatedAt,
-            })
-            .ToListAsync();
-
-        var conversationIds = conversationList.Select(c => c.Id).ToList();
-
-        // Fetch all messages and participants for these conversations
-        var messages = await Context
-            .ConversationMessages.Where(m => conversationIds.Contains(m.ConversationId))
-            .Include(m => m.Participant)
-                .ThenInclude(p => p.User)
-            .ToListAsync();
-
-        var participants = await Context
-            .ConversationParticipants.Where(p => conversationIds.Contains(p.ConversationId))
-            .Include(p => p.User)
-            .ToListAsync();
-
-        // Compose response objects in memory
-        var conversations = conversationList
-            .Select(c => new ConversationResponse(
-                c.Id,
-                c.Subject,
-                c.CustomerId,
-                c.CustomerName,
-                c.SupportMode,
-                c.Status,
-                c.Priority,
-                c.OrderId,
-                c.LastMessageAt,
-                c.UnreadCount,
-                c.CreatedAt,
-                c.UpdatedAt,
-                messages
-                    .Where(m => m.ConversationId == c.Id)
-                    .OrderByDescending(m => m.CreatedAt)
-                    .Select(m => new MessagePreview(
-                        m.Id,
-                        m.Content,
-                        m.Participant.UserId,
-                        m.Participant.User.UserName ?? m.Participant.User.Email ?? "Unknown",
-                        m.IsRead,
-                        m.IsDeleted,
-                        m.IsEdited,
-                        m.CreatedAt
-                    ))
-                    .FirstOrDefault(),
-                participants
-                    .Where(p => p.ConversationId == c.Id)
-                    .Select(p => new ParticipantResponse(
-                        p.Id,
-                        p.UserId,
-                        p.User.UserName ?? p.User.Email ?? "Unknown",
-                        p.User.Email ?? string.Empty,
-                        p.Role,
-                        p.UserId == currentUserId
-                    ))
-            ))
+        var conversations = await WithSummary(query)
             .OrderByDescending(c => c.LastMessageAt ?? c.CreatedAt)
-            .ToList();
+            .ToListAsync();
 
-        return Ok(conversations);
+        return Ok(conversations.Select(c => ToResponse(c, currentUserId)));
     }
 
     /// <summary>
@@ -311,6 +254,15 @@ public class ConversationController(
 
         if (string.IsNullOrWhiteSpace(request.Subject))
             return BadRequest("Subject is required for support conversations.");
+        if (request.Subject.Length > 200)
+            return BadRequest("The subject can have at most 200 characters.");
+        if (request.InitialMessage?.Length > 10_000)
+            return BadRequest("The message can have at most 10000 characters.");
+        if (
+            request.OrderId is { } orderId
+            && !await Context.Orders.AnyAsync(o => o.Id == orderId && o.UserId == currentUserId)
+        )
+            return NotFound("Order not found");
 
         var currentUser = await Context.Users.FindAsync(currentUserId);
         if (currentUser is null)
@@ -363,59 +315,15 @@ public class ConversationController(
         await _notificationService.NotifyAdminsAsync(
             NotificationType.ConversationCreated,
             "New Support Conversation",
-            $"{currentUser.UserName ?? currentUser.Email} started a conversation: {request.Subject}",
+            $"{currentUser.ContactName} started a conversation: {request.Subject}",
             conversation.Id,
             NotificationPriority.Normal
         );
 
-        // Build and return the response
-        var participants = await Context
-            .ConversationParticipants.Where(p => p.ConversationId == conversation.Id)
-            .Include(p => p.User)
-            .ToListAsync();
-
-        var lastMessage = await Context
-            .ConversationMessages.Where(m => m.ConversationId == conversation.Id)
-            .OrderByDescending(m => m.CreatedAt)
-            .Include(m => m.Participant)
-                .ThenInclude(p => p.User)
-            .FirstOrDefaultAsync();
-
-        var response = new ConversationResponse(
-            conversation.Id,
-            conversation.Subject,
-            conversation.CustomerId,
-            currentUser.UserName ?? currentUser.Email ?? "Unknown",
-            conversation.SupportMode,
-            conversation.Status,
-            conversation.Priority,
-            conversation.OrderId,
-            conversation.LastMessageAt,
-            conversation.UnreadCount,
-            conversation.CreatedAt,
-            conversation.UpdatedAt,
-            lastMessage != null
-                ? new MessagePreview(
-                    lastMessage.Id,
-                    lastMessage.Content,
-                    lastMessage.Participant.UserId,
-                    lastMessage.Participant.User.UserName ?? lastMessage.Participant.User.Email ?? "Unknown",
-                    lastMessage.IsRead,
-                    lastMessage.IsDeleted,
-                    lastMessage.IsEdited,
-                    lastMessage.CreatedAt
-                )
-                : null,
-            participants.Select(p => new ParticipantResponse(
-                p.Id,
-                p.UserId,
-                p.User.UserName ?? p.User.Email ?? "Unknown",
-                p.User.Email ?? string.Empty,
-                p.Role,
-                p.UserId == currentUserId
-            ))
+        var response = ToResponse(
+            await WithSummary(Context.Conversations).FirstAsync(c => c.Id == conversation.Id),
+            currentUserId
         );
-
         return CreatedAtAction(nameof(GetConversations), new { id = response.Id }, response);
     }
 
@@ -429,12 +337,12 @@ public class ConversationController(
         [FromBody] UpdateConversationStatusRequest request
     )
     {
-        var conversation = await Context.Conversations.FindAsync(conversationId);
+        var conversation = await Context.Conversations.FirstOrDefaultAsync(c => c.Id == conversationId && c.SupportMode);
         if (conversation is null)
             return NotFound();
 
         var currentUserId = User.GetUserId();
-        var currentUserName = User.Identity?.Name ?? "Admin";
+        var currentUserName = (await Context.Users.FindAsync(currentUserId))?.PublicName ?? "Support";
 
         conversation.Status = request.Status;
         await Context.SaveChangesAsync();
@@ -450,7 +358,7 @@ public class ConversationController(
         };
 
         await _hubContext
-            .Clients.Group($"conversation-{conversationId}")
+            .Clients.Group(ConversationHub.ConversationGroupName(conversationId))
             .SendAsync("ConversationStatusUpdated", statusResponse);
 
         // Also notify staff inbox
@@ -475,7 +383,7 @@ public class ConversationController(
             catch (Exception ex)
             {
                 // Log but don't fail the request - notification is not critical
-                Console.WriteLine($"[ConversationController] Failed to create notification: {ex.Message}");
+                _logger.LogWarning(ex, "Failed to tell a customer that conversation {ConversationId} closed", conversationId);
             }
         }
 
@@ -492,12 +400,12 @@ public class ConversationController(
         [FromBody] UpdateConversationPriorityRequest request
     )
     {
-        var conversation = await Context.Conversations.FindAsync(conversationId);
+        var conversation = await Context.Conversations.FirstOrDefaultAsync(c => c.Id == conversationId && c.SupportMode);
         if (conversation is null)
             return NotFound();
 
         var currentUserId = User.GetUserId();
-        var currentUserName = User.Identity?.Name ?? "Admin";
+        var currentUserName = (await Context.Users.FindAsync(currentUserId))?.PublicName ?? "Support";
 
         conversation.Priority = request.Priority;
         await Context.SaveChangesAsync();
@@ -513,158 +421,12 @@ public class ConversationController(
         };
 
         await _hubContext
-            .Clients.Group($"conversation-{conversationId}")
+            .Clients.Group(ConversationHub.ConversationGroupName(conversationId))
             .SendAsync("ConversationPriorityUpdated", priorityResponse);
 
         await _hubContext.Clients.Group("staff").SendAsync("ConversationPriorityUpdated", priorityResponse);
 
         return NoContent();
-    }
-
-    /// <summary>
-    /// Legacy endpoint for creating peer-to-peer conversations.
-    /// For support conversations, use POST /conversation/support instead.
-    /// </summary>
-    [HttpPost]
-    public async Task<ActionResult<ConversationResponse>> CreateConversation(
-        [FromBody] CreateConversationRequest request
-    )
-    {
-        var currentUserId = User.GetUserId();
-        if (currentUserId is null)
-            return Unauthorized();
-
-        var currentUser = await Context.Users.FindAsync(currentUserId);
-        if (currentUser is null)
-            return Unauthorized();
-
-        var participantIds =
-            request
-                .ParticipantIds?.Where(id => !string.IsNullOrWhiteSpace(id))
-                .Select(id => id.Trim())
-                .Distinct()
-                .ToList()
-            ?? [];
-
-        if (!participantIds.Contains(currentUserId))
-        {
-            participantIds.Add(currentUserId);
-        }
-
-        if (participantIds.Count < 2)
-        {
-            return BadRequest("A conversation requires at least two participants.");
-        }
-
-        var userIdsInDb = await Context.Users.Where(u => participantIds.Contains(u.Id)).Select(u => u.Id).ToListAsync();
-        if (userIdsInDb.Count != participantIds.Count)
-        {
-            return BadRequest("One or more participants do not exist.");
-        }
-
-        // Check if a conversation with these exact participants already exists
-        var existingConversation = await Context
-            .Conversations.Where(c => c.Participants.Count == participantIds.Count)
-            .Where(c => c.Participants.All(p => participantIds.Contains(p.UserId)))
-            .FirstOrDefaultAsync();
-
-        if (existingConversation is not null)
-        {
-            // Return the existing conversation
-            return await GetConversationById(existingConversation.Id, currentUserId);
-        }
-
-        var conversation = new Conversation
-        {
-            Subject = string.IsNullOrWhiteSpace(request.Subject) ? null : request.Subject.Trim(),
-            CustomerId = currentUserId, // Current user is the initiator
-            Status = ConversationStatus.Active, // Peer conversations start active
-            Priority = ConversationPriority.Normal,
-        };
-
-        Context.Conversations.Add(conversation);
-
-        var adminRoleId = await Context.Roles.Where(r => r.Name == Roles.Admin).Select(r => r.Id).FirstOrDefaultAsync();
-
-        foreach (var userId in participantIds)
-        {
-            var isParticipantAdmin =
-                adminRoleId != null
-                && await Context.UserRoles.AnyAsync(ur => ur.UserId == userId && ur.RoleId == adminRoleId);
-            conversation.Participants.Add(
-                new ConversationParticipant
-                {
-                    UserId = userId,
-                    Role = isParticipantAdmin ? ConversationParticipantRole.Admin : ConversationParticipantRole.Member,
-                }
-            );
-        }
-
-        await Context.SaveChangesAsync();
-
-        return await GetConversationById(conversation.Id, currentUserId);
-    }
-
-    private async Task<ActionResult<ConversationResponse>> GetConversationById(
-        Guid conversationId,
-        string currentUserId
-    )
-    {
-        var conversation = await Context
-            .Conversations.Include(c => c.Customer)
-            .FirstOrDefaultAsync(c => c.Id == conversationId);
-
-        if (conversation is null)
-            return NotFound();
-
-        var participants = await Context
-            .ConversationParticipants.Where(p => p.ConversationId == conversationId)
-            .Include(p => p.User)
-            .ToListAsync();
-
-        var lastMessage = await Context
-            .ConversationMessages.Where(m => m.ConversationId == conversationId)
-            .OrderByDescending(m => m.CreatedAt)
-            .Include(m => m.Participant)
-                .ThenInclude(p => p.User)
-            .FirstOrDefaultAsync();
-
-        var response = new ConversationResponse(
-            conversation.Id,
-            conversation.Subject,
-            conversation.CustomerId,
-            conversation.Customer.UserName ?? conversation.Customer.Email ?? "Unknown",
-            conversation.SupportMode,
-            conversation.Status,
-            conversation.Priority,
-            conversation.OrderId,
-            conversation.LastMessageAt,
-            conversation.UnreadCount,
-            conversation.CreatedAt,
-            conversation.UpdatedAt,
-            lastMessage != null
-                ? new MessagePreview(
-                    lastMessage.Id,
-                    lastMessage.Content,
-                    lastMessage.Participant.UserId,
-                    lastMessage.Participant.User.UserName ?? lastMessage.Participant.User.Email ?? "Unknown",
-                    lastMessage.IsRead,
-                    lastMessage.IsDeleted,
-                    lastMessage.IsEdited,
-                    lastMessage.CreatedAt
-                )
-                : null,
-            participants.Select(p => new ParticipantResponse(
-                p.Id,
-                p.UserId,
-                p.User.UserName ?? p.User.Email ?? "Unknown",
-                p.User.Email ?? string.Empty,
-                p.Role,
-                p.UserId == currentUserId
-            ))
-        );
-
-        return Ok(response);
     }
 
     [HttpGet("{conversationId:guid}/messages")]
@@ -677,43 +439,25 @@ public class ConversationController(
         if (currentUserId is null)
             return Unauthorized();
 
-        var isAdmin = User.IsInRole(Roles.Admin);
-
         var conversation = await Context.Conversations.FindAsync(conversationId);
         if (conversation is null)
             return NotFound();
-
-        // Admins can access all conversations.
-        // For support conversations, only the customer (creator) can access — not other participants.
-        // For peer-to-peer conversations, any participant can access.
-        var hasAccess =
-            isAdmin
-            || conversation.CustomerId == currentUserId
-            || (
-                !conversation.SupportMode
-                && await Context.ConversationParticipants.AnyAsync(p =>
-                    p.ConversationId == conversationId && p.UserId == currentUserId
-                )
-            );
-        if (!hasAccess)
-        {
+        if (!await CanAccessAsync(conversation, currentUserId))
             return Forbid();
-        }
 
         take = Math.Clamp(take, 1, 200);
 
+        var isAdmin = User.IsInRole(Roles.Admin);
         var messages = await Context
             .ConversationMessages.Where(m => m.ConversationId == conversationId)
-            .Include(m => m.CallLog)
-                .ThenInclude(cl => cl!.Initiator)
-            .OrderBy(m => m.CreatedAt)
+            .OrderByDescending(m => m.CreatedAt)
             .Take(take)
             .Select(m => new MessageResponse(
                 m.Id,
                 m.ConversationId,
                 m.ParticipantId,
                 m.Participant.UserId,
-                m.Participant.User.UserName ?? m.Participant.User.Email ?? "Unknown",
+                isAdmin ? m.Participant.User.ContactName : m.Participant.User.PublicName,
                 m.Content,
                 m.IsRead,
                 m.ReadAt,
@@ -725,14 +469,18 @@ public class ConversationController(
                 m.ReplyToMessageId,
                 m.ReplyToMessage != null ? m.ReplyToMessage.Content : null,
                 m.ReplyToMessage != null
-                    ? m.ReplyToMessage.Participant.User.UserName ?? m.ReplyToMessage.Participant.User.Email
+                    ? (
+                        isAdmin
+                            ? m.ReplyToMessage.Participant.User.ContactName
+                            : m.ReplyToMessage.Participant.User.PublicName
+                    )
                     : null,
-                m.FileUrl,
-                m.FileName,
-                m.FileType,
-                m.FileSize,
-                m.VoiceMessageUrl,
-                m.VoiceMessageDuration,
+                m.IsDeleted ? null : m.FileUrl,
+                m.IsDeleted ? null : m.FileName,
+                m.IsDeleted ? null : m.FileType,
+                m.IsDeleted ? null : m.FileSize,
+                m.IsDeleted ? null : m.VoiceMessageUrl,
+                m.IsDeleted ? null : m.VoiceMessageDuration,
                 // Call message fields
                 m.IsCallMessage,
                 m.CallLogId,
@@ -740,10 +488,14 @@ public class ConversationController(
                 m.CallLog != null ? m.CallLog.Status : (CallStatus?)null,
                 m.CallLog != null ? m.CallLog.DurationSeconds : (int?)null,
                 m.CallLog != null ? m.CallLog.InitiatorId : null,
-                m.CallLog != null ? m.CallLog.Initiator.UserName ?? m.CallLog.Initiator.Email : null
+                m.CallLog != null
+                    ? (isAdmin ? m.CallLog.Initiator.ContactName : m.CallLog.Initiator.PublicName)
+                    : null
             ))
             .ToListAsync();
 
+        // The latest messages are the ones to load, and the oldest of them comes first
+        messages.Reverse();
         return Ok(messages);
     }
 
@@ -754,26 +506,11 @@ public class ConversationController(
         if (currentUserId is null)
             return Unauthorized();
 
-        var isAdmin = User.IsInRole(Roles.Admin);
-
         var conversation = await Context.Conversations.FindAsync(conversationId);
         if (conversation is null)
             return NotFound();
-
-        // Same authorization as GetMessages: admins, customer owner, or p2p participant
-        var hasAccess =
-            isAdmin
-            || conversation.CustomerId == currentUserId
-            || (
-                !conversation.SupportMode
-                && await Context.ConversationParticipants.AnyAsync(p =>
-                    p.ConversationId == conversationId && p.UserId == currentUserId
-                )
-            );
-        if (!hasAccess)
-        {
+        if (!await CanAccessAsync(conversation, currentUserId))
             return Forbid();
-        }
 
         var unreadMessages = await Context
             .ConversationMessages.Where(m =>
@@ -792,6 +529,8 @@ public class ConversationController(
             message.IsRead = true;
             message.ReadAt = now;
         }
+        if (conversation.SupportMode && conversation.CustomerId != currentUserId)
+            conversation.UnreadCount = 0;
 
         await Context.SaveChangesAsync();
 
@@ -804,25 +543,17 @@ public class ConversationController(
     /// Max file size: 50MB.
     /// </summary>
     [HttpPost("{conversationId:guid}/upload-file")]
+    [EnableRateLimiting(RateLimits.Upload)]
     public async Task<ActionResult<FileUploadResponse>> UploadFile(Guid conversationId, IFormFile file)
     {
         var currentUserId = User.GetUserId();
         if (currentUserId is null)
             return Unauthorized();
 
-        // Verify user has access to this conversation
-        var isAdmin = User.IsInRole(Roles.Admin);
         var conversation = await Context.Conversations.FindAsync(conversationId);
         if (conversation is null)
             return NotFound("Conversation not found");
-
-        var hasAccess =
-            isAdmin
-            || conversation.CustomerId == currentUserId
-            || await Context.ConversationParticipants.AnyAsync(p =>
-                p.ConversationId == conversationId && p.UserId == currentUserId
-            );
-        if (!hasAccess)
+        if (!await CanAccessAsync(conversation, currentUserId))
             return Forbid();
 
         // Validate file
@@ -844,33 +575,14 @@ public class ConversationController(
                 "File type not allowed. Allowed types: images (png, jpg, gif, webp), documents (pdf), audio (mp3, wav, m4a), video (mp4, webm)"
             );
 
-        try
-        {
-            // Upload to object storage
-            await using var stream = file.OpenReadStream();
-            var asset = await _storageService.UploadFileAsync(stream, file.FileName, $"conversation-{conversationId}");
-
-            // Get presigned URL for the uploaded file
-            var fileUrl = await _storageService.DownloadFileAsync(asset);
-
-            return Ok(new FileUploadResponse(asset.Id, fileUrl, file.FileName, contentType, file.Length));
-        }
-        catch (Exception ex)
-        {
-            // Log the full exception including inner exceptions to help diagnose
-            var fullError = ex.ToString();
-            _logger.LogError(
-                ex,
-                "Failed to upload file in conversation {ConversationId}. Full error: {Error}",
-                conversationId,
-                fullError
-            );
-            Console.WriteLine($"[UploadFile ERROR] {fullError}");
-
-            // Return the innermost exception message for debugging
-            var innerMessage = ex.InnerException?.InnerException?.Message ?? ex.InnerException?.Message ?? ex.Message;
-            return StatusCode(500, $"Failed to upload file: {innerMessage}");
-        }
+        await using var stream = file.OpenReadStream();
+        var asset = await _storageService.UploadFileAsync(
+            stream,
+            file.FileName,
+            ConversationHub.FileCategory(conversationId)
+        );
+        var fileUrl = await _storageService.DownloadFileAsync(asset);
+        return Ok(new FileUploadResponse(asset.Id, fileUrl, asset.Name, asset.Type, asset.Size));
     }
 
     /// <summary>
@@ -878,6 +590,7 @@ public class ConversationController(
     /// Accepts audio files (mp3, wav, m4a, webm). Max file size: 10MB.
     /// </summary>
     [HttpPost("{conversationId:guid}/upload-voice")]
+    [EnableRateLimiting(RateLimits.Upload)]
     public async Task<ActionResult<VoiceUploadResponse>> UploadVoice(
         Guid conversationId,
         IFormFile audioFile,
@@ -888,19 +601,10 @@ public class ConversationController(
         if (currentUserId is null)
             return Unauthorized();
 
-        // Verify user has access to this conversation
-        var isAdmin = User.IsInRole(Roles.Admin);
         var conversation = await Context.Conversations.FindAsync(conversationId);
         if (conversation is null)
             return NotFound("Conversation not found");
-
-        var hasAccess =
-            isAdmin
-            || conversation.CustomerId == currentUserId
-            || await Context.ConversationParticipants.AnyAsync(p =>
-                p.ConversationId == conversationId && p.UserId == currentUserId
-            );
-        if (!hasAccess)
+        if (!await CanAccessAsync(conversation, currentUserId))
             return Forbid();
 
         // Validate audio file
@@ -918,135 +622,15 @@ public class ConversationController(
         if (duration <= 0)
             return BadRequest("Invalid duration");
 
-        try
-        {
-            // Upload to object storage
-            await using var stream = audioFile.OpenReadStream();
-            var asset = await _storageService.UploadFileAsync(
-                stream,
-                $"voice-{DateTime.UtcNow:yyyyMMddHHmmss}.{GetExtensionFromMimeType(contentType)}",
-                $"conversation-{conversationId}-voice"
-            );
-
-            // Get presigned URL for the uploaded file
-            var voiceUrl = await _storageService.DownloadFileAsync(asset);
-
-            return Ok(new VoiceUploadResponse(asset.Id, voiceUrl, duration));
-        }
-        catch (Exception ex)
-        {
-            var fullError = ex.ToString();
-            _logger.LogError(
-                ex,
-                "Failed to upload voice message in conversation {ConversationId}. Full error: {Error}",
-                conversationId,
-                fullError
-            );
-            Console.WriteLine($"[UploadVoice ERROR] {fullError}");
-
-            var innerMessage = ex.InnerException?.InnerException?.Message ?? ex.InnerException?.Message ?? ex.Message;
-            return StatusCode(500, $"Failed to upload voice message: {innerMessage}");
-        }
-    }
-
-    /// <summary>
-    /// Get list of all admin users for assignment dropdown.
-    /// </summary>
-    [HttpGet("admins")]
-    [Authorize(Roles = Roles.Admin)]
-    public async Task<ActionResult<IEnumerable<AdminResponse>>> GetAdmins()
-    {
-        var adminRoleId = await Context.Roles.Where(r => r.Name == Roles.Admin).Select(r => r.Id).FirstOrDefaultAsync();
-
-        if (adminRoleId is null)
-            return Ok(Array.Empty<AdminResponse>());
-
-        var adminUserIds = await Context
-            .UserRoles.Where(ur => ur.RoleId == adminRoleId)
-            .Select(ur => ur.UserId)
-            .ToListAsync();
-
-        var admins = await Context
-            .Users.Where(u => adminUserIds.Contains(u.Id))
-            .Select(u => new AdminResponse(u.Id, u.UserName ?? u.Email ?? "Unknown", u.Email ?? ""))
-            .ToListAsync();
-
-        return Ok(admins);
-    }
-
-    /// <summary>
-    /// Assign or unassign a conversation to an admin. Admin only.
-    /// Pass null adminId to unassign.
-    /// </summary>
-    [HttpPatch("{conversationId:guid}/assign")]
-    [Authorize(Roles = Roles.Admin)]
-    public async Task<IActionResult> AssignConversation(
-        Guid conversationId,
-        [FromBody] AssignConversationRequest request
-    )
-    {
-        var currentUserId = User.GetUserId();
-        if (currentUserId is null)
-            return Unauthorized();
-
-        var conversation = await Context
-            .Conversations.Include(c => c.Customer)
-            .FirstOrDefaultAsync(c => c.Id == conversationId);
-        if (conversation is null)
-            return NotFound("Conversation not found");
-
-        // Validate admin exists if assigning
-        string? assignedAdminName = null;
-        if (!string.IsNullOrEmpty(request.AdminId))
-        {
-            var adminRoleId = await Context
-                .Roles.Where(r => r.Name == Roles.Admin)
-                .Select(r => r.Id)
-                .FirstOrDefaultAsync();
-
-            var isValidAdmin =
-                adminRoleId != null
-                && await Context.UserRoles.AnyAsync(ur => ur.UserId == request.AdminId && ur.RoleId == adminRoleId);
-
-            if (!isValidAdmin)
-                return BadRequest("Invalid admin user");
-
-            var admin = await Context.Users.FindAsync(request.AdminId);
-            assignedAdminName = admin?.UserName ?? admin?.Email ?? "Unknown";
-        }
-
-        var previousAssignedId = conversation.AssignedToAdminId;
-        conversation.AssignedToAdminId = request.AdminId;
-        await Context.SaveChangesAsync();
-
-        // Send notification to assigned admin
-        if (!string.IsNullOrEmpty(request.AdminId) && request.AdminId != currentUserId)
-        {
-            var customerName = conversation.Customer.UserName ?? conversation.Customer.Email ?? "Unknown";
-            await _notificationService.CreateNotificationAsync(
-                request.AdminId,
-                NotificationType.ConversationAssigned,
-                "Conversation Assigned",
-                $"You were assigned to {customerName}'s conversation: {conversation.Subject ?? "Support Request"}",
-                conversationId,
-                null,
-                NotificationPriority.Normal,
-                $"/admin/chat?conversation={conversationId}"
-            );
-        }
-
-        return Ok(
-            new
-            {
-                conversationId,
-                assignedToAdminId = request.AdminId,
-                assignedToAdminName = assignedAdminName,
-                assignedAt = DateTime.UtcNow,
-            }
+        await using var stream = audioFile.OpenReadStream();
+        var asset = await _storageService.UploadFileAsync(
+            stream,
+            $"voice-{DateTime.UtcNow:yyyyMMddHHmmss}.{GetExtensionFromMimeType(contentType)}",
+            ConversationHub.VoiceCategory(conversationId)
         );
+        var voiceUrl = await _storageService.DownloadFileAsync(asset);
+        return Ok(new VoiceUploadResponse(asset.Id, voiceUrl, duration));
     }
-
-    public record AssignConversationRequest(string? AdminId);
 
     private static string GetExtensionFromMimeType(string mimeType) =>
         mimeType switch
@@ -1085,11 +669,14 @@ public class ConversationController(
         if (participant is null)
             return Forbid();
 
+        if (callLog.EndedAt != null)
+            return Conflict("This call has ended");
+
         if (string.IsNullOrEmpty(callLog.LiveKitRoomName))
             return BadRequest("Call room not initialized");
 
         var user = await Context.Users.FindAsync(currentUserId);
-        var userName = user?.UserName ?? user?.Email ?? "Unknown";
+        var userName = user?.PublicName ?? "Unknown";
 
         var token = liveKitService.GenerateToken(
             participantId: currentUserId,
@@ -1154,7 +741,7 @@ public class ConversationController(
                 callLog.LiveKitRoomName ?? "",
                 new CallParticipantResponse(
                     callLog.Initiator.Id,
-                    callLog.Initiator.UserName ?? callLog.Initiator.Email ?? "Unknown",
+                    callLog.Initiator.PublicName,
                     true,
                     callLog.StartedAt,
                     null
@@ -1162,7 +749,7 @@ public class ConversationController(
                 callLog
                     .Participants.Select(p => new CallParticipantResponse(
                         p.User.Id,
-                        p.User.UserName ?? p.User.Email ?? "Unknown",
+                        p.User.PublicName,
                         p.DidAnswer,
                         p.JoinedAt,
                         p.LeftAt
@@ -1180,6 +767,7 @@ public class ConversationController(
     /// Upload a call recording audio file. Called automatically when a call ends.
     /// </summary>
     [HttpPost("call/{callId:guid}/upload-recording")]
+    [EnableRateLimiting(RateLimits.Upload)]
     public async Task<ActionResult<UploadRecordingResponse>> UploadCallRecording(Guid callId, IFormFile audioFile)
     {
         var currentUserId = User.GetUserId();
@@ -1207,31 +795,21 @@ public class ConversationController(
         if (audioFile.Length > 50 * 1024 * 1024)
             return BadRequest("Recording too large. Maximum size is 50MB.");
 
-        try
-        {
-            await using var stream = audioFile.OpenReadStream();
-            // Determine file extension from content type
-            var ext =
-                audioFile.ContentType.Contains("ogg") ? "ogg"
-                : audioFile.ContentType.Contains("wav") ? "wav"
-                : audioFile.ContentType.Contains("mp3") ? "mp3"
-                : "ogg";
-            var asset = await _storageService.UploadFileAsync(
-                stream,
-                $"call-recording-{callId}.{ext}",
-                $"call-recording-{callId}"
-            );
+        await using var stream = audioFile.OpenReadStream();
+        var extension =
+            audioFile.ContentType.Contains("wav") ? "wav"
+            : audioFile.ContentType.Contains("mp3") ? "mp3"
+            : "ogg";
+        var asset = await _storageService.UploadFileAsync(
+            stream,
+            $"call-recording-{callId}.{extension}",
+            $"call-recording-{callId}"
+        );
 
-            callLog.RecordingAssetId = asset.Id;
-            await Context.SaveChangesAsync();
+        callLog.RecordingAssetId = asset.Id;
+        await Context.SaveChangesAsync();
 
-            return Ok(new UploadRecordingResponse(asset.Id));
-        }
-        catch (Exception ex)
-        {
-            var innerMessage = ex.InnerException?.InnerException?.Message ?? ex.InnerException?.Message ?? ex.Message;
-            return StatusCode(500, $"Failed to upload recording: {innerMessage}");
-        }
+        return Ok(new UploadRecordingResponse(asset.Id));
     }
 
     public record CallNotesResponse(string Notes, string Transcript, bool WasGenerated);
@@ -1240,6 +818,7 @@ public class ConversationController(
     /// Get AI-generated call notes. First request triggers generation, subsequent requests return cached result.
     /// </summary>
     [HttpPost("call/{callId:guid}/notes")]
+    [EnableRateLimiting(RateLimits.Text)]
     public async Task<ActionResult<CallNotesResponse>> GetOrGenerateCallNotes(
         Guid callId,
         [FromServices] GenerativeService generativeService,
@@ -1295,7 +874,8 @@ public class ConversationController(
         }
         catch (Exception ex)
         {
-            return StatusCode(500, $"Failed to generate call notes: {ex.Message}");
+            _logger.LogError(ex, "Failed to generate notes for call {CallId}", callId);
+            return StatusCode(StatusCodes.Status502BadGateway, "Failed to generate call notes");
         }
     }
 
@@ -1305,36 +885,33 @@ public class ConversationController(
     /// Generate an AI summary of a conversation
     /// </summary>
     [HttpPost("{conversationId:guid}/summary")]
+    [EnableRateLimiting(RateLimits.Text)]
     public async Task<IActionResult> GetConversationSummary(Guid conversationId)
     {
         var currentUserId = User.GetUserId();
         if (currentUserId is null)
             return Unauthorized();
 
-        var isAdmin = User.IsInRole(Roles.Admin);
-
-        var conversation = await Context.Conversations.FirstOrDefaultAsync(c => c.Id == conversationId);
-
+        var conversation = await Context.Conversations.FindAsync(conversationId);
         if (conversation is null)
             return NotFound();
-
-        if (!isAdmin && conversation.CustomerId != currentUserId)
+        if (!await CanAccessAsync(conversation, currentUserId))
             return Forbid();
 
         var messages = await Context
             .ConversationMessages.Where(m => m.ConversationId == conversationId && !m.IsDeleted)
-            .Include(m => m.Participant)
-                .ThenInclude(p => p.User)
-            .OrderBy(m => m.CreatedAt)
+            .OrderByDescending(m => m.CreatedAt)
+            .Take(200)
             .Select(m => new SummaryMessage
             {
-                SenderName = m.Participant.User.UserName ?? m.Participant.User.Email ?? "Unknown",
+                SenderName = m.Participant.User.PublicName,
                 Role = m.Participant.Role == ConversationParticipantRole.Admin ? "admin/support" : "customer",
                 Content = m.IsCallMessage ? $"[Call: {m.Content}]" : m.Content,
                 Timestamp = m.CreatedAt,
             })
             .ToListAsync();
 
+        messages.Reverse();
         if (messages.Count == 0)
             return Ok(
                 new

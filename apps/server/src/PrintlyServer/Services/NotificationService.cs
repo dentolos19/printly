@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using PrintlyServer.Data;
+using PrintlyServer.Data.Auth;
 using PrintlyServer.Data.Entities;
 using PrintlyServer.Hubs;
 
@@ -27,27 +28,6 @@ public interface INotificationService
         NotificationPriority priority = NotificationPriority.Normal
     );
 
-    Task NotifyStatusChangeAsync(
-        Guid conversationId,
-        string customerId,
-        ConversationStatus newStatus,
-        string adminName
-    );
-
-    Task NotifyPriorityChangeAsync(
-        Guid conversationId,
-        string customerId,
-        ConversationPriority newPriority,
-        string adminName
-    );
-
-    Task NotifyNewMessageAsync(
-        Guid conversationId,
-        string recipientId,
-        string senderName,
-        string messagePreview,
-        Guid messageId
-    );
 }
 
 public class NotificationService(
@@ -73,13 +53,6 @@ public class NotificationService(
         string? actionUrl = null
     )
     {
-        _logger.LogWarning(
-            "[NOTIFICATION DEBUG] CreateNotificationAsync called. UserId: {UserId}, Type: {Type}, Title: {Title}",
-            userId,
-            type,
-            title
-        );
-
         var notification = new Notification
         {
             UserId = userId,
@@ -96,12 +69,6 @@ public class NotificationService(
 
         await _context.Notifications.AddAsync(notification);
         await _context.SaveChangesAsync();
-
-        _logger.LogWarning(
-            "[NOTIFICATION DEBUG] Notification saved to DB with ID: {NotificationId}, UserId: {UserId}",
-            notification.Id,
-            notification.UserId
-        );
 
         // Send via SignalR
         try
@@ -124,11 +91,6 @@ public class NotificationService(
                         createdAt = notification.CreatedAt,
                     }
                 );
-
-            _logger.LogInformation(
-                "[NotificationService] SignalR notification sent successfully to UserId: {UserId}",
-                userId
-            );
         }
         catch (Exception ex)
         {
@@ -163,7 +125,7 @@ public class NotificationService(
                     {
                         await _emailService.SendUnreadDigestAsync(
                             user.Email!,
-                            user.DisplayName ?? user.UserName ?? "",
+                            user.DisplayName ?? "",
                             unreadCount
                         );
                     });
@@ -175,8 +137,6 @@ public class NotificationService(
             // Never let email logic break notification creation
             _logger.LogError(ex, "[NotificationService] Email threshold check failed for user {UserId}", userId);
         }
-
-        _logger.LogInformation("Notification created for user {UserId}: {Type}", userId, type);
     }
 
     public async Task NotifyAdminsAsync(
@@ -187,18 +147,7 @@ public class NotificationService(
         NotificationPriority priority = NotificationPriority.Normal
     )
     {
-        var adminRoleId = await _context.Roles.Where(r => r.Name == "Admin").Select(r => r.Id).FirstOrDefaultAsync();
-
-        if (adminRoleId == null)
-        {
-            _logger.LogWarning("Admin role not found");
-            return;
-        }
-
-        var adminUserIds = await _context
-            .UserRoles.Where(ur => ur.RoleId == adminRoleId)
-            .Select(ur => ur.UserId)
-            .ToListAsync();
+        var adminUserIds = await _context.Users.Where(u => u.Role == Roles.Admin).Select(u => u.Id).ToListAsync();
 
         foreach (var adminId in adminUserIds)
         {
@@ -210,87 +159,8 @@ public class NotificationService(
                 conversationId,
                 null,
                 priority,
-                conversationId.HasValue ? $"/chat?conversation={conversationId}" : null
+                conversationId.HasValue ? $"/admin/chat?conversation={conversationId}" : null
             );
         }
-    }
-
-    public async Task NotifyStatusChangeAsync(
-        Guid conversationId,
-        string customerId,
-        ConversationStatus newStatus,
-        string adminName
-    )
-    {
-        var title = newStatus switch
-        {
-            ConversationStatus.Active => "Conversation Active",
-            ConversationStatus.Resolved => "Conversation Resolved",
-            ConversationStatus.Closed => "Conversation Closed",
-            _ => "Conversation Status Updated",
-        };
-
-        var message = $"{adminName} changed your conversation status to {newStatus}";
-
-        await CreateNotificationAsync(
-            customerId,
-            NotificationType.ConversationStatusChanged,
-            title,
-            message,
-            conversationId,
-            null,
-            NotificationPriority.Normal,
-            $"/chat?conversation={conversationId}"
-        );
-    }
-
-    public async Task NotifyPriorityChangeAsync(
-        Guid conversationId,
-        string customerId,
-        ConversationPriority newPriority,
-        string adminName
-    )
-    {
-        var isEscalation = newPriority >= ConversationPriority.High;
-
-        var title = isEscalation ? "Conversation Escalated" : "Conversation Priority Changed";
-        var message = $"{adminName} set your conversation priority to {newPriority}";
-
-        var notificationPriority =
-            newPriority == ConversationPriority.Urgent ? NotificationPriority.High : NotificationPriority.Normal;
-
-        await CreateNotificationAsync(
-            customerId,
-            NotificationType.ConversationPriorityChanged,
-            title,
-            message,
-            conversationId,
-            null,
-            notificationPriority,
-            $"/chat?conversation={conversationId}"
-        );
-    }
-
-    public async Task NotifyNewMessageAsync(
-        Guid conversationId,
-        string recipientId,
-        string senderName,
-        string messagePreview,
-        Guid messageId
-    )
-    {
-        var title = "New Message";
-        var message = $"{senderName}: {messagePreview}";
-
-        await CreateNotificationAsync(
-            recipientId,
-            NotificationType.NewMessage,
-            title,
-            message,
-            conversationId,
-            messageId,
-            NotificationPriority.Normal,
-            $"/chat?conversation={conversationId}"
-        );
     }
 }

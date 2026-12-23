@@ -18,22 +18,24 @@ namespace PrintlyServer.Hubs;
 public class ConversationHub(
     DatabaseContext context,
     ILogger<ConversationHub> logger,
-    INotificationService notificationService
+    INotificationService notificationService,
+    StorageService storageService
 ) : Hub
 {
     private readonly DatabaseContext _context = context;
     private readonly ILogger<ConversationHub> _logger = logger;
     private readonly INotificationService _notificationService = notificationService;
+    private readonly StorageService _storageService = storageService;
 
-    // Tracks which users are actively viewing which conversations (userId -> set of conversationIds)
-    private static readonly ConcurrentDictionary<string, ConcurrentDictionary<Guid, byte>> _userPresence = new();
+    /// <summary>
+    /// The conversations each open connection is viewing. Someone with two tabs has two entries, so closing one tab does
+    /// not make them look absent in the other.
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, Viewer> _viewers = new();
 
-    // Tracks connectionId -> userId for cleanup on disconnect
-    private static readonly ConcurrentDictionary<string, string> _connectionUserMap = new();
+    private sealed record Viewer(string UserId, ConcurrentDictionary<Guid, byte> Conversations);
 
-    // Tracks connectionId -> set of joined conversationIds for cleanup on disconnect
-    private static readonly ConcurrentDictionary<string, ConcurrentDictionary<Guid, byte>> _connectionConversations =
-        new();
+    private const int MaxContentLength = 10_000;
 
     public static string ConversationGroupName(Guid conversationId) => $"conversation-{conversationId}";
 
@@ -67,31 +69,6 @@ public class ConversationHub(
         // Voice message fields
         string? VoiceMessageUrl = null,
         int? VoiceMessageDuration = null
-    );
-
-    public record ConversationAssignmentResponse(
-        Guid ConversationId,
-        string? AssignedToAdminId,
-        string? AssignedToAdminName,
-        string AssignedByUserId,
-        string AssignedByUserName,
-        DateTime AssignedAt
-    );
-
-    public record ConversationStatusResponse(
-        Guid ConversationId,
-        ConversationStatus Status,
-        string UpdatedByUserId,
-        string UpdatedByUserName,
-        DateTime UpdatedAt
-    );
-
-    public record ConversationPriorityResponse(
-        Guid ConversationId,
-        ConversationPriority Priority,
-        string UpdatedByUserId,
-        string UpdatedByUserName,
-        DateTime UpdatedAt
     );
 
     public record TypingIndicator(Guid ConversationId, string UserId, string UserName, bool IsAdmin);
@@ -145,52 +122,7 @@ public class ConversationHub(
     private async Task<string> GetUserDisplayNameAsync(string userId)
     {
         var user = await _context.Users.FindAsync(userId);
-        return user?.UserName ?? user?.Email ?? "Unknown";
-    }
-
-    /// <summary>
-    /// Ensures the specified admin user is a participant in the conversation.
-    /// Called when an admin joins a support mode conversation.
-    /// </summary>
-    private async Task EnsureAdminIsParticipantAsync(Guid conversationId, string adminUserId)
-    {
-        var existingParticipant = await _context.ConversationParticipants.FirstOrDefaultAsync(p =>
-            p.ConversationId == conversationId && p.UserId == adminUserId
-        );
-
-        if (existingParticipant != null)
-            return;
-
-        try
-        {
-            _context.ConversationParticipants.Add(
-                new ConversationParticipant
-                {
-                    ConversationId = conversationId,
-                    UserId = adminUserId,
-                    Role = ConversationParticipantRole.Admin,
-                }
-            );
-
-            await _context.SaveChangesAsync();
-            _logger.LogDebug(
-                "[ConversationHub] Added admin {AdminUserId} to conversation {ConversationId}",
-                adminUserId,
-                conversationId
-            );
-        }
-        catch (Microsoft.EntityFrameworkCore.DbUpdateException)
-        {
-            // Clear the change tracker to remove the failed entity
-            _context.ChangeTracker.Clear();
-
-            // Participant was added by another request (race condition), ignore
-            _logger.LogDebug(
-                "[ConversationHub] Admin {AdminUserId} already a participant in conversation {ConversationId} (race condition)",
-                adminUserId,
-                conversationId
-            );
-        }
+        return user?.PublicName ?? "Unknown";
     }
 
     #endregion
@@ -215,30 +147,7 @@ public class ConversationHub(
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        var userId = GetUserId();
-        var connectionId = Context.ConnectionId;
-
-        // Clean up presence tracking for this connection
-        if (_connectionConversations.TryRemove(connectionId, out var conversationIds))
-        {
-            if (userId != null && _userPresence.TryGetValue(userId, out var userConversations))
-            {
-                foreach (var convId in conversationIds.Keys)
-                {
-                    userConversations.TryRemove(convId, out _);
-                }
-
-                // If user has no more active conversations, remove from presence map
-                if (userConversations.IsEmpty)
-                {
-                    _userPresence.TryRemove(userId, out _);
-                }
-            }
-        }
-
-        _connectionUserMap.TryRemove(connectionId, out _);
-
-        _logger.LogDebug("[ConversationHub] User {UserId} disconnected", userId);
+        _viewers.TryRemove(Context.ConnectionId, out _);
         await base.OnDisconnectedAsync(exception);
     }
 
@@ -273,27 +182,13 @@ public class ConversationHub(
             var conversation = await _context.Conversations.FindAsync(conversationId);
             if (conversation?.SupportMode == true)
             {
-                await EnsureAdminIsParticipantAsync(conversationId, userId);
+                await GetOrAddParticipantAsync(conversationId, userId, isAdmin: true);
             }
         }
 
         await Groups.AddToGroupAsync(Context.ConnectionId, ConversationGroupName(conversationId));
 
-        // Track presence for this user and connection
-        _connectionUserMap[Context.ConnectionId] = userId;
-        var userConversations = _userPresence.GetOrAdd(userId, _ => new ConcurrentDictionary<Guid, byte>());
-        userConversations[conversationId] = 0;
-        var connectionConversations = _connectionConversations.GetOrAdd(
-            Context.ConnectionId,
-            _ => new ConcurrentDictionary<Guid, byte>()
-        );
-        connectionConversations[conversationId] = 0;
-
-        _logger.LogDebug(
-            "[ConversationHub] {UserId} joined conversation {ConversationId} (presence tracked)",
-            userId,
-            conversationId
-        );
+        _viewers.GetOrAdd(Context.ConnectionId, _ => new Viewer(userId, new())).Conversations[conversationId] = 0;
     }
 
     /// <summary>
@@ -301,84 +196,55 @@ public class ConversationHub(
     /// </summary>
     public async Task LeaveConversation(Guid conversationId)
     {
-        var userId = GetUserId();
-        var connectionId = Context.ConnectionId;
-
-        await Groups.RemoveFromGroupAsync(connectionId, ConversationGroupName(conversationId));
-
-        // Remove presence tracking for this conversation
-        if (_connectionConversations.TryGetValue(connectionId, out var connectionConversations))
-        {
-            connectionConversations.TryRemove(conversationId, out _);
-        }
-
-        if (userId != null && _userPresence.TryGetValue(userId, out var userConversations))
-        {
-            userConversations.TryRemove(conversationId, out _);
-        }
-
-        _logger.LogDebug(
-            "[ConversationHub] {UserId} left conversation {ConversationId} (presence removed)",
-            userId,
-            conversationId
-        );
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, ConversationGroupName(conversationId));
+        if (_viewers.TryGetValue(Context.ConnectionId, out var viewer))
+            viewer.Conversations.TryRemove(conversationId, out _);
     }
 
     /// <summary>
     /// Checks if a user is currently viewing a specific conversation.
     /// Used to suppress notifications when the user is already in the chat.
     /// </summary>
-    private static bool IsUserInConversation(string userId, Guid conversationId)
-    {
-        return _userPresence.TryGetValue(userId, out var conversations) && conversations.ContainsKey(conversationId);
-    }
+    private static bool IsUserInConversation(string userId, Guid conversationId) =>
+        _viewers.Values.Any(v => v.UserId == userId && v.Conversations.ContainsKey(conversationId));
 
     /// <summary>
-    /// Notifies admins about a conversation event, but skips notification for admins
-    /// who are already actively viewing the conversation.
+    /// Notifies people about a message, except those who are looking at the conversation. A message that was already sent
+    /// must not fail because a notification did.
     /// </summary>
-    private async Task NotifyAdminsIfNotPresentAsync(
+    private async Task NotifyIfAbsentAsync(
+        IEnumerable<string> userIds,
         Guid conversationId,
-        NotificationType type,
+        Guid messageId,
         string title,
-        string message
+        string message,
+        string page
     )
     {
-        var adminRoleId = await _context.Roles.Where(r => r.Name == "Admin").Select(r => r.Id).FirstOrDefaultAsync();
-
-        if (adminRoleId == null)
+        foreach (var userId in userIds.Where(id => !IsUserInConversation(id, conversationId)))
         {
-            _logger.LogWarning("[ConversationHub] Admin role not found");
-            return;
-        }
-
-        var adminUserIds = await _context
-            .UserRoles.Where(ur => ur.RoleId == adminRoleId)
-            .Select(ur => ur.UserId)
-            .ToListAsync();
-
-        foreach (var adminId in adminUserIds)
-        {
-            if (IsUserInConversation(adminId, conversationId))
+            try
             {
-                _logger.LogDebug(
-                    "[ConversationHub] Skipping notification for admin {AdminId} - already in conversation {ConversationId}",
-                    adminId,
+                await _notificationService.CreateNotificationAsync(
+                    userId,
+                    NotificationType.NewMessage,
+                    title,
+                    message,
+                    conversationId,
+                    messageId,
+                    NotificationPriority.Normal,
+                    $"{page}?conversation={conversationId}"
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "[ConversationHub] Failed to notify {UserId} about conversation {ConversationId}",
+                    userId,
                     conversationId
                 );
-                continue;
             }
-
-            await _notificationService.CreateNotificationAsync(
-                adminId,
-                type,
-                title,
-                message,
-                conversationId,
-                null,
-                NotificationPriority.Normal,
-                $"/chat?conversation={conversationId}"
-            );
         }
     }
 
@@ -391,206 +257,16 @@ public class ConversationHub(
     /// </summary>
     public async Task SendMessage(Guid conversationId, string content, Guid? replyToMessageId = null)
     {
-        var userId = GetUserId();
-        if (userId is null)
-            throw new HubException("User not authenticated");
-
         if (string.IsNullOrWhiteSpace(content))
             throw new HubException("Message cannot be empty");
 
-        var isAdmin = await IsAdminAsync(userId);
-        if (!await HasConversationAccessAsync(conversationId, userId, isAdmin))
-            throw new HubException("Not authorized to send messages in this conversation");
-
-        var conversation = await _context
-            .Conversations.Include(c => c.Participants)
-            .FirstOrDefaultAsync(c => c.Id == conversationId);
-
-        if (conversation is null)
-            throw new HubException("Conversation not found");
-
-        // Get or create participant record for the sender
-        // First, check if participant already exists in the database
-        var participant = await _context.ConversationParticipants.FirstOrDefaultAsync(p =>
-            p.ConversationId == conversationId && p.UserId == userId
-        );
-
-        if (participant is null)
-        {
-            try
-            {
-                participant = new ConversationParticipant
-                {
-                    ConversationId = conversationId,
-                    UserId = userId,
-                    Role = isAdmin ? ConversationParticipantRole.Admin : ConversationParticipantRole.Member,
-                };
-                _context.ConversationParticipants.Add(participant);
-                await _context.SaveChangesAsync();
-            }
-            catch (Microsoft.EntityFrameworkCore.DbUpdateException)
-            {
-                // Participant was added by another request (race condition), fetch it
-                participant = await _context.ConversationParticipants.FirstOrDefaultAsync(p =>
-                    p.ConversationId == conversationId && p.UserId == userId
-                );
-                if (participant is null)
-                    throw new HubException("Failed to create participant record");
-            }
-        }
-
-        // Handle reply-to message
-        ConversationMessage? replyToMessage = null;
-        if (replyToMessageId.HasValue)
-        {
-            replyToMessage = await _context
-                .ConversationMessages.Include(m => m.Participant)
-                    .ThenInclude(p => p.User)
-                .FirstOrDefaultAsync(m => m.Id == replyToMessageId.Value && m.ConversationId == conversationId);
-        }
-
-        // Create the message
-        var message = new ConversationMessage
-        {
-            ConversationId = conversationId,
-            ParticipantId = participant.Id,
-            Content = content.Trim(),
-            IsRead = false,
-            ReplyToMessageId = replyToMessage?.Id,
-        };
-
-        _context.ConversationMessages.Add(message);
-
-        // Update conversation metadata
-        conversation.LastMessageAt = DateTime.UtcNow;
-        if (!isAdmin)
-        {
-            conversation.UnreadCount++;
-        }
-
-        // Auto-activate pending conversations when admin replies
-        if (isAdmin && conversation.Status == ConversationStatus.Pending)
-        {
-            conversation.Status = ConversationStatus.Active;
-        }
-
-        await _context.SaveChangesAsync();
-
-        // Build response
-        var senderName = await GetUserDisplayNameAsync(userId);
-
-        var response = new ConversationMessageResponse(
-            message.Id,
-            message.ConversationId,
-            message.ParticipantId,
-            userId,
-            senderName,
-            message.Content,
-            message.IsRead,
-            message.ReadAt,
-            message.IsEdited,
-            message.EditedAt,
-            message.IsDeleted,
-            message.DeletedAt,
-            message.CreatedAt,
-            message.ReplyToMessageId,
-            replyToMessage?.Content,
-            replyToMessage != null
-                ? replyToMessage.Participant.User.UserName ?? replyToMessage.Participant.User.Email ?? "Unknown"
-                : null,
-            null, // AssetId
-            null, // FileUrl
-            null, // FileName
-            null, // FileType
-            null, // FileSize
-            null, // VoiceMessageUrl
-            null // VoiceMessageDuration
-        );
-
-        // Broadcast to all participants in the conversation
-        await Clients.Group(ConversationGroupName(conversationId)).SendAsync("ConversationMessageReceived", response);
-
-        // Notify staff inbox when customer sends a message
-        if (!isAdmin)
-        {
-            await Clients
-                .Group(StaffGroupName)
-                .SendAsync(
-                    "ConversationUpdated",
-                    new
-                    {
-                        conversationId,
-                        triggeredBy = userId,
-                        lastMessageAt = conversation.LastMessageAt,
-                    }
-                );
-
-            // Send push notification to admins (don't fail message send if notification fails)
-            // Skip if admins are already viewing the conversation
-            try
-            {
-                await NotifyAdminsIfNotPresentAsync(
-                    conversationId,
-                    NotificationType.NewMessage,
-                    "New Customer Message",
-                    $"{senderName} sent a message: {(content.Length > 50 ? content[..50] + "..." : content)}"
-                );
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(
-                    ex,
-                    "[ConversationHub] Failed to send admin notification for message in conversation {ConversationId}",
-                    conversationId
-                );
-            }
-        }
-        else
-        {
-            // Admin replied, notify the customer if they're not already viewing the conversation
-            if (!IsUserInConversation(conversation.CustomerId, conversationId))
-            {
-                try
-                {
-                    _logger.LogDebug(
-                        "[ConversationHub] Creating notification for CustomerId: {CustomerId}, ConversationId: {ConversationId}",
-                        conversation.CustomerId,
-                        conversationId
-                    );
-                    await _notificationService.CreateNotificationAsync(
-                        conversation.CustomerId,
-                        NotificationType.NewMessage,
-                        "New Reply from Support",
-                        $"{senderName} replied to your conversation",
-                        conversationId,
-                        message.Id,
-                        NotificationPriority.Normal,
-                        $"/support?conversation={conversationId}"
-                    );
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(
-                        ex,
-                        "[ConversationHub] Failed to send customer notification for message in conversation {ConversationId}",
-                        conversationId
-                    );
-                }
-            }
-            else
-            {
-                _logger.LogDebug(
-                    "[ConversationHub] Skipping notification for CustomerId: {CustomerId} - already in conversation {ConversationId}",
-                    conversation.CustomerId,
-                    conversationId
-                );
-            }
-        }
-
-        _logger.LogDebug(
-            "[ConversationHub] Message sent in conversation {ConversationId} by {UserId}",
+        content = content.Trim();
+        await SendAsync(
             conversationId,
-            userId
+            new ConversationMessage { Content = content },
+            replyToMessageId,
+            assetCategory: null,
+            $"sent a message: {(content.Length > 50 ? content[..50] + "..." : content)}"
         );
     }
 
@@ -598,7 +274,11 @@ public class ConversationHub(
     /// Send a message with a file attachment.
     /// File must be uploaded first via the upload-file endpoint to get the assetId.
     /// </summary>
-    public async Task SendMessageWithFile(
+    /// <remarks>
+    /// The stored asset describes the file. What the caller says about it is ignored, because everyone else in the
+    /// conversation would open the address they gave.
+    /// </remarks>
+    public Task SendMessageWithFile(
         Guid conversationId,
         string content,
         Guid assetId,
@@ -607,202 +287,19 @@ public class ConversationHub(
         string fileType,
         long fileSize,
         Guid? replyToMessageId = null
-    )
-    {
-        var userId = GetUserId();
-        if (userId is null)
-            throw new HubException("User not authenticated");
-
-        var isAdmin = await IsAdminAsync(userId);
-        if (!await HasConversationAccessAsync(conversationId, userId, isAdmin))
-            throw new HubException("Not authorized to send messages in this conversation");
-
-        var conversation = await _context
-            .Conversations.Include(c => c.Participants)
-            .FirstOrDefaultAsync(c => c.Id == conversationId);
-
-        if (conversation is null)
-            throw new HubException("Conversation not found");
-
-        // Get or create participant record for the sender
-        var participant = await _context.ConversationParticipants.FirstOrDefaultAsync(p =>
-            p.ConversationId == conversationId && p.UserId == userId
-        );
-
-        if (participant is null)
-        {
-            try
-            {
-                participant = new ConversationParticipant
-                {
-                    ConversationId = conversationId,
-                    UserId = userId,
-                    Role = isAdmin ? ConversationParticipantRole.Admin : ConversationParticipantRole.Member,
-                };
-                _context.ConversationParticipants.Add(participant);
-                await _context.SaveChangesAsync();
-            }
-            catch (Microsoft.EntityFrameworkCore.DbUpdateException)
-            {
-                // Clear the change tracker to remove the failed entity
-                _context.ChangeTracker.Clear();
-
-                // Participant was added by another request (race condition), fetch it
-                participant = await _context.ConversationParticipants.FirstOrDefaultAsync(p =>
-                    p.ConversationId == conversationId && p.UserId == userId
-                );
-                if (participant is null)
-                    throw new HubException("Failed to create participant record");
-
-                // Re-fetch conversation since we cleared the tracker
-                conversation = await _context
-                    .Conversations.Include(c => c.Participants)
-                    .FirstOrDefaultAsync(c => c.Id == conversationId);
-                if (conversation is null)
-                    throw new HubException("Conversation not found");
-            }
-        }
-
-        // Handle reply-to message
-        ConversationMessage? replyToMessage = null;
-        if (replyToMessageId.HasValue)
-        {
-            replyToMessage = await _context
-                .ConversationMessages.Include(m => m.Participant)
-                    .ThenInclude(p => p.User)
-                .FirstOrDefaultAsync(m => m.Id == replyToMessageId.Value && m.ConversationId == conversationId);
-        }
-
-        // Create the message with file attachment
-        var message = new ConversationMessage
-        {
-            ConversationId = conversationId,
-            ParticipantId = participant.Id,
-            Content = string.IsNullOrWhiteSpace(content) ? $"📎 {fileName}" : content.Trim(),
-            IsRead = false,
-            ReplyToMessageId = replyToMessage?.Id,
-            AssetId = assetId,
-            FileUrl = fileUrl,
-            FileName = fileName,
-            FileType = fileType,
-            FileSize = fileSize,
-        };
-
-        _context.ConversationMessages.Add(message);
-        conversation.LastMessageAt = DateTime.UtcNow;
-        if (!isAdmin)
-        {
-            conversation.UnreadCount++;
-        }
-
-        if (isAdmin && conversation.Status == ConversationStatus.Pending)
-        {
-            conversation.Status = ConversationStatus.Active;
-        }
-
-        await _context.SaveChangesAsync();
-
-        var senderName = await GetUserDisplayNameAsync(userId);
-
-        var response = new ConversationMessageResponse(
-            message.Id,
-            message.ConversationId,
-            message.ParticipantId,
-            userId,
-            senderName,
-            message.Content,
-            message.IsRead,
-            message.ReadAt,
-            message.IsEdited,
-            message.EditedAt,
-            message.IsDeleted,
-            message.DeletedAt,
-            message.CreatedAt,
-            message.ReplyToMessageId,
-            replyToMessage?.Content,
-            replyToMessage != null
-                ? replyToMessage.Participant.User.UserName ?? replyToMessage.Participant.User.Email ?? "Unknown"
-                : null,
-            message.AssetId,
-            message.FileUrl,
-            message.FileName,
-            message.FileType,
-            message.FileSize
-        );
-
-        await Clients.Group(ConversationGroupName(conversationId)).SendAsync("ConversationMessageReceived", response);
-
-        if (!isAdmin)
-        {
-            await Clients
-                .Group(StaffGroupName)
-                .SendAsync(
-                    "ConversationUpdated",
-                    new
-                    {
-                        conversationId,
-                        triggeredBy = userId,
-                        lastMessageAt = conversation.LastMessageAt,
-                    }
-                );
-
-            try
-            {
-                await NotifyAdminsIfNotPresentAsync(
-                    conversationId,
-                    NotificationType.NewMessage,
-                    "New File Attachment",
-                    $"{senderName} sent a file: {fileName}"
-                );
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(
-                    ex,
-                    "[ConversationHub] Failed to send admin notification for file message in conversation {ConversationId}",
-                    conversationId
-                );
-            }
-        }
-        else
-        {
-            if (!IsUserInConversation(conversation.CustomerId, conversationId))
-            {
-                try
-                {
-                    await _notificationService.CreateNotificationAsync(
-                        conversation.CustomerId,
-                        NotificationType.NewMessage,
-                        "New File from Support",
-                        $"{senderName} sent a file: {fileName}",
-                        conversationId,
-                        message.Id,
-                        NotificationPriority.Normal,
-                        $"/chat?conversation={conversationId}"
-                    );
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(
-                        ex,
-                        "[ConversationHub] Failed to send customer notification for file message in conversation {ConversationId}",
-                        conversationId
-                    );
-                }
-            }
-        }
-
-        _logger.LogDebug(
-            "[ConversationHub] File message sent in conversation {ConversationId} by {UserId}",
+    ) =>
+        SendAsync(
             conversationId,
-            userId
+            new ConversationMessage { Content = content?.Trim() ?? "", AssetId = assetId },
+            replyToMessageId,
+            FileCategory(conversationId),
+            "sent a file"
         );
-    }
 
     /// <summary>
     /// Send a voice message. Voice file must be uploaded first via the upload-voice endpoint.
     /// </summary>
-    public async Task SendVoiceMessage(
+    public Task SendVoiceMessage(
         Guid conversationId,
         Guid assetId,
         string voiceUrl,
@@ -810,124 +307,137 @@ public class ConversationHub(
         Guid? replyToMessageId = null
     )
     {
-        var userId = GetUserId();
-        if (userId is null)
-            throw new HubException("User not authenticated");
+        duration = Math.Clamp(duration, 1, 60 * 60);
+        return SendAsync(
+            conversationId,
+            new ConversationMessage
+            {
+                Content = $"🎤 Voice message ({FormatDuration(duration)})",
+                AssetId = assetId,
+                VoiceMessageDuration = duration,
+            },
+            replyToMessageId,
+            VoiceCategory(conversationId),
+            $"sent a voice message ({FormatDuration(duration)})"
+        );
+    }
 
+    /// <summary>
+    /// The asset category the upload endpoint gives a conversation's files.
+    /// </summary>
+    public static string FileCategory(Guid conversationId) => $"conversation-{conversationId}";
+
+    /// <summary>
+    /// The asset category the upload endpoint gives a conversation's voice messages.
+    /// </summary>
+    public static string VoiceCategory(Guid conversationId) => $"conversation-{conversationId}-voice";
+
+    private async Task SendAsync(
+        Guid conversationId,
+        ConversationMessage message,
+        Guid? replyToMessageId,
+        string? assetCategory,
+        string activity
+    )
+    {
+        var userId = GetUserId() ?? throw new HubException("User not authenticated");
         var isAdmin = await IsAdminAsync(userId);
         if (!await HasConversationAccessAsync(conversationId, userId, isAdmin))
             throw new HubException("Not authorized to send messages in this conversation");
+        if (message.Content.Length > MaxContentLength)
+            throw new HubException($"Messages can have at most {MaxContentLength} characters");
 
-        var conversation = await _context
-            .Conversations.Include(c => c.Participants)
-            .FirstOrDefaultAsync(c => c.Id == conversationId);
-
-        if (conversation is null)
-            throw new HubException("Conversation not found");
-
-        // Get or create participant record for the sender
-        var participant = await _context.ConversationParticipants.FirstOrDefaultAsync(p =>
-            p.ConversationId == conversationId && p.UserId == userId
-        );
-
-        if (participant is null)
+        if (assetCategory != null)
         {
-            try
+            var asset =
+                await _context.Assets.FirstOrDefaultAsync(a =>
+                    a.Id == message.AssetId && a.Category == assetCategory && !a.IsDeleted
+                ) ?? throw new HubException("The attachment was not uploaded to this conversation");
+            var url = await _storageService.DownloadFileAsync(asset);
+            if (message.VoiceMessageDuration != null)
             {
-                participant = new ConversationParticipant
-                {
-                    ConversationId = conversationId,
-                    UserId = userId,
-                    Role = isAdmin ? ConversationParticipantRole.Admin : ConversationParticipantRole.Member,
-                };
-                _context.ConversationParticipants.Add(participant);
-                await _context.SaveChangesAsync();
+                message.VoiceMessageUrl = url;
             }
-            catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+            else
             {
-                // Clear the change tracker to remove the failed entity
-                _context.ChangeTracker.Clear();
-
-                // Participant was added by another request (race condition), fetch it
-                participant = await _context.ConversationParticipants.FirstOrDefaultAsync(p =>
-                    p.ConversationId == conversationId && p.UserId == userId
-                );
-                if (participant is null)
-                    throw new HubException("Failed to create participant record");
-
-                // Re-fetch conversation since we cleared the tracker
-                conversation = await _context
-                    .Conversations.Include(c => c.Participants)
-                    .FirstOrDefaultAsync(c => c.Id == conversationId);
-                if (conversation is null)
-                    throw new HubException("Conversation not found");
+                message.FileUrl = url;
+                message.FileName = asset.Name;
+                message.FileType = asset.Type;
+                message.FileSize = asset.Size;
+                if (message.Content == "")
+                    message.Content = $"📎 {asset.Name}";
             }
         }
 
-        ConversationMessage? replyToMessage = null;
-        if (replyToMessageId.HasValue)
-        {
-            replyToMessage = await _context
-                .ConversationMessages.Include(m => m.Participant)
-                    .ThenInclude(p => p.User)
-                .FirstOrDefaultAsync(m => m.Id == replyToMessageId.Value && m.ConversationId == conversationId);
-        }
+        var participant = await GetOrAddParticipantAsync(conversationId, userId, isAdmin);
+        var conversation = await _context.Conversations.FirstAsync(c => c.Id == conversationId);
+        var fromStaff = isAdmin && conversation.SupportMode && conversation.CustomerId != userId;
 
-        // Create voice message
-        var message = new ConversationMessage
-        {
-            ConversationId = conversationId,
-            ParticipantId = participant.Id,
-            Content = $"🎤 Voice message ({FormatDuration(duration)})",
-            IsRead = false,
-            ReplyToMessageId = replyToMessage?.Id,
-            AssetId = assetId,
-            VoiceMessageUrl = voiceUrl,
-            VoiceMessageDuration = duration,
-        };
+        var replyTo =
+            replyToMessageId == null
+                ? null
+                : await _context
+                    .ConversationMessages.Include(m => m.Participant)
+                        .ThenInclude(p => p.User)
+                    .FirstOrDefaultAsync(m => m.Id == replyToMessageId && m.ConversationId == conversationId);
 
+        message.ConversationId = conversationId;
+        message.ParticipantId = participant.Id;
+        message.ReplyToMessageId = replyTo?.Id;
         _context.ConversationMessages.Add(message);
-        conversation.LastMessageAt = DateTime.UtcNow;
-        if (!isAdmin)
-        {
-            conversation.UnreadCount++;
-        }
 
-        if (isAdmin && conversation.Status == ConversationStatus.Pending)
-        {
+        conversation.LastMessageAt = DateTime.UtcNow;
+        if (!fromStaff)
+            conversation.UnreadCount++;
+        else if (conversation.Status == ConversationStatus.Pending)
             conversation.Status = ConversationStatus.Active;
-        }
 
         await _context.SaveChangesAsync();
 
-        var senderName = await GetUserDisplayNameAsync(userId);
+        var sender = (await _context.Users.FindAsync(userId))!;
+        await Clients
+            .Group(ConversationGroupName(conversationId))
+            .SendAsync(
+                "ConversationMessageReceived",
+                new ConversationMessageResponse(
+                    message.Id,
+                    message.ConversationId,
+                    message.ParticipantId,
+                    userId,
+                    sender.PublicName,
+                    message.Content,
+                    message.IsRead,
+                    message.ReadAt,
+                    message.IsEdited,
+                    message.EditedAt,
+                    message.IsDeleted,
+                    message.DeletedAt,
+                    message.CreatedAt,
+                    message.ReplyToMessageId,
+                    replyTo?.Content,
+                    replyTo?.Participant.User.PublicName,
+                    message.AssetId,
+                    message.FileUrl,
+                    message.FileName,
+                    message.FileType,
+                    message.FileSize,
+                    message.VoiceMessageUrl,
+                    message.VoiceMessageDuration
+                )
+            );
 
-        var response = new ConversationMessageResponse(
-            message.Id,
-            message.ConversationId,
-            message.ParticipantId,
-            userId,
-            senderName,
-            message.Content,
-            message.IsRead,
-            message.ReadAt,
-            message.IsEdited,
-            message.EditedAt,
-            message.IsDeleted,
-            message.DeletedAt,
-            message.CreatedAt,
-            message.ReplyToMessageId,
-            replyToMessage?.Content,
-            replyToMessage != null
-                ? replyToMessage.Participant.User.UserName ?? replyToMessage.Participant.User.Email ?? "Unknown"
-                : null,
-            VoiceMessageUrl: message.VoiceMessageUrl,
-            VoiceMessageDuration: message.VoiceMessageDuration
-        );
-
-        await Clients.Group(ConversationGroupName(conversationId)).SendAsync("ConversationMessageReceived", response);
-
-        if (!isAdmin)
+        if (fromStaff)
+        {
+            await NotifyIfAbsentAsync(
+                [conversation.CustomerId],
+                conversationId,
+                message.Id,
+                "New Reply from Support",
+                $"{sender.PublicName} replied to your conversation",
+                "/chat"
+            );
+        }
+        else if (conversation.SupportMode)
         {
             await Clients
                 .Group(StaffGroupName)
@@ -940,58 +450,60 @@ public class ConversationHub(
                         lastMessageAt = conversation.LastMessageAt,
                     }
                 );
-
-            try
-            {
-                await NotifyAdminsIfNotPresentAsync(
-                    conversationId,
-                    NotificationType.NewMessage,
-                    "New Voice Message",
-                    $"{senderName} sent a voice message ({FormatDuration(duration)})"
-                );
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(
-                    ex,
-                    "[ConversationHub] Failed to send admin notification for voice message in conversation {ConversationId}",
-                    conversationId
-                );
-            }
+            await NotifyIfAbsentAsync(
+                await _context.Users.Where(u => u.Role == Roles.Admin && u.Id != userId).Select(u => u.Id).ToListAsync(),
+                conversationId,
+                message.Id,
+                "New Customer Message",
+                $"{sender.ContactName} {activity}",
+                "/admin/chat"
+            );
         }
         else
         {
-            if (!IsUserInConversation(conversation.CustomerId, conversationId))
-            {
-                try
-                {
-                    await _notificationService.CreateNotificationAsync(
-                        conversation.CustomerId,
-                        NotificationType.NewMessage,
-                        "New Voice Message from Support",
-                        $"{senderName} sent a voice message ({FormatDuration(duration)})",
-                        conversationId,
-                        message.Id,
-                        NotificationPriority.Normal,
-                        $"/chat?conversation={conversationId}"
-                    );
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(
-                        ex,
-                        "[ConversationHub] Failed to send customer notification for voice message in conversation {ConversationId}",
-                        conversationId
-                    );
-                }
-            }
+            // Staff have no access to a conversation between two people, so only they hear about it
+            await NotifyIfAbsentAsync(
+                await _context
+                    .ConversationParticipants.Where(p => p.ConversationId == conversationId && p.UserId != userId)
+                    .Select(p => p.UserId)
+                    .ToListAsync(),
+                conversationId,
+                message.Id,
+                "New Message",
+                $"{sender.PublicName} {activity}",
+                "/chat"
+            );
         }
+    }
 
-        _logger.LogDebug(
-            "[ConversationHub] Voice message sent in conversation {ConversationId} by {UserId}",
-            conversationId,
-            userId
-        );
+    private async Task<ConversationParticipant> GetOrAddParticipantAsync(Guid conversationId, string userId, bool isAdmin)
+    {
+        Task<ConversationParticipant?> Find() =>
+            _context.ConversationParticipants.FirstOrDefaultAsync(p =>
+                p.ConversationId == conversationId && p.UserId == userId
+            );
+
+        if (await Find() is { } existing)
+            return existing;
+
+        try
+        {
+            var participant = new ConversationParticipant
+            {
+                ConversationId = conversationId,
+                UserId = userId,
+                Role = isAdmin ? ConversationParticipantRole.Admin : ConversationParticipantRole.Member,
+            };
+            _context.ConversationParticipants.Add(participant);
+            await _context.SaveChangesAsync();
+            return participant;
+        }
+        catch (DbUpdateException)
+        {
+            // Another request added the same participant first
+            _context.ChangeTracker.Clear();
+            return await Find() ?? throw new HubException("Failed to create participant record");
+        }
     }
 
     private static string FormatDuration(int seconds)
@@ -999,79 +511,6 @@ public class ConversationHub(
         var minutes = seconds / 60;
         var secs = seconds % 60;
         return $"{minutes}:{secs:D2}";
-    }
-
-    /// <summary>
-    /// Assign or unassign a conversation to an admin. Admin only.
-    /// </summary>
-    public async Task AssignConversation(Guid conversationId, string? adminId)
-    {
-        var userId = GetUserId();
-        if (userId is null)
-            throw new HubException("User not authenticated");
-
-        var isAdmin = await IsAdminAsync(userId);
-        if (!isAdmin)
-            throw new HubException("Only admins can assign conversations");
-
-        var conversation = await _context
-            .Conversations.Include(c => c.Customer)
-            .FirstOrDefaultAsync(c => c.Id == conversationId);
-
-        if (conversation is null)
-            throw new HubException("Conversation not found");
-
-        // Validate admin exists if assigning
-        string? assignedAdminName = null;
-        if (!string.IsNullOrEmpty(adminId))
-        {
-            var targetAdmin = await _context.Users.FindAsync(adminId);
-            if (targetAdmin is null || targetAdmin.Role != Roles.Admin)
-                throw new HubException("Invalid admin user");
-
-            assignedAdminName = targetAdmin.UserName ?? targetAdmin.Email ?? "Unknown";
-        }
-
-        conversation.AssignedToAdminId = adminId;
-        await _context.SaveChangesAsync();
-
-        var assignerName = await GetUserDisplayNameAsync(userId);
-
-        var response = new ConversationAssignmentResponse(
-            conversationId,
-            adminId,
-            assignedAdminName,
-            userId,
-            assignerName,
-            DateTime.UtcNow
-        );
-
-        // Broadcast to conversation participants and staff
-        await Clients.Group(ConversationGroupName(conversationId)).SendAsync("ConversationAssignmentUpdated", response);
-        await Clients.Group(StaffGroupName).SendAsync("ConversationAssignmentUpdated", response);
-
-        // Notify assigned admin if different from current user
-        if (!string.IsNullOrEmpty(adminId) && adminId != userId)
-        {
-            var customerName = conversation.Customer.UserName ?? conversation.Customer.Email ?? "Unknown";
-            await _notificationService.CreateNotificationAsync(
-                adminId,
-                NotificationType.ConversationAssigned,
-                "Conversation Assigned",
-                $"{assignerName} assigned you to {customerName}'s conversation",
-                conversationId,
-                null,
-                NotificationPriority.Normal,
-                $"/admin/chat?conversation={conversationId}"
-            );
-        }
-
-        _logger.LogInformation(
-            "[ConversationHub] Conversation {ConversationId} assigned to {AdminId} by {UserId}",
-            conversationId,
-            adminId ?? "unassigned",
-            userId
-        );
     }
 
     /// <summary>
@@ -1085,6 +524,8 @@ public class ConversationHub(
 
         if (string.IsNullOrWhiteSpace(newContent))
             throw new HubException("Message cannot be empty");
+        if (newContent.Length > MaxContentLength)
+            throw new HubException($"Messages can have at most {MaxContentLength} characters");
 
         var message = await _context
             .ConversationMessages.Include(m => m.Participant)
@@ -1148,6 +589,9 @@ public class ConversationHub(
         message.IsDeleted = true;
         message.DeletedAt = DateTime.UtcNow;
         message.Content = "This message was deleted";
+
+        // The file goes with the message, or its public address would keep working
+        await _context.Assets.Where(a => a.Id == message.AssetId).ExecuteUpdateAsync(s => s.SetProperty(a => a.IsDeleted, true));
 
         await _context.SaveChangesAsync();
 
@@ -1234,194 +678,29 @@ public class ConversationHub(
     /// Broadcast that the user started typing. This is an ephemeral event,
     /// not persisted to the database.
     /// </summary>
-    public async Task StartTyping(Guid conversationId)
-    {
-        var userId = GetUserId();
-        if (userId is null)
-            throw new HubException("User not authenticated");
-
-        var isAdmin = await IsAdminAsync(userId);
-        var userName = await GetUserDisplayNameAsync(userId);
-
-        var indicator = new TypingIndicator(conversationId, userId, userName, isAdmin);
-
-        // Broadcast to everyone in the conversation except the sender
-        await Clients
-            .GroupExcept(ConversationGroupName(conversationId), Context.ConnectionId)
-            .SendAsync("UserStartedTyping", indicator);
-
-        // Also notify staff inbox if a customer is typing
-        if (!isAdmin)
-        {
-            await Clients.Group(StaffGroupName).SendAsync("UserStartedTyping", indicator);
-        }
-    }
+    public Task StartTyping(Guid conversationId) => SendTypingAsync(conversationId, "UserStartedTyping");
 
     /// <summary>
     /// Broadcast that the user stopped typing. This is an ephemeral event,
     /// not persisted to the database.
     /// </summary>
-    public async Task StopTyping(Guid conversationId)
+    public Task StopTyping(Guid conversationId) => SendTypingAsync(conversationId, "UserStoppedTyping");
+
+    private async Task SendTypingAsync(Guid conversationId, string message)
     {
-        var userId = GetUserId();
-        if (userId is null)
-            throw new HubException("User not authenticated");
-
+        var userId = GetUserId() ?? throw new HubException("User not authenticated");
         var isAdmin = await IsAdminAsync(userId);
+        if (!await HasConversationAccessAsync(conversationId, userId, isAdmin))
+            throw new HubException("Not authorized to type in this conversation");
 
-        var indicator = new TypingIndicator(conversationId, userId, "", isAdmin);
-
+        var indicator = new TypingIndicator(conversationId, userId, await GetUserDisplayNameAsync(userId), isAdmin);
         await Clients
             .GroupExcept(ConversationGroupName(conversationId), Context.ConnectionId)
-            .SendAsync("UserStoppedTyping", indicator);
-
-        if (!isAdmin)
-        {
-            await Clients.Group(StaffGroupName).SendAsync("UserStoppedTyping", indicator);
-        }
-    }
-
-    #endregion
-
-    #region Status and Priority Management (Admin Only)
-
-    /// <summary>
-    /// Update the status of a conversation. Only admins can do this.
-    /// Status changes are broadcast in real-time to all participants.
-    /// </summary>
-    public async Task UpdateConversationStatus(Guid conversationId, ConversationStatus newStatus)
-    {
-        var userId = GetUserId();
-        if (userId is null)
-            throw new HubException("User not authenticated");
-
-        var isAdmin = await IsAdminAsync(userId);
-        if (!isAdmin)
-            throw new HubException("Only admins can update conversation status");
+            .SendAsync(message, indicator);
 
         var conversation = await _context.Conversations.FindAsync(conversationId);
-        if (conversation is null)
-            throw new HubException("Conversation not found");
-
-        var oldStatus = conversation.Status;
-        conversation.Status = newStatus;
-
-        await _context.SaveChangesAsync();
-
-        var userName = await GetUserDisplayNameAsync(userId);
-
-        var response = new ConversationStatusResponse(conversationId, newStatus, userId, userName, DateTime.UtcNow);
-
-        // Broadcast to all participants
-        await Clients.Group(ConversationGroupName(conversationId)).SendAsync("ConversationStatusUpdated", response);
-
-        // Notify staff inbox
-        await Clients.Group(StaffGroupName).SendAsync("ConversationStatusUpdated", response);
-
-        // Notify customer of status change
-        var statusText = newStatus switch
-        {
-            ConversationStatus.Active => "active",
-            ConversationStatus.Resolved => "resolved",
-            ConversationStatus.Closed => "closed",
-            _ => "updated",
-        };
-
-        var notificationTitle = newStatus switch
-        {
-            ConversationStatus.Active => "Conversation In Progress",
-            ConversationStatus.Resolved => "Conversation Resolved",
-            ConversationStatus.Closed => "Conversation Closed",
-            _ => "Conversation Status Updated",
-        };
-
-        await _notificationService.CreateNotificationAsync(
-            conversation.CustomerId,
-            NotificationType.ConversationStatusChanged,
-            notificationTitle,
-            $"Your support conversation has been marked as {statusText}",
-            conversationId,
-            null,
-            NotificationPriority.Normal,
-            $"/chat?conversation={conversationId}"
-        );
-
-        _logger.LogInformation(
-            "[ConversationHub] Conversation {ConversationId} status changed from {OldStatus} to {NewStatus} by {UserId}",
-            conversationId,
-            oldStatus,
-            newStatus,
-            userId
-        );
-    }
-
-    /// <summary>
-    /// Update the priority of a conversation. Only admins can do this.
-    /// Priority changes are broadcast in real-time to all participants.
-    /// </summary>
-    public async Task UpdateConversationPriority(Guid conversationId, ConversationPriority newPriority)
-    {
-        var userId = GetUserId();
-        if (userId is null)
-            throw new HubException("User not authenticated");
-
-        var isAdmin = await IsAdminAsync(userId);
-        if (!isAdmin)
-            throw new HubException("Only admins can update conversation priority");
-
-        var conversation = await _context.Conversations.FindAsync(conversationId);
-        if (conversation is null)
-            throw new HubException("Conversation not found");
-
-        var oldPriority = conversation.Priority;
-        conversation.Priority = newPriority;
-
-        await _context.SaveChangesAsync();
-
-        var userName = await GetUserDisplayNameAsync(userId);
-
-        var response = new ConversationPriorityResponse(conversationId, newPriority, userId, userName, DateTime.UtcNow);
-
-        // Broadcast to all participants
-        await Clients.Group(ConversationGroupName(conversationId)).SendAsync("ConversationPriorityUpdated", response);
-
-        // Notify staff inbox
-        await Clients.Group(StaffGroupName).SendAsync("ConversationPriorityUpdated", response);
-
-        // Notify customer of priority change (especially important for escalations)
-        var priorityText = newPriority switch
-        {
-            ConversationPriority.Low => "low",
-            ConversationPriority.Normal => "normal",
-            ConversationPriority.High => "high",
-            ConversationPriority.Urgent => "urgent",
-            _ => "normal",
-        };
-
-        var notificationPriority =
-            newPriority >= ConversationPriority.High ? NotificationPriority.High : NotificationPriority.Normal;
-
-        var notificationTitle =
-            newPriority >= ConversationPriority.High ? "Conversation Escalated" : "Priority Updated";
-
-        await _notificationService.CreateNotificationAsync(
-            conversation.CustomerId,
-            NotificationType.ConversationPriorityChanged,
-            notificationTitle,
-            $"Your support conversation priority has been set to {priorityText}",
-            conversationId,
-            null,
-            notificationPriority,
-            $"/chat?conversation={conversationId}"
-        );
-
-        _logger.LogInformation(
-            "[ConversationHub] Conversation {ConversationId} priority changed from {OldPriority} to {NewPriority} by {UserId}",
-            conversationId,
-            oldPriority,
-            newPriority,
-            userId
-        );
+        if (!isAdmin && conversation?.SupportMode == true)
+            await Clients.Group(StaffGroupName).SendAsync(message, indicator);
     }
 
     #endregion
@@ -1586,6 +865,8 @@ public class ConversationHub(
         var participant = callLog.Participants.FirstOrDefault(p => p.UserId == userId);
         if (participant is null)
             throw new HubException("Not a participant in this call");
+        if (callLog.EndedAt != null)
+            throw new HubException("This call has ended");
 
         participant.DidAnswer = true;
         participant.JoinedAt = DateTime.UtcNow;
@@ -1626,8 +907,6 @@ public class ConversationHub(
 
         var callLog = await _context
             .CallLogs.Include(c => c.Participants)
-            .Include(c => c.Conversation)
-                .ThenInclude(c => c.Messages)
             .FirstOrDefaultAsync(c => c.Id == callId);
 
         if (callLog is null)
@@ -1637,6 +916,9 @@ public class ConversationHub(
         if (participant is null)
             throw new HubException("Not a participant in this call");
 
+        if (callLog.EndedAt != null)
+            return;
+
         var allDeclined = callLog.Participants.Where(p => p.UserId != callLog.InitiatorId).All(p => !p.DidAnswer);
 
         if (userId == callLog.InitiatorId || allDeclined)
@@ -1644,7 +926,7 @@ public class ConversationHub(
             callLog.Status = CallStatus.Declined;
             callLog.EndedAt = DateTime.UtcNow;
 
-            var callMessage = callLog.Conversation.Messages.FirstOrDefault(m => m.CallLogId == callId);
+            var callMessage = await _context.ConversationMessages.FirstOrDefaultAsync(m => m.CallLogId == callId);
             if (callMessage is not null)
             {
                 callMessage.Content =
@@ -1696,8 +978,6 @@ public class ConversationHub(
 
         var callLog = await _context
             .CallLogs.Include(c => c.Participants)
-            .Include(c => c.Conversation)
-                .ThenInclude(c => c.Messages)
             .FirstOrDefaultAsync(c => c.Id == callId);
 
         if (callLog is null)
@@ -1711,13 +991,14 @@ public class ConversationHub(
 
         var allLeft = callLog.Participants.All(p => p.LeftAt != null);
         var initiatorLeft = userId == callLog.InitiatorId;
+        var ends = callLog.EndedAt == null && (allLeft || initiatorLeft);
 
-        if (allLeft || initiatorLeft)
+        if (ends)
         {
             callLog.EndedAt = DateTime.UtcNow;
 
             var firstAnswer = callLog
-                .Participants.Where(p => p.JoinedAt != null)
+                .Participants.Where(p => p.UserId != callLog.InitiatorId && p.JoinedAt != null)
                 .OrderBy(p => p.JoinedAt)
                 .FirstOrDefault();
 
@@ -1732,7 +1013,7 @@ public class ConversationHub(
                 callLog.DurationSeconds = null;
             }
 
-            var callMessage = callLog.Conversation.Messages.FirstOrDefault(m => m.CallLogId == callId);
+            var callMessage = await _context.ConversationMessages.FirstOrDefaultAsync(m => m.CallLogId == callId);
 
             if (callMessage is not null)
             {
@@ -1756,7 +1037,6 @@ public class ConversationHub(
                     callLog.Type == CallType.Audio ? $"Voice call • {statusText}" : $"Video call • {statusText}";
 
                 // Broadcast the updated call message
-                var initiatorName = await GetUserDisplayNameAsync(callLog.InitiatorId);
                 await Clients
                     .Group(ConversationGroupName(callLog.ConversationId))
                     .SendAsync(
@@ -1790,7 +1070,7 @@ public class ConversationHub(
                 }
             );
 
-        if (callLog.EndedAt != null)
+        if (ends)
         {
             await Clients
                 .Group(ConversationGroupName(callLog.ConversationId))

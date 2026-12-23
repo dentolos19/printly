@@ -343,7 +343,7 @@ public class ChatService(
         await notificationService.NotifyAdminsAsync(
             NotificationType.ConversationCreated,
             "New Support Conversation",
-            $"{user.UserName ?? user.Email} started a conversation: {subject}",
+            $"{user.ContactName} started a conversation: {subject}",
             conversation.Id,
             priority switch
             {

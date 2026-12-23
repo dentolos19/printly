@@ -167,7 +167,7 @@ public class RefundController(
         await _notificationService.NotifyAdminsAsync(
             NotificationType.ConversationCreated,
             "New Refund Request",
-            $"{currentUser.DisplayName ?? currentUser.Email} requested a refund for Order #{order.Id.ToString()[..8]} - ${request.RequestedAmount:F2}",
+            $"{currentUser.ContactName} requested a refund for Order #{order.Id.ToString()[..8]} - ${request.RequestedAmount:F2}",
             conversation.Id,
             NotificationPriority.High
         );

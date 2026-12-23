@@ -44,20 +44,8 @@ public class NotificationController(DatabaseContext context) : BaseController(co
     )
     {
         var userId = GetUserId();
-        Console.WriteLine($"[NOTIFICATION DEBUG] GetNotifications called. UserId from token: {userId}");
-
         if (userId == null)
             return Unauthorized();
-
-        // First, let's see ALL notifications in the database for debugging
-        var allNotifications = await Context.Notifications.Take(20).ToListAsync();
-        Console.WriteLine($"[NOTIFICATION DEBUG] Total notifications in DB (sample): {allNotifications.Count}");
-        foreach (var n in allNotifications)
-        {
-            Console.WriteLine(
-                $"[NOTIFICATION DEBUG] DB Notification - ID: {n.Id}, UserId: {n.UserId}, Title: {n.Title}, IsDeleted: {n.IsDeleted}"
-            );
-        }
 
         var query = Context.Notifications.Where(n => n.UserId == userId && !n.IsDeleted);
 
@@ -75,7 +63,7 @@ public class NotificationController(DatabaseContext context) : BaseController(co
 
         var notifications = await query
             .OrderByDescending(n => n.CreatedAt)
-            .Take(limit)
+            .Take(Math.Clamp(limit, 1, 200))
             .Select(n => new NotificationResponse(
                 n.Id,
                 n.Type,
@@ -271,7 +259,7 @@ public class NotificationController(DatabaseContext context) : BaseController(co
         var notifications = await Context
             .Notifications.Where(n => n.UserId == userId && n.IsArchived && !n.IsDeleted)
             .OrderByDescending(n => n.CreatedAt)
-            .Take(limit)
+            .Take(Math.Clamp(limit, 1, 200))
             .Select(n => new NotificationResponse(
                 n.Id,
                 n.Type,
@@ -343,29 +331,5 @@ public class NotificationController(DatabaseContext context) : BaseController(co
         await Context.SaveChangesAsync();
 
         return Ok(new { count = notifications.Count });
-    }
-
-    /// <summary>
-    /// Test endpoint to send a notification to yourself.
-    /// </summary>
-    [HttpPost("test")]
-    public async Task<IActionResult> TestNotification([FromServices] Services.INotificationService notificationService)
-    {
-        var userId = GetUserId();
-        if (userId == null)
-            return Unauthorized();
-
-        await notificationService.CreateNotificationAsync(
-            userId,
-            NotificationType.NewMessage,
-            "Test Notification",
-            "This is a test notification to verify the real-time notification system works correctly.",
-            null,
-            null,
-            NotificationPriority.Normal,
-            null
-        );
-
-        return Ok(new { message = "Test notification sent", userId });
     }
 }
