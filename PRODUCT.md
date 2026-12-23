@@ -13,7 +13,7 @@ Printly is a custom merchandise printing platform. Customers create artwork, pla
 
 ### Accounts
 
-- Users sign up and sign in with a password or with Google.
+- Users sign up and sign in with a password or with Google. The first Google sign-in to an account that was made with a password proves who owns the email, so it removes that password and signs out other sessions.
 - Users manage their profile, privacy, and notification preferences, and can follow, block, and mute other users.
 
 ### Design Tools
@@ -27,21 +27,21 @@ Printly is a custom merchandise printing platform. Customers create artwork, pla
 
 - Customers browse products and variants, add items to a cart, and check out.
 - Orders progress from pending payment through paid, processing, shipped, and delivered, and can be cancelled.
-- Customers can request refunds, which administrators approve or reject.
+- Customers can request refunds, which administrators approve or reject, and can ask again after a rejection.
 - Prices are charged in Singapore dollars.
 
 ### Community
 
 - Users publish posts with images and tags, and comment, react, bookmark, and share.
 - Users can search posts, browse tags, view profiles, and generate AI captions for images.
-- Users can report posts, comments, and users. Administrators review reports, flag content, and ban users.
+- Users can report posts, comments, and users. Administrators review reports, flag or delete content, and ban users.
 
 ### Messaging and Support
 
 - Users message staff in real-time conversations with file attachments and voice messages.
 - Conversations support voice and video calls with recordings, notes, and AI summaries.
 - An AI support chatbot answers questions in text.
-- Administrators handle conversations in a support inbox and resolve them when done.
+- Administrators handle conversations in a support inbox and resolve them when done. A closed conversation takes no new messages.
 
 ### Notifications
 
@@ -49,7 +49,7 @@ Printly is a custom merchandise printing platform. Customers create artwork, pla
 
 ### Administration
 
-- The admin dashboard shows revenue, order trends, order status distribution, and inventory.
+- The admin dashboard shows revenue from paid orders that were not refunded, order trends, order status distribution, and inventory.
 - Administrators manage products, 3D models and print areas, variants, inventory, orders, and refunds.
 
 ## Out of Scope
