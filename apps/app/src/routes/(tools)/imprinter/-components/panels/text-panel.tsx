@@ -34,16 +34,16 @@ export function TextPanel() {
   }, [text, fontFamily, fontSize, color, activePrintArea, addTextToProduct]);
 
   return (
-    <div className="absolute top-14 left-14 z-50 w-72 rounded-lg border bg-popover p-4 shadow-lg">
+    <div className="absolute top-3 left-3 z-30 w-72 max-w-[calc(100%-1.5rem)] rounded-lg border bg-popover p-4 shadow-lg">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-semibold">Add Text</h3>
-        <Button className="size-7" onClick={() => setActiveTool("select")} size="icon" variant="ghost">
-          <X className="size-4" />
+        <Button aria-label="Close" onClick={() => setActiveTool("select")} size="icon-sm" variant="ghost">
+          <X />
         </Button>
       </div>
 
-      <div className="space-y-4">
-        <div className="space-y-1.5">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
           <Label className="text-xs" htmlFor="text-input">
             Text
           </Label>
@@ -54,15 +54,15 @@ export function TextPanel() {
             onKeyDown={(e) => {
               if (e.key === "Enter") handleApply();
             }}
-            placeholder="Enter text..."
+            placeholder="Your text"
             value={text}
           />
         </div>
 
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-1.5">
           <Label className="text-xs">Font</Label>
           <Select onValueChange={setFontFamily} value={fontFamily}>
-            <SelectTrigger className="h-8">
+            <SelectTrigger aria-label="Font" className="h-8">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -75,29 +75,42 @@ export function TextPanel() {
           </Select>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <Label className="text-xs">Size</Label>
             <span className="text-xs text-muted-foreground">{fontSize}px</span>
           </div>
-          <Slider max={128} min={12} onValueChange={([v]) => setFontSize(v)} step={1} value={[fontSize]} />
+          <Slider
+            aria-label="Size"
+            max={128}
+            min={12}
+            onValueChange={([v]) => setFontSize(v)}
+            step={1}
+            value={[fontSize]}
+          />
         </div>
 
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-1.5">
           <Label className="text-xs">Color</Label>
           <div className="flex items-center gap-2">
             <input
+              aria-label="Text Color"
               className="size-8 cursor-pointer rounded border"
               onChange={(e) => setColor(e.target.value)}
               type="color"
               value={color}
             />
-            <Input className="h-8 flex-1 font-mono text-xs" onChange={(e) => setColor(e.target.value)} value={color} />
+            <Input
+              aria-label="Text Color Code"
+              className="h-8 flex-1 font-mono text-xs"
+              onChange={(e) => setColor(e.target.value)}
+              value={color}
+            />
           </div>
         </div>
 
         <Button className="w-full" disabled={!text.trim()} onClick={handleApply}>
-          Apply Text
+          Add Text
         </Button>
       </div>
     </div>

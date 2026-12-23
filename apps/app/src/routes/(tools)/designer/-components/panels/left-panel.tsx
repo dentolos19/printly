@@ -1,11 +1,10 @@
-import { ChevronLeft, Image as ImageIcon, Loader2, Sparkles, Upload } from "lucide-react";
+import { Image as ImageIcon, Loader2, Sparkles, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import { ScrollArea } from "#/components/ui/scroll-area";
 import { Skeleton } from "#/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { Textarea } from "#/components/ui/textarea";
@@ -13,126 +12,29 @@ import { useServer } from "#/lib/providers/server";
 import type { Asset } from "#/lib/server/asset";
 import { cn } from "#/lib/utils";
 import { FallbackImage } from "#/routes/(tools)/-shared/components/fallback-image";
+import { ToolPanel } from "#/routes/(tools)/-shared/components/tool-panel";
 import { useDesigner } from "#/routes/(tools)/designer/-components/hooks";
 import { ART_STYLES, type ArtStyle, type ToolType } from "#/routes/(tools)/designer/-types";
 
-type LeftPanelProps = {
-  className?: string;
+const PANEL_TITLES: Partial<Record<ToolType, string>> = {
+  "ai-generator": "AI Generator",
+  assets: "Assets",
+  shapes: "Shapes",
+  stickers: "Stickers",
 };
 
-export function LeftPanel({ className }: LeftPanelProps) {
+export function LeftPanel() {
   const { activeTool, setActiveTool } = useDesigner();
-  const [width, setWidth] = useState(256); // 256px = w-64
-  const [isResizing, setIsResizing] = useState(false);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const startXRef = useRef(0);
-  const startWidthRef = useRef(0);
-
-  // Determine which panel to show based on active tool
-  const showPanel = ["ai-generator", "shapes", "stickers", "assets"].includes(activeTool);
-
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      setIsResizing(true);
-      startXRef.current = e.clientX;
-      startWidthRef.current = width;
-    },
-    [width],
-  );
-
-  const handleMouseMove = useCallback(
-    (e: MouseEvent) => {
-      if (!isResizing || !panelRef.current) return;
-
-      const deltaX = e.clientX - startXRef.current;
-      const newWidth = startWidthRef.current + deltaX;
-      if (newWidth >= 200 && newWidth <= 500) {
-        setWidth(newWidth);
-      }
-    },
-    [isResizing],
-  );
-
-  const handleMouseUp = useCallback(() => {
-    setIsResizing(false);
-  }, []);
-
-  useEffect(() => {
-    if (isResizing) {
-      document.addEventListener("mousemove", handleMouseMove);
-      document.addEventListener("mouseup", handleMouseUp);
-      document.body.style.cursor = "ew-resize";
-      document.body.style.userSelect = "none";
-
-      return () => {
-        document.removeEventListener("mousemove", handleMouseMove);
-        document.removeEventListener("mouseup", handleMouseUp);
-        document.body.style.cursor = "";
-        document.body.style.userSelect = "";
-      };
-    }
-  }, [isResizing, handleMouseMove, handleMouseUp]);
-
-  if (!showPanel) {
-    return null;
-  }
+  const title = PANEL_TITLES[activeTool];
+  if (!title) return null;
 
   return (
-    <div
-      className={cn("relative flex h-full flex-col border-r bg-background", className)}
-      ref={panelRef}
-      style={{ width }}
-    >
-      <PanelHeader onClose={() => setActiveTool("select")} tool={activeTool} />
-      <ScrollArea className={"h-0 flex-1"}>
-        {activeTool === "ai-generator" && <AIGeneratorPanel />}
-        {activeTool === "shapes" && <ShapesPanel />}
-        {activeTool === "stickers" && <StickersPanel />}
-        {activeTool === "assets" && <AssetsPanel />}
-      </ScrollArea>
-      {/* Resize handle */}
-      <div
-        className={cn(
-          "absolute top-0 right-0 h-full w-1 cursor-ew-resize transition-colors hover:bg-primary",
-          isResizing && "bg-primary",
-        )}
-        onMouseDown={handleMouseDown}
-      />{" "}
-    </div>
-  );
-}
-
-// ============================================================================
-// Panel Header
-// ============================================================================
-
-type PanelHeaderProps = {
-  tool: ToolType;
-  onClose: () => void;
-};
-
-function PanelHeader({ tool, onClose }: PanelHeaderProps) {
-  const titles: Record<string, string> = {
-    "ai-generator": "AI Generator",
-    shapes: "Shapes",
-    stickers: "Stickers",
-    assets: "Assets",
-  };
-
-  return (
-    <div className={"flex shrink-0 items-center justify-between border-b px-3 py-2"}>
-      <span className={"text-sm font-medium"}>{titles[tool] || "Panel"}</span>
-      <Button
-        aria-label="Close Panel"
-        className={"h-7 w-7"}
-        onClick={onClose}
-        size={"icon"}
-        type={"button"}
-        variant={"ghost"}
-      >
-        <ChevronLeft className={"h-4 w-4"} />
-      </Button>
-    </div>
+    <ToolPanel onClose={() => setActiveTool("select")} side="left" title={title}>
+      {activeTool === "ai-generator" && <AIGeneratorPanel />}
+      {activeTool === "shapes" && <ShapesPanel />}
+      {activeTool === "stickers" && <StickersPanel />}
+      {activeTool === "assets" && <AssetsPanel />}
+    </ToolPanel>
   );
 }
 
@@ -157,7 +59,7 @@ function AIGeneratorPanel() {
         if (error.isCopyrightViolation) {
           toast.error(error.message);
         } else {
-          toast.error("Failed to generate image.");
+          toast.error("The image could not be generated. Try again in a moment.");
         }
       });
   }
@@ -181,7 +83,7 @@ function AIGeneratorPanel() {
     <div className={"flex flex-col gap-4 p-3"}>
       {/* Art Style Selection */}
       <div className={"flex flex-col gap-2"}>
-        <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>Art Style</Label>
+        <Label className={"text-xs font-medium text-muted-foreground"}>Art Style</Label>
         <div className={"grid grid-cols-2 gap-1.5"}>
           {ART_STYLES.map((style) => (
             <Button
@@ -209,13 +111,14 @@ function AIGeneratorPanel() {
 
       {/* Prompt input */}
       <div className={"flex flex-col gap-2"}>
-        <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>Prompt</Label>
+        <Label className={"text-xs font-medium text-muted-foreground"}>Prompt</Label>
         <Textarea
+          aria-label="Prompt"
           className={"min-h-20 resize-none"}
           disabled={isGenerating}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={"Describe your design..."}
+          placeholder={"A lighthouse on a cliff, two colors"}
           value={prompt}
         />
         <Button
@@ -224,14 +127,14 @@ function AIGeneratorPanel() {
           onClick={handleGenerate}
           type={"button"}
         >
-          {isGenerating ? <Loader2 className={"h-4 w-4 animate-spin"} /> : <Sparkles className={"h-4 w-4"} />}
+          {isGenerating ? <Loader2 className="animate-spin" /> : <Sparkles />}
           Generate {selectedStyle ? `(${ART_STYLES.find((s) => s.value === selectedStyle)?.label})` : ""}
         </Button>
       </div>
 
       {/* Generated results */}
       <div className={"flex flex-col gap-2"}>
-        <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>Generated Results</Label>
+        <Label className={"text-xs font-medium text-muted-foreground"}>Generated Results</Label>
 
         {isGenerating && (
           <div className={"grid grid-cols-2 gap-2"}>
@@ -246,7 +149,7 @@ function AIGeneratorPanel() {
               <button
                 className={cn(
                   "group relative aspect-square overflow-hidden rounded-lg border",
-                  "hover:ring-2 hover:ring-primary focus:ring-2 focus:ring-primary focus:outline-none",
+                  "outline-none hover:ring-2 hover:ring-primary focus-visible:ring-3 focus-visible:ring-ring/50",
                 )}
                 key={image.id}
                 onClick={() => handleImageClick(image.url)}
@@ -260,7 +163,7 @@ function AIGeneratorPanel() {
                 <div
                   className={cn(
                     "absolute inset-0 flex items-end bg-linear-to-t from-black/60 to-transparent",
-                    "opacity-0 transition-opacity group-hover:opacity-100",
+                    "opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100",
                   )}
                 >
                   <div className={"p-2"}>
@@ -280,8 +183,8 @@ function AIGeneratorPanel() {
         {!isGenerating && generatedImages.length === 0 && (
           <div className={"flex flex-col items-center justify-center py-8 text-center"}>
             <Sparkles className={"h-10 w-10 text-muted-foreground/50"} />
-            <p className={"mt-2 text-sm text-muted-foreground"}>No images generated yet</p>
-            <p className={"text-xs text-muted-foreground"}>Select a style and enter a prompt</p>
+            <p className={"mt-2 text-sm text-muted-foreground"}>No Images Yet</p>
+            <p className={"text-xs text-muted-foreground"}>Describe one above to start.</p>
           </div>
         )}
       </div>
@@ -333,7 +236,7 @@ function ShapesPanel() {
 
   return (
     <div className={"flex flex-col gap-4 p-3"}>
-      <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>Basic Shapes</Label>
+      <Label className={"text-xs font-medium text-muted-foreground"}>Basic Shapes</Label>
       <div className={"grid grid-cols-2 gap-2"}>
         {shapes.map((shape) => (
           <Button
@@ -346,13 +249,9 @@ function ShapesPanel() {
             {shape.id === "rect" && <div className={"h-8 w-8 rounded-sm bg-blue-500"} />}
             {shape.id === "circle" && <div className={"h-8 w-8 rounded-full bg-green-500"} />}
             {shape.id === "triangle" && (
-              <div
-                className={
-                  "h-0 w-0 border-r-4 border-b-8 border-l-4 border-r-transparent border-b-amber-500 border-l-transparent"
-                }
-              />
+              <div className="size-8 bg-amber-500 [clip-path:polygon(50%_0,100%_100%,0_100%)]" />
             )}
-            {shape.id === "line" && <div className={"h-1 w-8 bg-gray-800"} />}
+            {shape.id === "line" && <div className={"h-1 w-8 bg-foreground"} />}
             <span className={"text-xs"}>{shape.label}</span>
           </Button>
         ))}
@@ -369,14 +268,14 @@ function StickersPanel() {
   const { addText, setActiveTool } = useDesigner();
 
   const stickers = [
-    { id: "star", emoji: "⭐" },
-    { id: "heart", emoji: "❤️" },
-    { id: "fire", emoji: "🔥" },
-    { id: "thumbsup", emoji: "👍" },
-    { id: "smile", emoji: "😊" },
-    { id: "party", emoji: "🎉" },
-    { id: "rocket", emoji: "🚀" },
-    { id: "check", emoji: "✅" },
+    { id: "star", emoji: "⭐", label: "Star" },
+    { id: "heart", emoji: "❤️", label: "Heart" },
+    { id: "fire", emoji: "🔥", label: "Fire" },
+    { id: "thumbsup", emoji: "👍", label: "Thumbs Up" },
+    { id: "smile", emoji: "😊", label: "Smile" },
+    { id: "party", emoji: "🎉", label: "Party Popper" },
+    { id: "rocket", emoji: "🚀", label: "Rocket" },
+    { id: "check", emoji: "✅", label: "Check Mark" },
   ];
 
   function handleStickerClick(emoji: string) {
@@ -386,11 +285,12 @@ function StickersPanel() {
 
   return (
     <div className={"flex flex-col gap-4 p-3"}>
-      <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>Emoji Stickers</Label>
+      <Label className={"text-xs font-medium text-muted-foreground"}>Emoji Stickers</Label>
       <div className={"grid grid-cols-4 gap-2"}>
         {stickers.map((sticker) => (
           <Button
-            className={"aspect-square h-12 w-12 text-2xl"}
+            aria-label={`Add ${sticker.label}`}
+            className="aspect-square h-auto text-2xl"
             key={sticker.id}
             onClick={() => handleStickerClick(sticker.emoji)}
             type={"button"}
@@ -454,7 +354,7 @@ function AssetsPanel() {
         if (error.isCopyrightViolation) {
           toast.error(error.message);
         } else {
-          toast.error("Failed to upload image.");
+          toast.error("The image could not be uploaded.");
         }
       })
       .finally(() => {
@@ -493,7 +393,7 @@ function AssetsPanel() {
         if (error.isCopyrightViolation) {
           toast.error(error.message);
         } else {
-          toast.error("Failed to upload image from URL.");
+          toast.error("That address could not be read. Save the image, then choose the file instead.");
         }
       })
       .finally(() => {
@@ -517,7 +417,7 @@ function AssetsPanel() {
 
         <TabsContent className={"mt-4"} value={"library"}>
           <div className={"flex flex-col gap-2"}>
-            <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>Your Assets</Label>
+            <Label className={"text-xs font-medium text-muted-foreground"}>Your Assets</Label>
 
             {isLoadingAssets && (
               <div className={"grid grid-cols-2 gap-2"}>
@@ -534,7 +434,7 @@ function AssetsPanel() {
                   <button
                     className={cn(
                       "group relative aspect-square overflow-hidden rounded-lg border bg-muted",
-                      "hover:ring-2 hover:ring-primary focus:ring-2 focus:ring-primary focus:outline-none",
+                      "outline-none hover:ring-2 hover:ring-primary focus-visible:ring-3 focus-visible:ring-ring/50",
                     )}
                     key={asset.id}
                     onClick={() => handleAssetClick(asset.id)}
@@ -548,7 +448,7 @@ function AssetsPanel() {
                     <div
                       className={cn(
                         "absolute inset-0 flex items-end bg-linear-to-t from-black/60 to-transparent",
-                        "opacity-0 transition-opacity group-hover:opacity-100",
+                        "opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100",
                       )}
                     >
                       <p className={"line-clamp-2 p-2 text-xs text-white"}>{asset.name}</p>
@@ -561,8 +461,8 @@ function AssetsPanel() {
             {!isLoadingAssets && assets.length === 0 && (
               <div className={"flex flex-col items-center justify-center py-8 text-center"}>
                 <ImageIcon className={"h-10 w-10 text-muted-foreground/50"} />
-                <p className={"mt-2 text-sm text-muted-foreground"}>No images in library</p>
-                <p className={"text-xs text-muted-foreground"}>Upload images to see them here</p>
+                <p className={"mt-2 text-sm text-muted-foreground"}>No Images Yet</p>
+                <p className={"text-xs text-muted-foreground"}>Upload one to use it here.</p>
               </div>
             )}
           </div>
@@ -572,9 +472,7 @@ function AssetsPanel() {
           <div className={"flex flex-col gap-4"}>
             {/* Upload from file */}
             <div className={"flex flex-col gap-2"}>
-              <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>
-                Upload Image
-              </Label>
+              <Label className={"text-xs font-medium text-muted-foreground"}>Upload Image</Label>
               <input
                 accept={"image/*"}
                 className={"hidden"}
@@ -590,16 +488,17 @@ function AssetsPanel() {
                 type={"button"}
                 variant={"outline"}
               >
-                {isUploading ? <Loader2 className={"h-4 w-4 animate-spin"} /> : <Upload className={"h-4 w-4"} />}
-                {isUploading ? "Uploading..." : "Choose File"}
+                {isUploading ? <Loader2 className="animate-spin" /> : <Upload />}
+                {isUploading ? "Uploading…" : "Choose File"}
               </Button>
             </div>
 
             {/* Add from URL */}
             <div className={"flex flex-col gap-2"}>
-              <Label className={"text-xs font-medium tracking-wide text-muted-foreground uppercase"}>From URL</Label>
+              <Label className={"text-xs font-medium text-muted-foreground"}>From URL</Label>
               <div className={"flex gap-2"}>
                 <Input
+                  aria-label="Image Address"
                   disabled={isUploading}
                   onChange={(e) => setImageUrl(e.target.value)}
                   onKeyDown={(e) => {
@@ -618,7 +517,7 @@ function AssetsPanel() {
                   size={"icon"}
                   type={"button"}
                 >
-                  {isUploading ? <Loader2 className={"h-4 w-4 animate-spin"} /> : <Upload className={"h-4 w-4"} />}
+                  {isUploading ? <Loader2 className="animate-spin" /> : <Upload />}
                 </Button>
               </div>
             </div>

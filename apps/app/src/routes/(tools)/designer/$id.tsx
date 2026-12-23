@@ -1,9 +1,10 @@
 import { createFileRoute, useNavigate, useParams } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
+import { Spinner } from "#/components/ui/spinner";
 import { TooltipProvider } from "#/components/ui/tooltip";
+import { useIsMobile } from "#/hooks/use-mobile";
 import { useServer } from "#/lib/providers/server";
-import { cn } from "#/lib/utils";
 import { DesignerCanvas } from "#/routes/(tools)/designer/-components/canvas";
 import { DesignerProvider, useKeyboardShortcuts } from "#/routes/(tools)/designer/-components/hooks";
 import { IconToolbar } from "#/routes/(tools)/designer/-components/icon-toolbar";
@@ -12,30 +13,25 @@ import { StatusBar } from "#/routes/(tools)/designer/-components/status-bar";
 import { ToolbarHeader } from "#/routes/(tools)/designer/-components/toolbar-header";
 import type { ArtStyle, GeneratedImage } from "#/routes/(tools)/designer/-types";
 
-function DesignerContent({ className }: { className?: string }) {
+function DesignerContent() {
   useKeyboardShortcuts();
+  const isMobile = useIsMobile();
+  const [propertiesOpen, setPropertiesOpen] = useState(true);
+
+  // On a phone the panels cover the canvas, so the design is what shows first
+  useEffect(() => setPropertiesOpen(!isMobile), [isMobile]);
 
   return (
-    <div className={cn("flex h-full flex-col", className)}>
-      {/* Top toolbar/menu bar */}
+    <div className="flex size-full flex-col bg-background">
       <ToolbarHeader />
-
-      {/* Main content area */}
-      <div className={"flex flex-1 overflow-hidden"}>
-        {/* Left icon toolbar */}
-        <IconToolbar />
-
-        {/* Left expandable panel */}
-        <LeftPanel />
-
-        {/* Main canvas area */}
-        <DesignerCanvas />
-
-        {/* Right properties panel */}
-        <RightPanel />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col-reverse md:flex-row">
+        <IconToolbar onPropertiesOpenChange={setPropertiesOpen} propertiesOpen={propertiesOpen} />
+        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+          <LeftPanel />
+          <DesignerCanvas />
+          {propertiesOpen && <RightPanel onClose={() => setPropertiesOpen(false)} />}
+        </div>
       </div>
-
-      {/* Bottom status bar */}
       <StatusBar />
     </div>
   );
@@ -187,33 +183,28 @@ function Page() {
 
   if (isLoading) {
     return (
-      <div className={"flex h-dvh w-dvw items-center justify-center"}>
-        <div className={"flex flex-col items-center gap-2"}>
-          <div className={"h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent"} />
-          <span className={"text-sm text-muted-foreground"}>Loading design...</span>
-        </div>
+      <div className="flex h-dvh items-center justify-center gap-2 text-sm text-muted-foreground" role="status">
+        <Spinner />
+        Loading design…
       </div>
     );
   }
 
   return (
-    // The panels need this much room, so small screens scroll sideways inside the tool
-    <div className="h-dvh w-dvw overflow-x-auto overflow-y-hidden">
-      <div className="h-full min-w-4xl">
-        <h1 className="sr-only">Designer</h1>
-        <TooltipProvider delayDuration={300}>
-          <DesignerProvider
-            initialDesignId={initialDesignId}
-            initialDesignName={initialDesignName}
-            initialGeneratedImages={initialGeneratedImages}
-            onGenerateImage={handleGenerateImage}
-            onLoad={handleLoad}
-            onSave={handleSave}
-          >
-            <DesignerContent className={"size-full"} />
-          </DesignerProvider>
-        </TooltipProvider>
-      </div>
+    <div className="h-dvh overflow-hidden">
+      <h1 className="sr-only">Designer</h1>
+      <TooltipProvider delayDuration={300}>
+        <DesignerProvider
+          initialDesignId={initialDesignId}
+          initialDesignName={initialDesignName}
+          initialGeneratedImages={initialGeneratedImages}
+          onGenerateImage={handleGenerateImage}
+          onLoad={handleLoad}
+          onSave={handleSave}
+        >
+          <DesignerContent />
+        </DesignerProvider>
+      </TooltipProvider>
     </div>
   );
 }

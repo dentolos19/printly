@@ -1,13 +1,14 @@
-import { Image, Shirt, Sparkles } from "lucide-react";
+import { Image, type LucideIcon, Shirt, SlidersHorizontal, Sparkles, Type } from "lucide-react";
 
 import { Button } from "#/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
+import { useIsMobile } from "#/hooks/use-mobile";
 import { cn } from "#/lib/utils";
 
 import { useImprinter } from "./hooks/use-imprinter";
 
 const PANEL_TOOLS: {
-  icon: React.ComponentType<{ className?: string }>;
+  icon: LucideIcon;
   label: string;
   view: "designs" | "assets" | "templates" | "products";
 }[] = [
@@ -21,40 +22,65 @@ type IconToolbarProps = {
 };
 
 export function IconToolbar({ className }: IconToolbarProps) {
-  const { leftPanelView, setLeftPanelView } = useImprinter();
+  const { activeTool, leftPanelView, rightPanelOpen, setActiveTool, setLeftPanelView, setRightPanelOpen } =
+    useImprinter();
+  const isMobile = useIsMobile();
 
   function handlePanelToggle(view: "designs" | "assets" | "templates" | "products") {
     setLeftPanelView(leftPanelView === view ? null : view);
+    // A phone has room for one panel at a time
+    if (isMobile) setRightPanelOpen(false);
   }
 
-  function renderPanelButton(item: (typeof PANEL_TOOLS)[0]) {
-    const Icon = item.icon;
-    const isActive = leftPanelView === item.view;
+  function handleTextToggle() {
+    setActiveTool(activeTool === "text" ? "select" : "text");
+    if (!isMobile) return;
+    setLeftPanelView(null);
+    setRightPanelOpen(false);
+  }
 
+  function handlePropertiesToggle() {
+    setRightPanelOpen(!rightPanelOpen);
+    if (isMobile) setLeftPanelView(null);
+  }
+
+  function renderButton(label: string, Icon: LucideIcon, isActive: boolean, onClick: () => void) {
     return (
-      <Tooltip key={item.view}>
+      <Tooltip key={label}>
         <TooltipTrigger asChild>
           <Button
-            aria-label={item.label}
+            aria-label={label}
             aria-pressed={isActive}
-            className={cn("h-10 w-10 rounded-md", isActive && "bg-accent text-accent-foreground")}
-            onClick={() => handlePanelToggle(item.view)}
-            size="icon"
+            className={cn(
+              "max-md:h-auto max-md:flex-1 max-md:flex-col max-md:gap-0.5 max-md:py-1 md:size-10 md:[&_svg]:size-5!",
+              isActive && "bg-accent text-accent-foreground",
+            )}
+            onClick={onClick}
             variant="ghost"
           >
-            <Icon className="h-5 w-5" />
+            <Icon />
+            <span className="text-xs md:hidden">{label}</span>
           </Button>
         </TooltipTrigger>
-        <TooltipContent side="right">
-          <span>{item.label}</span>
-        </TooltipContent>
+        <TooltipContent side={isMobile ? "top" : "right"}>{label}</TooltipContent>
       </Tooltip>
     );
   }
 
   return (
-    <div className={cn("flex w-14 flex-col items-center gap-1 border-r bg-background py-2", className)}>
-      {PANEL_TOOLS.map(renderPanelButton)}
+    <div
+      aria-label="Tools"
+      className={cn(
+        "flex shrink-0 items-center gap-1 bg-background p-1 max-md:border-t md:w-13 md:flex-col md:border-r md:py-2",
+        className,
+      )}
+      role="toolbar"
+    >
+      {PANEL_TOOLS.map(({ icon, label, view }) =>
+        renderButton(label, icon, leftPanelView === view, () => handlePanelToggle(view)),
+      )}
+      {renderButton("Text", Type, activeTool === "text", handleTextToggle)}
+      {renderButton("Properties", SlidersHorizontal, rightPanelOpen, handlePropertiesToggle)}
     </div>
   );
 }

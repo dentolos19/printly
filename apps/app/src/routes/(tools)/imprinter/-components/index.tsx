@@ -1,9 +1,12 @@
-import { Box, Columns2, Grid3X3 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Box, Columns2, Grid3X3, Shirt } from "lucide-react";
+import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 
+import { Button } from "#/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "#/components/ui/dialog";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { ScrollArea } from "#/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
+import { useIsMobile } from "#/hooks/use-mobile";
 import { cn } from "#/lib/utils";
 import { FallbackImage } from "#/routes/(tools)/-shared/components/fallback-image";
 
@@ -20,7 +23,6 @@ import { Imprinter2DView } from "./view-2d";
 export function ImprinterContent() {
   const [viewMode, setViewMode] = useState<"3d" | "2d" | "split">("3d");
   const [splitRatio, setSplitRatio] = useState(0.5);
-  const [isSplitResizing, setIsSplitResizing] = useState(false);
   const splitContainerRef = useRef<HTMLDivElement>(null);
   const {
     leftPanelView,
@@ -31,119 +33,125 @@ export function ImprinterContent() {
     selectedProduct,
     selectProduct,
     activeTool,
+    setLeftPanelView,
+    setRightPanelOpen,
   } = useImprinter();
+  const isMobile = useIsMobile();
 
-  const handleSplitMouseDown = useCallback(() => {
-    setIsSplitResizing(true);
-  }, []);
-
-  const handleSplitMouseMove = useCallback(
-    (e: MouseEvent) => {
-      if (!isSplitResizing || !splitContainerRef.current) return;
-
-      const rect = splitContainerRef.current.getBoundingClientRect();
-      if (rect.width <= 0) return;
-
-      const ratio = (e.clientX - rect.left) / rect.width;
-      const clampedRatio = Math.min(0.75, Math.max(0.25, ratio));
-      setSplitRatio(clampedRatio);
-    },
-    [isSplitResizing],
-  );
-
-  const handleSplitMouseUp = useCallback(() => {
-    setIsSplitResizing(false);
-  }, []);
-
+  // On a phone the panels cover the canvas, so the product is what shows first
   useEffect(() => {
-    if (isSplitResizing) {
-      document.addEventListener("mousemove", handleSplitMouseMove);
-      document.addEventListener("mouseup", handleSplitMouseUp);
-      document.body.style.cursor = "col-resize";
-      document.body.style.userSelect = "none";
+    if (!isMobile) return;
+    setLeftPanelView(null);
+    setRightPanelOpen(false);
+  }, [isMobile, setLeftPanelView, setRightPanelOpen]);
 
-      return () => {
-        document.removeEventListener("mousemove", handleSplitMouseMove);
-        document.removeEventListener("mouseup", handleSplitMouseUp);
-        document.body.style.cursor = "";
-        document.body.style.userSelect = "";
-      };
-    }
-  }, [isSplitResizing, handleSplitMouseMove, handleSplitMouseUp]);
+  function showProducts() {
+    setLeftPanelView("products");
+    if (isMobile) setRightPanelOpen(false);
+  }
+
+  const resizeSplit = (ratio: number) => setSplitRatio(Math.min(0.75, Math.max(0.25, ratio)));
+
+  const handleSplitMove = (event: PointerEvent<HTMLDivElement>) => {
+    const rect = splitContainerRef.current?.getBoundingClientRect();
+    if (!rect?.width || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    resizeSplit((event.clientX - rect.left) / rect.width);
+  };
+
+  const handleSplitKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    event.stopPropagation();
+    resizeSplit(splitRatio + (event.key === "ArrowRight" ? 0.05 : -0.05));
+  };
 
   useKeyboardShortcuts();
 
   return (
     <>
-      <div className="flex h-screen flex-col bg-background">
+      <div className="flex h-full flex-col bg-background">
         <ToolbarHeader />
-        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col-reverse md:flex-row">
           <IconToolbar />
-          {leftPanelView && <LeftPanel />}
-          {activeTool === "text" && <TextPanel />}
-          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-            {selectedProduct ? (
-              <Tabs
-                className="flex min-h-0 min-w-0 flex-1 flex-col"
-                onValueChange={(v) => setViewMode(v as "3d" | "2d" | "split")}
-                value={viewMode}
-              >
-                <div className="absolute top-3 left-1/2 z-10 -translate-x-1/2">
-                  <TabsList className="h-9">
-                    <TabsTrigger className="gap-1.5 px-3" value="3d">
-                      <Box className="size-4" />
-                      3D
-                    </TabsTrigger>
-                    <TabsTrigger className="gap-1.5 px-3" value="2d">
-                      <Grid3X3 className="size-4" />
-                      2D
-                    </TabsTrigger>
-                    <TabsTrigger className="gap-1.5 px-3" value="split">
-                      <Columns2 className="size-4" />
-                      Split
-                    </TabsTrigger>
-                  </TabsList>
-                </div>
-                <TabsContent className="mt-0 min-h-0 min-w-0 flex-1 overflow-hidden" value="3d">
-                  <ImprinterScene />
-                </TabsContent>
-                <TabsContent className="mt-0 min-h-0 min-w-0 flex-1 overflow-hidden" value="2d">
-                  <Imprinter2DView />
-                </TabsContent>
-                <TabsContent className="mt-0 min-h-0 min-w-0 flex-1 overflow-hidden" value="split">
-                  <div className="flex h-full min-h-0 min-w-0 overflow-hidden" ref={splitContainerRef}>
-                    <div
-                      className="h-full min-h-0 min-w-0 shrink-0 overflow-hidden"
-                      style={{ flexBasis: `${splitRatio * 100}%` }}
-                    >
-                      <ImprinterScene />
-                    </div>
-                    <div
-                      className={cn(
-                        "relative w-1 shrink-0 cursor-col-resize bg-border transition-colors hover:bg-primary",
-                        isSplitResizing && "bg-primary",
-                      )}
-                      onMouseDown={handleSplitMouseDown}
-                    />
-                    <div
-                      className="h-full min-h-0 min-w-0 shrink-0 overflow-hidden"
-                      style={{ flexBasis: `${(1 - splitRatio) * 100}%` }}
-                    >
-                      <Imprinter2DView />
-                    </div>
+          <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            {leftPanelView && <LeftPanel />}
+            {activeTool === "text" && <TextPanel />}
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+              {selectedProduct ? (
+                <Tabs
+                  className="flex min-h-0 min-w-0 flex-1 flex-col"
+                  onValueChange={(v) => setViewMode(v as "3d" | "2d" | "split")}
+                  value={viewMode}
+                >
+                  <div className="absolute top-3 left-1/2 z-10 -translate-x-1/2">
+                    <TabsList aria-label="View">
+                      <TabsTrigger className="px-3" value="3d">
+                        <Box />
+                        3D
+                      </TabsTrigger>
+                      <TabsTrigger className="px-3" value="2d">
+                        <Grid3X3 />
+                        2D
+                      </TabsTrigger>
+                      <TabsTrigger className="px-3" value="split">
+                        <Columns2 />
+                        Split
+                      </TabsTrigger>
+                    </TabsList>
                   </div>
-                </TabsContent>
-              </Tabs>
-            ) : (
-              <div className="flex h-full w-full items-center justify-center">
-                <div className="flex flex-col items-center gap-2 text-center text-muted-foreground">
-                  <p className="text-sm">No product selected</p>
-                  <p className="text-xs">Select a product from the left panel to get started</p>
-                </div>
-              </div>
-            )}
+                  <TabsContent className="mt-0 min-h-0 min-w-0 flex-1 overflow-hidden" value="3d">
+                    <ImprinterScene />
+                  </TabsContent>
+                  <TabsContent className="mt-0 min-h-0 min-w-0 flex-1 overflow-hidden" value="2d">
+                    <Imprinter2DView />
+                  </TabsContent>
+                  <TabsContent className="mt-0 min-h-0 min-w-0 flex-1 overflow-hidden" value="split">
+                    <div className="flex h-full min-h-0 min-w-0 overflow-hidden" ref={splitContainerRef}>
+                      <div
+                        className="h-full min-h-0 min-w-0 shrink-0 overflow-hidden"
+                        style={{ flexBasis: `${splitRatio * 100}%` }}
+                      >
+                        <ImprinterScene />
+                      </div>
+                      <div
+                        aria-label="Resize Views"
+                        aria-orientation="vertical"
+                        aria-valuemax={75}
+                        aria-valuemin={25}
+                        aria-valuenow={Math.round(splitRatio * 100)}
+                        className="w-1.5 shrink-0 cursor-col-resize touch-none bg-border transition-colors outline-none hover:bg-primary focus-visible:bg-primary active:bg-primary"
+                        onKeyDown={handleSplitKeyDown}
+                        onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+                        onPointerMove={handleSplitMove}
+                        role="separator"
+                        tabIndex={0}
+                      />
+                      <div
+                        className="h-full min-h-0 min-w-0 shrink-0 overflow-hidden"
+                        style={{ flexBasis: `${(1 - splitRatio) * 100}%` }}
+                      >
+                        <Imprinter2DView />
+                      </div>
+                    </div>
+                  </TabsContent>
+                </Tabs>
+              ) : (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <Shirt />
+                    </EmptyMedia>
+                    <EmptyTitle>Choose a Product</EmptyTitle>
+                    <EmptyDescription>Your designs go on it once you pick one.</EmptyDescription>
+                  </EmptyHeader>
+                  <EmptyContent>
+                    <Button onClick={showProducts}>Browse Products</Button>
+                  </EmptyContent>
+                </Empty>
+              )}
+            </div>
+            {rightPanelOpen && <RightPanel />}
           </div>
-          {rightPanelOpen && <RightPanel />}
         </div>
       </div>
 
@@ -151,17 +159,15 @@ export function ImprinterContent() {
       <Dialog open={showProductDialog && !!pendingDesignId}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Select a Product</DialogTitle>
-            <DialogDescription>
-              Choose a product to apply your design to. You can change the product later.
-            </DialogDescription>
+            <DialogTitle>Choose a Product</DialogTitle>
+            <DialogDescription>Your design goes on the one you pick. You can change it later.</DialogDescription>
           </DialogHeader>
           <ScrollArea className="max-h-[60vh]">
-            <div className="grid grid-cols-3 gap-3 p-1">
+            <div className="grid grid-cols-2 gap-3 p-1 sm:grid-cols-3">
               {availableProducts.map((product) => (
                 <button
                   className={cn(
-                    "group relative aspect-square overflow-hidden rounded-md border transition-all",
+                    "relative aspect-square overflow-hidden rounded-md border transition-all outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                     "bg-muted hover:border-primary hover:ring-2 hover:ring-primary/20",
                   )}
                   key={product.id}
@@ -172,7 +178,7 @@ export function ImprinterContent() {
                 >
                   {product.modelPreviewId || product.imageId ? (
                     <FallbackImage
-                      alt={product.name}
+                      alt=""
                       className="h-full w-full object-cover"
                       src={`/assets/${product.modelPreviewId ?? product.imageId}/view`}
                     />

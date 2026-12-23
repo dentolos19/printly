@@ -63,39 +63,39 @@ export function CanvasContextMenu({ children }: CanvasContextMenuProps) {
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className={"w-56"}>
         <ContextMenuItem disabled={!hasSelection} onClick={cutSelected}>
-          <Scissors className={"mr-2 h-4 w-4"} />
+          <Scissors />
           Cut
           <ContextMenuShortcut>⌘X</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuItem disabled={!hasSelection} onClick={copySelected}>
-          <Copy className={"mr-2 h-4 w-4"} />
+          <Copy />
           Copy
           <ContextMenuShortcut>⌘C</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuItem onClick={paste}>
-          <Clipboard className={"mr-2 h-4 w-4"} />
+          <Clipboard />
           Paste
           <ContextMenuShortcut>⌘V</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem disabled={!hasSelection} onClick={duplicateSelected}>
-          <Copy className={"mr-2 h-4 w-4"} />
+          <Copy />
           Duplicate
           <ContextMenuShortcut>⌘D</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuItem disabled={!hasSelection} onClick={deleteSelected}>
-          <Trash2 className={"mr-2 h-4 w-4"} />
+          <Trash2 />
           Delete
           <ContextMenuShortcut>⌫</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem disabled={!canGroup} onClick={groupSelected}>
-          <Group className={"mr-2 h-4 w-4"} />
+          <Group />
           Group
           <ContextMenuShortcut>⌘G</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuItem disabled={!canUngroup} onClick={ungroupSelected}>
-          <Ungroup className={"mr-2 h-4 w-4"} />
+          <Ungroup />
           Ungroup
           <ContextMenuShortcut>⌘⇧G</ContextMenuShortcut>
         </ContextMenuItem>
@@ -103,24 +103,24 @@ export function CanvasContextMenu({ children }: CanvasContextMenuProps) {
         {hasSelection && (
           <ContextMenuSub>
             <ContextMenuSubTrigger disabled={!hasSelection}>
-              <ArrowUp className={"mr-2 h-4 w-4"} />
+              <ArrowUp />
               Layer
             </ContextMenuSubTrigger>
             <ContextMenuSubContent>
               <ContextMenuItem onClick={bringToFront}>
-                <ArrowUpToLine className={"mr-2 h-4 w-4"} />
+                <ArrowUpToLine />
                 Bring to Front
               </ContextMenuItem>
               <ContextMenuItem onClick={bringForward}>
-                <ArrowUp className={"mr-2 h-4 w-4"} />
+                <ArrowUp />
                 Bring Forward
               </ContextMenuItem>
               <ContextMenuItem onClick={sendBackward}>
-                <ArrowDown className={"mr-2 h-4 w-4"} />
+                <ArrowDown />
                 Send Backward
               </ContextMenuItem>
               <ContextMenuItem onClick={sendToBack}>
-                <ArrowDownToLine className={"mr-2 h-4 w-4"} />
+                <ArrowDownToLine />
                 Send to Back
               </ContextMenuItem>
             </ContextMenuSubContent>
@@ -129,33 +129,33 @@ export function CanvasContextMenu({ children }: CanvasContextMenuProps) {
         {hasMultipleSelection && (
           <ContextMenuSub>
             <ContextMenuSubTrigger disabled={!hasMultipleSelection}>
-              <AlignCenter className={"mr-2 h-4 w-4"} />
+              <AlignCenter />
               Align
             </ContextMenuSubTrigger>
             <ContextMenuSubContent>
               <ContextMenuItem onClick={() => alignObjects("left")}>
-                <AlignLeft className={"mr-2 h-4 w-4"} />
+                <AlignLeft />
                 Align Left
               </ContextMenuItem>
               <ContextMenuItem onClick={() => alignObjects("center")}>
-                <AlignCenter className={"mr-2 h-4 w-4"} />
+                <AlignCenter />
                 Align Center
               </ContextMenuItem>
               <ContextMenuItem onClick={() => alignObjects("right")}>
-                <AlignRight className={"mr-2 h-4 w-4"} />
+                <AlignRight />
                 Align Right
               </ContextMenuItem>
               <ContextMenuSeparator />
               <ContextMenuItem onClick={() => alignObjects("top")}>
-                <ArrowUpToLine className={"mr-2 h-4 w-4"} />
+                <ArrowUpToLine />
                 Align Top
               </ContextMenuItem>
               <ContextMenuItem onClick={() => alignObjects("middle")}>
-                <AlignCenter className={"mr-2 h-4 w-4"} />
+                <AlignCenter />
                 Align Middle
               </ContextMenuItem>
               <ContextMenuItem onClick={() => alignObjects("bottom")}>
-                <ArrowDownToLine className={"mr-2 h-4 w-4"} />
+                <ArrowDownToLine />
                 Align Bottom
               </ContextMenuItem>
             </ContextMenuSubContent>
@@ -164,16 +164,16 @@ export function CanvasContextMenu({ children }: CanvasContextMenuProps) {
         {selectedObjects.length >= 3 && (
           <ContextMenuSub>
             <ContextMenuSubTrigger disabled={selectedObjects.length < 3}>
-              <AlignHorizontalDistributeCenter className={"mr-2 h-4 w-4"} />
+              <AlignHorizontalDistributeCenter />
               Distribute
             </ContextMenuSubTrigger>
             <ContextMenuSubContent>
               <ContextMenuItem onClick={() => distributeObjects("horizontal")}>
-                <AlignHorizontalDistributeCenter className={"mr-2 h-4 w-4"} />
+                <AlignHorizontalDistributeCenter />
                 Distribute Horizontally
               </ContextMenuItem>
               <ContextMenuItem onClick={() => distributeObjects("vertical")}>
-                <AlignVerticalDistributeCenter className={"mr-2 h-4 w-4"} />
+                <AlignVerticalDistributeCenter />
                 Distribute Vertically
               </ContextMenuItem>
             </ContextMenuSubContent>

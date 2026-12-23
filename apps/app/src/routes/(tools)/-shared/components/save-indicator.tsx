@@ -23,15 +23,18 @@ export function SaveIndicator({ status, lastSavedAt, isDirty }: SaveIndicatorPro
 
   const saveStatusText = {
     idle: "Not saved",
-    saving: "Saving...",
+    saving: "Saving…",
     saved: lastSavedAt ? formatLastSaved(lastSavedAt) : "Saved",
-    error: "Error saving",
+    error: "Not saved",
   };
+
+  // Nothing has changed since it was opened
+  if (status === "idle" && !isDirty) return null;
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+        <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
           {saveStatusIcon[status]}
           <span>{saveStatusText[status]}</span>
         </div>
@@ -47,7 +50,7 @@ function formatLastSaved(lastSavedAt: Date): string {
   const seconds = Math.floor(diff / 1000);
   const minutes = Math.floor(seconds / 60);
 
-  if (seconds < 60) return "Just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  return lastSavedAt.toLocaleTimeString();
+  if (seconds < 60) return "Saved just now";
+  if (minutes < 60) return `Saved ${minutes}m ago`;
+  return `Saved at ${lastSavedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
 }

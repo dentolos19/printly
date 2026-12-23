@@ -13,7 +13,6 @@ import {
   ChevronDown,
   Clipboard,
   Copy,
-  Eye,
   FileDown,
   FilePlus,
   Group,
@@ -30,7 +29,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { Button } from "#/components/ui/button";
 import {
@@ -44,9 +43,9 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
-import { Input } from "#/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import { cn } from "#/lib/utils";
+import { DesignNameInput, type DesignNameInputHandle } from "#/routes/(tools)/-shared/components/design-name-input";
 import { SaveIndicator } from "#/routes/(tools)/-shared/components/save-indicator";
 import { useUnsavedChangesGuard } from "#/routes/(tools)/-shared/hooks";
 
@@ -58,16 +57,10 @@ type ToolbarHeaderProps = {
   problemCount?: number;
 };
 
-const NAME_DEBOUNCE_MS = 800;
-
-type DebouncedNameInputHandle = {
-  flush: () => string;
-};
-
 export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProps) {
   const navigate = useNavigate();
   const [resizeDialogOpen, setResizeDialogOpen] = useState(false);
-  const nameInputRef = useRef<DebouncedNameInputHandle | null>(null);
+  const nameInputRef = useRef<DesignNameInputHandle | null>(null);
   const {
     designId,
     designName,
@@ -141,53 +134,57 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
   }
 
   return (
-    <div className={cn("flex h-12 items-center border-b bg-background px-2", className)}>
+    <header
+      className={cn(
+        "flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-background px-2 py-1.5 md:flex-nowrap",
+        className,
+      )}
+    >
       {/* Back button */}
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             aria-label="Go to Library"
-            className={"mr-2 h-8 w-8"}
             onClick={() => navigateWithGuard("/library?tab=designs")}
-            size={"icon"}
+            size="icon-sm"
             type={"button"}
             variant={"ghost"}
           >
-            <Home className={"h-4 w-4"} />
+            <Home />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Home</TooltipContent>
+        <TooltipContent>Library</TooltipContent>
       </Tooltip>
 
       {/* Menu Bar */}
-      <nav className={"flex items-center gap-1"}>
+      <div className="flex items-center gap-0.5 max-[22rem]:[&_[data-icon=inline-end]]:hidden">
         {/* File Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button className={"h-7 px-2 text-sm"} size={"sm"} type={"button"} variant={"ghost"}>
+            <Button size="sm" type="button" variant="ghost">
               File
-              <ChevronDown className={"ml-1 h-3 w-3"} />
+              <ChevronDown data-icon="inline-end" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align={"start"}>
             <DropdownMenuItem onClick={() => navigateWithGuard("/designer")}>
-              <FilePlus className={"mr-2 h-4 w-4"} />
+              <FilePlus />
               New
               <DropdownMenuShortcut>⌘N</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void handleSaveDesign()}>
-              <Save className={"mr-2 h-4 w-4"} />
+              <Save />
               Save
               <DropdownMenuShortcut>⌘S</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setResizeDialogOpen(true)}>
-              <Maximize className={"mr-2 h-4 w-4"} />
+              <Maximize />
               Resize
             </DropdownMenuItem>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
-                <FileDown className={"mr-2 h-4 w-4"} />
+                <FileDown />
                 Export
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
@@ -198,8 +195,8 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
               </DropdownMenuSubContent>
             </DropdownMenuSub>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className={"text-destructive"} onClick={clearCanvas}>
-              <Trash2 className={"mr-2 h-4 w-4"} />
+            <DropdownMenuItem onClick={clearCanvas} variant="destructive">
+              <Trash2 />
               Clear Canvas
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -208,57 +205,57 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
         {/* Edit Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button className={"h-7 px-2 text-sm"} size={"sm"} type={"button"} variant={"ghost"}>
+            <Button size="sm" type="button" variant="ghost">
               Edit
-              <ChevronDown className={"ml-1 h-3 w-3"} />
+              <ChevronDown data-icon="inline-end" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align={"start"}>
             <DropdownMenuItem disabled={!canUndo} onClick={undo}>
-              <Undo2 className={"mr-2 h-4 w-4"} />
+              <Undo2 />
               Undo
               <DropdownMenuShortcut>⌘Z</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem disabled={!canRedo} onClick={redo}>
-              <Redo2 className={"mr-2 h-4 w-4"} />
+              <Redo2 />
               Redo
               <DropdownMenuShortcut>⌘⇧Z</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={cutSelected}>
-              <Scissors className={"mr-2 h-4 w-4"} />
+              <Scissors />
               Cut
               <DropdownMenuShortcut>⌘X</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={copySelected}>
-              <Copy className={"mr-2 h-4 w-4"} />
+              <Copy />
               Copy
               <DropdownMenuShortcut>⌘C</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={paste}>
-              <Clipboard className={"mr-2 h-4 w-4"} />
+              <Clipboard />
               Paste
               <DropdownMenuShortcut>⌘V</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={duplicateSelected}>
-              <Copy className={"mr-2 h-4 w-4"} />
+              <Copy />
               Duplicate
               <DropdownMenuShortcut>⌘D</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={deleteSelected}>
-              <Trash2 className={"mr-2 h-4 w-4"} />
+              <Trash2 />
               Delete
               <DropdownMenuShortcut>⌫</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={groupSelected}>
-              <Group className={"mr-2 h-4 w-4"} />
+              <Group />
               Group
               <DropdownMenuShortcut>⌘G</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={ungroupSelected}>
-              <Ungroup className={"mr-2 h-4 w-4"} />
+              <Ungroup />
               Ungroup
               <DropdownMenuShortcut>⌘⇧G</DropdownMenuShortcut>
             </DropdownMenuItem>
@@ -268,74 +265,74 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
         {/* Layer Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button className={"h-7 px-2 text-sm"} size={"sm"} type={"button"} variant={"ghost"}>
+            <Button size="sm" type="button" variant="ghost">
               Layer
-              <ChevronDown className={"ml-1 h-3 w-3"} />
+              <ChevronDown data-icon="inline-end" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align={"start"}>
             <DropdownMenuItem onClick={bringToFront}>
-              <ArrowUpToLine className={"mr-2 h-4 w-4"} />
+              <ArrowUpToLine />
               Bring to Front
             </DropdownMenuItem>
             <DropdownMenuItem onClick={bringForward}>
-              <ArrowUp className={"mr-2 h-4 w-4"} />
+              <ArrowUp />
               Bring Forward
             </DropdownMenuItem>
             <DropdownMenuItem onClick={sendBackward}>
-              <ArrowDown className={"mr-2 h-4 w-4"} />
+              <ArrowDown />
               Send Backward
             </DropdownMenuItem>
             <DropdownMenuItem onClick={sendToBack}>
-              <ArrowDownToLine className={"mr-2 h-4 w-4"} />
+              <ArrowDownToLine />
               Send to Back
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
-                <AlignLeft className={"mr-2 h-4 w-4"} />
+                <AlignLeft />
                 Align
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
                 <DropdownMenuItem onClick={() => alignObjects("left")}>
-                  <AlignLeft className={"mr-2 h-4 w-4"} />
+                  <AlignLeft />
                   Align Left
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => alignObjects("center")}>
-                  <AlignCenter className={"mr-2 h-4 w-4"} />
+                  <AlignCenter />
                   Align Center
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => alignObjects("right")}>
-                  <AlignRight className={"mr-2 h-4 w-4"} />
+                  <AlignRight />
                   Align Right
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => alignObjects("top")}>
-                  <ArrowUpToLine className={"mr-2 h-4 w-4"} />
+                  <ArrowUpToLine />
                   Align Top
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => alignObjects("middle")}>
-                  <AlignCenter className={"mr-2 h-4 w-4"} />
+                  <AlignCenter />
                   Align Middle
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => alignObjects("bottom")}>
-                  <ArrowDownToLine className={"mr-2 h-4 w-4"} />
+                  <ArrowDownToLine />
                   Align Bottom
                 </DropdownMenuItem>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
-                <AlignHorizontalDistributeCenter className={"mr-2 h-4 w-4"} />
+                <AlignHorizontalDistributeCenter />
                 Distribute
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
                 <DropdownMenuItem onClick={() => distributeObjects("horizontal")}>
-                  <AlignHorizontalDistributeCenter className={"mr-2 h-4 w-4"} />
+                  <AlignHorizontalDistributeCenter />
                   Distribute Horizontally
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => distributeObjects("vertical")}>
-                  <AlignVerticalDistributeCenter className={"mr-2 h-4 w-4"} />
+                  <AlignVerticalDistributeCenter />
                   Distribute Vertically
                 </DropdownMenuItem>
               </DropdownMenuSubContent>
@@ -346,50 +343,38 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
         {/* View Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button className={"h-7 px-2 text-sm"} size={"sm"} type={"button"} variant={"ghost"}>
+            <Button size="sm" type="button" variant="ghost">
               View
-              <ChevronDown className={"ml-1 h-3 w-3"} />
+              <ChevronDown data-icon="inline-end" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align={"start"}>
-            <DropdownMenuItem>
-              <Eye className={"mr-2 h-4 w-4"} />
-              Preview
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={zoomIn}>
-              <ZoomIn className={"mr-2 h-4 w-4"} />
+              <ZoomIn />
               Zoom In
               <DropdownMenuShortcut>⌘+</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={zoomOut}>
-              <ZoomOut className={"mr-2 h-4 w-4"} />
+              <ZoomOut />
               Zoom Out
               <DropdownMenuShortcut>⌘-</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={fitToScreen}>
-              <Maximize2 className={"mr-2 h-4 w-4"} />
+              <Maximize2 />
               Fit to Screen
               <DropdownMenuShortcut>⌘1</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={resetZoom}>
-              <Maximize className={"mr-2 h-4 w-4"} />
+              <Maximize />
               Actual Size
               <DropdownMenuShortcut>⌘0</DropdownMenuShortcut>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </nav>
+      </div>
 
-      {/* Spacer */}
-      <div className={"flex-1"} />
-
-      {/* Save status */}
-      <SaveIndicator isDirty={isDirty} lastSavedAt={lastSavedAt} status={saveStatus} />
-
-      {/* Design name (debounced) */}
-      <div className={"flex items-center gap-2 pl-4"}>
-        <DebouncedNameInput
+      <div className="flex min-w-0 items-center gap-2 max-md:w-full md:flex-1 md:justify-end">
+        <DesignNameInput
           onChange={(name) => {
             setDesignName(name);
             triggerAutoSave();
@@ -401,25 +386,17 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
           ref={nameInputRef}
           value={designName}
         />
+        <SaveIndicator isDirty={isDirty} lastSavedAt={lastSavedAt} status={saveStatus} />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button disabled={saveStatus === "saving"} onClick={handleImprint} size="sm" type="button">
+              <Shirt data-icon="inline-start" />
+              Imprint
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Place this design on a product</TooltipContent>
+        </Tooltip>
       </div>
-
-      {/* Imprint button */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            className={"ml-2 h-7 gap-1.5 px-3"}
-            disabled={saveStatus === "saving"}
-            onClick={handleImprint}
-            size={"sm"}
-            type={"button"}
-            variant={"default"}
-          >
-            <Shirt className={"h-4 w-4"} />
-            Imprint
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>Apply this design to a product</TooltipContent>
-      </Tooltip>
 
       {/* Problem indicator */}
       {problemCount > 0 && (
@@ -435,76 +412,6 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
         onResize={resizeDesign}
         open={resizeDialogOpen}
       />
-    </div>
+    </header>
   );
 }
-
-const DebouncedNameInput = forwardRef<
-  DebouncedNameInputHandle,
-  {
-    value: string;
-    onChange: (name: string) => void;
-    onCommit?: (name: string) => void;
-    placeholder?: string;
-  }
->(function DebouncedNameInput({ value, onChange, onCommit, placeholder }, ref) {
-  const [localValue, setLocalValue] = useState(value);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const localValueRef = useRef(value);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-
-  useEffect(() => {
-    setLocalValue(value);
-    localValueRef.current = value;
-  }, [value]);
-
-  const flush = useCallback(() => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
-    const latestValue = localValueRef.current;
-    onChangeRef.current(latestValue);
-    return latestValue;
-  }, []);
-
-  useImperativeHandle(ref, () => ({ flush }), [flush]);
-
-  const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const next = e.target.value;
-    setLocalValue(next);
-    localValueRef.current = next;
-
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => {
-      onChangeRef.current(next);
-      timeoutRef.current = null;
-    }, NAME_DEBOUNCE_MS);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, []);
-
-  return (
-    <Input
-      className={"h-7 w-48 border-none bg-transparent px-1 text-sm font-medium shadow-none focus-visible:ring-1"}
-      onBlur={() => {
-        const latestValue = flush();
-        onCommit?.(latestValue);
-      }}
-      onChange={handleChange}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          const latestValue = flush();
-          onCommit?.(latestValue);
-        }
-      }}
-      placeholder={placeholder}
-      value={localValue}
-    />
-  );
-});

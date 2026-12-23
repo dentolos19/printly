@@ -1,124 +1,39 @@
-import { ChevronLeft, Loader2, Upload } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "#/components/ui/button";
-import { ScrollArea } from "#/components/ui/scroll-area";
+import { Input } from "#/components/ui/input";
 import { Skeleton } from "#/components/ui/skeleton";
+import { Spinner } from "#/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { useServer } from "#/lib/providers/server";
 import type { Asset } from "#/lib/server/asset";
 import type { Design } from "#/lib/server/design";
-import type { ProductVariantResponse } from "#/lib/server/product";
+import { ProductSizeLabels, type ProductVariantResponse } from "#/lib/server/product";
 import { cn } from "#/lib/utils";
 import { FallbackImage } from "#/routes/(tools)/-shared/components/fallback-image";
+import { ToolPanel } from "#/routes/(tools)/-shared/components/tool-panel";
 
 import { useImprinter } from "../hooks/use-imprinter";
 
-type LeftPanelProps = {
-  className?: string;
+const PANEL_TITLES = {
+  assets: "Your Assets",
+  designs: "Your Designs",
+  products: "Products",
+  templates: "Templates",
 };
 
-export function LeftPanel({ className }: LeftPanelProps) {
+export function LeftPanel() {
   const { leftPanelView, setLeftPanelView } = useImprinter();
-  const [width, setWidth] = useState(256);
-  const [isResizing, setIsResizing] = useState(false);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const startXRef = useRef(0);
-  const startWidthRef = useRef(0);
-
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      setIsResizing(true);
-      startXRef.current = e.clientX;
-      startWidthRef.current = width;
-    },
-    [width],
-  );
-
-  const handleMouseMove = useCallback(
-    (e: MouseEvent) => {
-      if (!isResizing || !panelRef.current) return;
-
-      const deltaX = e.clientX - startXRef.current;
-      const newWidth = startWidthRef.current + deltaX;
-      if (newWidth >= 200 && newWidth <= 500) {
-        setWidth(newWidth);
-      }
-    },
-    [isResizing],
-  );
-
-  const handleMouseUp = useCallback(() => {
-    setIsResizing(false);
-  }, []);
-
-  useEffect(() => {
-    if (isResizing) {
-      document.addEventListener("mousemove", handleMouseMove);
-      document.addEventListener("mouseup", handleMouseUp);
-      document.body.style.cursor = "ew-resize";
-      document.body.style.userSelect = "none";
-
-      return () => {
-        document.removeEventListener("mousemove", handleMouseMove);
-        document.removeEventListener("mouseup", handleMouseUp);
-        document.body.style.cursor = "";
-        document.body.style.userSelect = "";
-      };
-    }
-  }, [isResizing, handleMouseMove, handleMouseUp]);
-
-  if (!leftPanelView) {
-    return null;
-  }
+  if (!leftPanelView) return null;
 
   return (
-    <div
-      className={cn("relative flex h-full flex-col border-r bg-background", className)}
-      ref={panelRef}
-      style={{ width }}
-    >
-      <PanelHeader onClose={() => setLeftPanelView(null)} view={leftPanelView} />
-      <ScrollArea className="h-0 flex-1">
-        {leftPanelView === "products" && <ProductsPanel />}
-        {leftPanelView === "designs" && <DesignsPanel />}
-        {leftPanelView === "assets" && <AssetsPanel />}
-      </ScrollArea>
-      <div
-        className={cn(
-          "absolute top-0 right-0 h-full w-1 cursor-ew-resize transition-colors hover:bg-primary",
-          isResizing && "bg-primary",
-        )}
-        onMouseDown={handleMouseDown}
-      />
-    </div>
-  );
-}
-
-// ============================================================================
-// Panel Header
-// ============================================================================
-
-type PanelHeaderProps = {
-  view: "designs" | "assets" | "templates" | "products";
-  onClose: () => void;
-};
-
-function PanelHeader({ view, onClose }: PanelHeaderProps) {
-  const titles = {
-    products: "Select Product",
-    designs: "Your Designs",
-    assets: "Your Assets",
-    templates: "Templates",
-  };
-
-  return (
-    <div className="flex shrink-0 items-center justify-between border-b px-3 py-2">
-      <span className="text-sm font-medium">{titles[view]}</span>
-      <Button aria-label="Close Panel" className="h-7 w-7" onClick={onClose} size="icon" variant="ghost">
-        <ChevronLeft className="h-4 w-4" />
-      </Button>
-    </div>
+    <ToolPanel onClose={() => setLeftPanelView(null)} side="left" title={PANEL_TITLES[leftPanelView]}>
+      {leftPanelView === "products" && <ProductsPanel />}
+      {leftPanelView === "designs" && <DesignsPanel />}
+      {leftPanelView === "assets" && <AssetsPanel />}
+    </ToolPanel>
   );
 }
 
@@ -149,8 +64,8 @@ function ProductsPanel() {
   if (availableProducts.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center p-6 text-center">
-        <p className="text-sm text-muted-foreground">No products with 3D models available</p>
-        <p className="mt-1 text-xs text-muted-foreground">Contact admin to add products</p>
+        <p className="text-sm text-muted-foreground">No Products Available</p>
+        <p className="mt-1 text-xs text-muted-foreground">No product has a 3D model yet.</p>
       </div>
     );
   }
@@ -159,12 +74,11 @@ function ProductsPanel() {
     <div className="flex flex-col gap-4 p-3">
       {/* Product Grid */}
       <div className="space-y-2">
-        <span className="text-xs font-medium text-muted-foreground uppercase">Products</span>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 max-md:grid-cols-3">
           {availableProducts.map((product) => (
             <button
               className={cn(
-                "group relative aspect-square w-full overflow-hidden rounded-md border transition-all",
+                "group relative aspect-square w-full overflow-hidden rounded-md border transition-all outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 selectedProduct?.product.id === product.id
                   ? "border-primary ring-2 ring-primary/20"
                   : "bg-muted hover:border-primary",
@@ -174,7 +88,7 @@ function ProductsPanel() {
             >
               {product.modelPreviewId || product.imageId ? (
                 <FallbackImage
-                  alt={product.name}
+                  alt=""
                   className="h-full w-full object-cover"
                   src={`/assets/${product.modelPreviewId ?? product.imageId}/view`}
                 />
@@ -194,20 +108,21 @@ function ProductsPanel() {
       {/* Variant Colors */}
       {selectedProduct && availableColors.length > 0 && (
         <div className="space-y-2">
-          <span className="text-xs font-medium text-muted-foreground uppercase">Variant</span>
+          <span className="text-xs font-medium text-muted-foreground">Color and Size</span>
           <div className="flex flex-wrap gap-2">
             {selectedProduct.product.variants.map((variant) => (
               <button
+                aria-pressed={selectedProduct.variant?.id === variant.id}
                 className={cn(
-                  "rounded-md border px-3 py-1.5 text-xs transition-all",
+                  "rounded-md border px-3 py-1.5 text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:py-3",
                   selectedProduct.variant?.id === variant.id
-                    ? "border-primary bg-primary/10 text-primary"
+                    ? "border-primary bg-primary text-primary-foreground"
                     : "hover:border-primary",
                 )}
                 key={variant.id}
                 onClick={() => handleVariantClick(variant)}
               >
-                {variant.color}
+                {variant.color}, {ProductSizeLabels[variant.size]}
               </button>
             ))}
           </div>
@@ -217,16 +132,18 @@ function ProductsPanel() {
       {/* Model Color Picker */}
       {selectedProduct && (
         <div className="space-y-2">
-          <span className="text-xs font-medium text-muted-foreground uppercase">Model Color</span>
+          <span className="text-xs font-medium text-muted-foreground">Model Color</span>
           <div className="flex gap-2">
             <input
-              className="h-8 w-8 cursor-pointer rounded border"
+              aria-label="Model Color"
+              className="size-9 cursor-pointer rounded border"
               onChange={(e) => changeProductColor(e.target.value)}
               type="color"
               value={productColor}
             />
-            <input
-              className="flex-1 rounded-md border border-input bg-background px-2 text-xs"
+            <Input
+              aria-label="Model Color Code"
+              className="flex-1 font-mono text-sm"
               onChange={(e) => changeProductColor(e.target.value)}
               type="text"
               value={productColor}
@@ -262,7 +179,7 @@ function DesignsPanel() {
 
   if (loading) {
     return (
-      <div className="grid grid-cols-2 gap-2 p-3">
+      <div className="grid grid-cols-2 gap-2 p-3 max-md:grid-cols-3">
         {Array.from({ length: 6 }).map((_, i) => (
           <Skeleton className="aspect-square w-full" key={i} />
         ))}
@@ -273,26 +190,22 @@ function DesignsPanel() {
   if (designs.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center p-6 text-center">
-        <p className="text-sm text-muted-foreground">No designs found</p>
-        <p className="mt-1 text-xs text-muted-foreground">Create designs in the Designer first</p>
+        <p className="text-sm text-muted-foreground">No Designs Yet</p>
+        <p className="mt-1 text-xs text-muted-foreground">Create one in the designer, then come back.</p>
       </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-2 gap-2 p-3">
+    <div className="grid grid-cols-2 gap-2 p-3 max-md:grid-cols-3">
       {designs.map((design) => (
         <button
-          className="group relative aspect-square w-full overflow-hidden rounded-md border bg-muted transition-colors hover:border-primary"
+          className="group relative aspect-square w-full overflow-hidden rounded-md border bg-muted transition-colors outline-none hover:border-primary focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/50"
           key={design.id}
           onClick={() => handleDesignClick(design)}
         >
           {design.coverId ? (
-            <FallbackImage
-              alt={design.name}
-              className="h-full w-full object-cover"
-              src={`/assets/${design.coverId}/view`}
-            />
+            <FallbackImage alt="" className="h-full w-full object-cover" src={`/assets/${design.coverId}/view`} />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
               No preview
@@ -322,7 +235,7 @@ function AssetsPanel() {
   useEffect(() => {
     api.asset
       .getAssets()
-      .then(setAssets)
+      .then((assets) => setAssets(assets.filter((asset) => asset.type.startsWith("image/"))))
       .catch(console.error)
       .finally(() => setLoading(false));
   }, [api.asset]);
@@ -339,6 +252,7 @@ function AssetsPanel() {
       }
     } catch (error) {
       console.error("Upload failed:", error);
+      toast.error(error instanceof Error ? error.message : "The image could not be uploaded.");
     } finally {
       setUploading(false);
       if (fileInputRef.current) {
@@ -374,29 +288,25 @@ function AssetsPanel() {
 
       <TabsContent className="mt-0 h-full" value="library">
         {loading ? (
-          <div className="grid grid-cols-2 gap-2 p-3">
+          <div className="grid grid-cols-2 gap-2 p-3 max-md:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <Skeleton className="aspect-square w-full" key={i} />
             ))}
           </div>
         ) : assets.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-6 text-center">
-            <p className="text-sm text-muted-foreground">No assets found</p>
-            <p className="mt-1 text-xs text-muted-foreground">Upload images to use them</p>
+            <p className="text-sm text-muted-foreground">No Assets Yet</p>
+            <p className="mt-1 text-xs text-muted-foreground">Upload an image to place it.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2 p-3">
+          <div className="grid grid-cols-2 gap-2 p-3 max-md:grid-cols-3">
             {assets.map((asset) => (
               <button
-                className="group relative aspect-square w-full overflow-hidden rounded-md border bg-muted transition-colors hover:border-primary"
+                className="group relative aspect-square w-full overflow-hidden rounded-md border bg-muted transition-colors outline-none hover:border-primary focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/50"
                 key={asset.id}
                 onClick={() => handleAssetClick(asset)}
               >
-                <FallbackImage
-                  alt={asset.name}
-                  className="h-full w-full object-cover"
-                  src={`/assets/${asset.id}/view`}
-                />
+                <FallbackImage alt="" className="h-full w-full object-cover" src={`/assets/${asset.id}/view`} />
                 <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/60 to-transparent p-2">
                   <p className="truncate text-xs font-medium text-white">{asset.name}</p>
                 </div>
@@ -417,21 +327,10 @@ function AssetsPanel() {
             type="file"
           />
           <Button className="w-full" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
-            {uploading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Uploading...
-              </>
-            ) : (
-              <>
-                <Upload className="mr-2 h-4 w-4" />
-                Choose Files
-              </>
-            )}
+            {uploading ? <Spinner data-icon="inline-start" /> : <Upload data-icon="inline-start" />}
+            Choose Files
           </Button>
-          <p className="text-xs text-muted-foreground">
-            Upload images to use in your imprints. Supports PNG, JPG, and SVG.
-          </p>
+          <p className="text-xs text-muted-foreground">PNG, JPG, or SVG.</p>
         </div>
       </TabsContent>
     </Tabs>

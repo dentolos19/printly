@@ -1,5 +1,5 @@
 import { Pipette } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
 
 import { Button } from "#/components/ui/button";
@@ -10,6 +10,8 @@ import { cn } from "#/lib/utils";
 type ColorPickerProps = {
   color: string;
   onChange: (color: string) => void;
+  /** Runs once when the picker closes, after any number of changes. */
+  onCommit?: () => void;
   label?: string;
   className?: string;
 };
@@ -37,8 +39,16 @@ const PRESET_COLORS = [
   "#78716c",
 ];
 
-export function ColorPicker({ color, onChange, label, className }: ColorPickerProps) {
+export function ColorPicker({ color, onChange, onCommit, label, className }: ColorPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
+
+  const initialColorRef = useRef(color);
+
+  function handleOpenChange(open: boolean) {
+    setIsOpen(open);
+    if (open) initialColorRef.current = color;
+    else if (color !== initialColorRef.current) onCommit?.();
+  }
 
   function handlePresetClick(presetColor: string) {
     onChange(presetColor);
@@ -58,7 +68,7 @@ export function ColorPicker({ color, onChange, label, className }: ColorPickerPr
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label && <Label className={"text-xs text-muted-foreground"}>{label}</Label>}
-      <Popover onOpenChange={setIsOpen} open={isOpen}>
+      <Popover onOpenChange={handleOpenChange} open={isOpen}>
         <PopoverTrigger asChild>
           <Button
             className={cn("h-8 w-full justify-start gap-2 px-2", !color && "text-muted-foreground")}
@@ -79,6 +89,7 @@ export function ColorPicker({ color, onChange, label, className }: ColorPickerPr
             <div className={"flex items-center gap-2"}>
               <div className={"flex-1"}>
                 <HexColorInput
+                  aria-label="Color Code"
                   className={cn(
                     "h-8 w-full rounded-md border border-input bg-background px-2 text-xs",
                     "focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none",
@@ -107,8 +118,9 @@ export function ColorPicker({ color, onChange, label, className }: ColorPickerPr
               <div className={"grid grid-cols-10 gap-1"}>
                 {PRESET_COLORS.map((presetColor) => (
                   <button
+                    aria-label={presetColor}
                     className={cn(
-                      "h-5 w-5 rounded-sm border border-border transition-transform hover:scale-110",
+                      "size-5 rounded-sm border border-border transition-transform hover:scale-110",
                       color === presetColor && "ring-2 ring-ring ring-offset-1",
                     )}
                     key={presetColor}

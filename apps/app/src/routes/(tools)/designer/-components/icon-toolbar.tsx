@@ -1,6 +1,7 @@
 import {
   Circle,
   Image,
+  Layers,
   Minus,
   MousePointer2,
   PenTool,
@@ -13,8 +14,8 @@ import {
 } from "lucide-react";
 
 import { Button } from "#/components/ui/button";
-import { Separator } from "#/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
+import { useIsMobile } from "#/hooks/use-mobile";
 import { cn } from "#/lib/utils";
 import { useDesigner } from "#/routes/(tools)/designer/-components/hooks";
 import type { ToolType } from "#/routes/(tools)/designer/-types";
@@ -46,13 +47,24 @@ const UTILITY_TOOLS: ToolItem[] = [{ id: "draw", icon: PenTool, label: "Draw", s
 
 type IconToolbarProps = {
   className?: string;
+  propertiesOpen: boolean;
+  onPropertiesOpenChange: (open: boolean) => void;
 };
 
-export function IconToolbar({ className }: IconToolbarProps) {
+export function IconToolbar({ className, onPropertiesOpenChange, propertiesOpen }: IconToolbarProps) {
+  const isMobile = useIsMobile();
   const { activeTool, setActiveTool, addRectangle, addCircle, addTriangle, addLine, addText, setDrawingMode } =
     useDesigner();
 
+  function handlePropertiesToggle() {
+    onPropertiesOpenChange(!propertiesOpen);
+    if (isMobile && activeTool !== "draw") setActiveTool("select");
+  }
+
   function handleToolClick(tool: ToolType) {
+    // A phone has room for one panel at a time
+    if (isMobile) onPropertiesOpenChange(false);
+
     if (tool === "draw") {
       setActiveTool(tool);
       setDrawingMode(true);
@@ -99,16 +111,16 @@ export function IconToolbar({ className }: IconToolbarProps) {
           <Button
             aria-label={tool.label}
             aria-pressed={isActive}
-            className={cn("h-10 w-10", isActive && "bg-accent")}
+            className="size-10 shrink-0 [&_svg]:size-5!"
             onClick={() => handleToolClick(tool.id)}
-            size={"icon"}
-            type={"button"}
+            size="icon"
+            type="button"
             variant={isActive ? "secondary" : "ghost"}
           >
-            <Icon className={"h-5 w-5"} />
+            <Icon />
           </Button>
         </TooltipTrigger>
-        <TooltipContent side={"right"}>
+        <TooltipContent side={isMobile ? "top" : "right"}>
           <p>
             {tool.label}
             {tool.shortcut && <span className={"ml-2 text-muted-foreground"}>({tool.shortcut})</span>}
@@ -119,19 +131,43 @@ export function IconToolbar({ className }: IconToolbarProps) {
   }
 
   return (
-    <div className={cn("flex w-12 flex-col items-center border-r bg-background py-2", className)}>
-      {/* Primary tools */}
-      <div className={"flex flex-col items-center gap-1"}>{TOOLS.map(renderToolButton)}</div>
-
-      <Separator className={"my-2 w-8"} />
-
-      {/* Secondary tools */}
-      <div className={"flex flex-col items-center gap-1"}>{SECONDARY_TOOLS.map(renderToolButton)}</div>
-
-      <Separator className={"my-2 w-8"} />
-
-      {/* Utility tools */}
-      <div className={"flex flex-col items-center gap-1"}>{UTILITY_TOOLS.map(renderToolButton)}</div>
+    <div
+      aria-label="Tools"
+      className={cn(
+        "flex shrink-0 items-center gap-1 overflow-auto bg-background p-1 max-md:border-t md:w-13 md:flex-col md:border-r md:py-2",
+        className,
+      )}
+      role="toolbar"
+    >
+      {TOOLS.map(renderToolButton)}
+      <Divider />
+      {SECONDARY_TOOLS.map(renderToolButton)}
+      <Divider />
+      {UTILITY_TOOLS.map(renderToolButton)}
+      <Divider />
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            aria-label="Layers and Properties"
+            aria-pressed={propertiesOpen}
+            className={cn(
+              "size-10 shrink-0 max-md:sticky max-md:right-0 [&_svg]:size-5!",
+              !propertiesOpen && "max-md:bg-background",
+            )}
+            onClick={handlePropertiesToggle}
+            size="icon"
+            type="button"
+            variant={propertiesOpen ? "secondary" : "ghost"}
+          >
+            <Layers />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side={isMobile ? "top" : "right"}>Layers and Properties</TooltipContent>
+      </Tooltip>
     </div>
   );
+}
+
+function Divider() {
+  return <div aria-hidden className="shrink-0 bg-border max-md:mx-1 max-md:h-6 max-md:w-px md:my-1 md:h-px md:w-8" />;
 }

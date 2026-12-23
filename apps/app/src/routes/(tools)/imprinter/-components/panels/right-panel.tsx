@@ -10,124 +10,44 @@ import {
   Lock,
   MapPin,
   RotateCcw,
-  Settings,
   Trash2,
   Unlock,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "#/components/ui/collapsible";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import { ScrollArea } from "#/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Separator } from "#/components/ui/separator";
 import { Slider } from "#/components/ui/slider";
+import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { cn } from "#/lib/utils";
 import { FallbackImage } from "#/routes/(tools)/-shared/components/fallback-image";
+import { ToolPanel } from "#/routes/(tools)/-shared/components/tool-panel";
 
 import type { PrintArea } from "../../-types";
+import { toDegrees, toRadians } from "../../-utils/rotation";
 import { useImprinter } from "../hooks/use-imprinter";
 
-type RightPanelProps = {
-  className?: string;
-};
-
-export function RightPanel({ className }: RightPanelProps) {
+export function RightPanel() {
+  const { setRightPanelOpen } = useImprinter();
   const [printAreaOpen, setPrintAreaOpen] = useState(true);
   const [designsOpen, setDesignsOpen] = useState(true);
   const [transformOpen, setTransformOpen] = useState(true);
-  const [width, setWidth] = useState(288);
-  const [isResizing, setIsResizing] = useState(false);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const startXRef = useRef(0);
-  const startWidthRef = useRef(0);
-
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      setIsResizing(true);
-      startXRef.current = e.clientX;
-      startWidthRef.current = width;
-    },
-    [width],
-  );
-
-  const handleMouseMove = useCallback(
-    (e: MouseEvent) => {
-      if (!isResizing || !panelRef.current) return;
-
-      const deltaX = startXRef.current - e.clientX;
-      const newWidth = startWidthRef.current + deltaX;
-      if (newWidth >= 200 && newWidth <= 500) {
-        setWidth(newWidth);
-      }
-    },
-    [isResizing],
-  );
-
-  const handleMouseUp = useCallback(() => {
-    setIsResizing(false);
-  }, []);
-
-  useEffect(() => {
-    if (isResizing) {
-      document.addEventListener("mousemove", handleMouseMove);
-      document.addEventListener("mouseup", handleMouseUp);
-      document.body.style.cursor = "ew-resize";
-      document.body.style.userSelect = "none";
-
-      return () => {
-        document.removeEventListener("mousemove", handleMouseMove);
-        document.removeEventListener("mouseup", handleMouseUp);
-        document.body.style.cursor = "";
-        document.body.style.userSelect = "";
-      };
-    }
-  }, [isResizing, handleMouseMove, handleMouseUp]);
 
   return (
-    <div
-      className={cn("relative flex h-full flex-col border-l bg-background", className)}
-      ref={panelRef}
-      style={{ width }}
-    >
-      <div
-        className={cn(
-          "absolute top-0 left-0 z-10 h-full w-1.5 cursor-ew-resize transition-colors hover:bg-primary",
-          isResizing && "bg-primary",
-        )}
-        onMouseDown={handleMouseDown}
-      />
-
-      <PanelHeader />
-
-      <ScrollArea className="h-0 flex-1">
-        <div className="space-y-1 p-2">
-          <PrintAreaSection onOpenChange={setPrintAreaOpen} open={printAreaOpen} />
-          <Separator className="my-2" />
-          <AppliedDesignsSection onOpenChange={setDesignsOpen} open={designsOpen} />
-          <Separator className="my-2" />
-          <TransformSection onOpenChange={setTransformOpen} open={transformOpen} />
-        </div>
-      </ScrollArea>
-    </div>
-  );
-}
-
-// ============================================================================
-// Panel Header
-// ============================================================================
-
-function PanelHeader() {
-  return (
-    <div className="flex h-10 shrink-0 items-center justify-between border-b px-3">
-      <div className="flex items-center gap-2">
-        <Settings className="h-4 w-4" />
-        <span className="text-sm font-medium">Properties</span>
+    <ToolPanel defaultWidth={288} onClose={() => setRightPanelOpen(false)} side="right" title="Properties">
+      <div className="flex flex-col gap-1 p-2">
+        <PrintAreaSection onOpenChange={setPrintAreaOpen} open={printAreaOpen} />
+        <Separator className="my-1" />
+        <AppliedDesignsSection onOpenChange={setDesignsOpen} open={designsOpen} />
+        <Separator className="my-1" />
+        <TransformSection onOpenChange={setTransformOpen} open={transformOpen} />
       </div>
-    </div>
+    </ToolPanel>
   );
 }
 
@@ -153,15 +73,15 @@ function PrintAreaSection({ open, onOpenChange }: PrintAreaSectionProps) {
         </div>
         {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
       </CollapsibleTrigger>
-      <CollapsibleContent className="space-y-3 px-2 pt-3 pb-2">
+      <CollapsibleContent className="flex flex-col gap-3 px-2 pt-3 pb-2">
         {!selectedProduct ? (
-          <p className="text-xs text-muted-foreground">Select a product first</p>
+          <p className="text-xs text-muted-foreground">Choose a product first.</p>
         ) : (
           <>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <Label className="text-xs">Active Area</Label>
               <Select onValueChange={(v) => setActivePrintArea(v as PrintArea)} value={activePrintArea}>
-                <SelectTrigger>
+                <SelectTrigger aria-label="Active Area">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -173,30 +93,27 @@ function PrintAreaSection({ open, onOpenChange }: PrintAreaSectionProps) {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <Label className="text-xs">Placement Mode</Label>
-              <div className="flex gap-1">
-                <Button
-                  className="h-7 flex-1 text-xs"
-                  onClick={() => setPlacementMode("zone")}
-                  size="sm"
-                  variant={placementMode === "zone" ? "default" : "outline"}
-                >
+              <ToggleGroup
+                aria-label="Placement Mode"
+                className="w-full"
+                onValueChange={(mode) => mode && setPlacementMode(mode as "free" | "zone")}
+                type="single"
+                value={placementMode}
+                variant="outline"
+              >
+                <ToggleGroupItem className="flex-1" value="zone">
                   Zone
-                </Button>
-                <Button
-                  className="h-7 flex-1 text-xs"
-                  onClick={() => setPlacementMode("free")}
-                  size="sm"
-                  variant={placementMode === "free" ? "default" : "outline"}
-                >
+                </ToggleGroupItem>
+                <ToggleGroupItem className="flex-1" value="free">
                   Free
-                </Button>
-              </div>
-              <p className="text-[10px] text-muted-foreground">
+                </ToggleGroupItem>
+              </ToggleGroup>
+              <p className="text-xs text-muted-foreground">
                 {placementMode === "zone"
-                  ? "Designs snap to the active print area zone."
-                  : "Click anywhere on the model to place a design."}
+                  ? "Designs stay inside the active print area."
+                  : "Click the product to place a design."}
               </p>
             </div>
           </>
@@ -269,30 +186,30 @@ function AppliedDesignsSection({ open, onOpenChange }: AppliedDesignsSectionProp
         </div>
         {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
       </CollapsibleTrigger>
-      <CollapsibleContent className="space-y-1 px-2 pt-3 pb-2">
+      <CollapsibleContent className="flex flex-col gap-1 px-2 pt-3 pb-2">
         {appliedDesigns.length === 0 ? (
           <div className="py-4 text-center">
-            <p className="text-xs text-muted-foreground">No designs applied</p>
+            <p className="text-xs text-muted-foreground">Choose a design to place it here.</p>
           </div>
         ) : (
           [...appliedDesigns].reverse().map((design, _idx) => (
             <div
               className={cn(
-                "group rounded-md border p-1.5 text-sm transition-colors hover:bg-accent",
+                "rounded-md border p-1.5 text-sm transition-colors hover:bg-accent",
                 selectedDesignId === design.id && "border-primary bg-accent",
                 !design.visible && "opacity-50",
               )}
               key={design.id}
             >
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-col gap-1">
                 <button
-                  className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden"
+                  className="flex min-w-0 items-center gap-2 overflow-hidden rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                   onClick={() => selectDesign(design.id)}
                 >
                   {design.designData.coverId && (
                     <FallbackImage
                       alt=""
-                      className="h-7 w-7 shrink-0 rounded border object-cover"
+                      className="size-9 shrink-0 rounded border object-cover"
                       showBadge={false}
                       src={
                         design.designData.coverId.startsWith("blob:") || design.designData.coverId.startsWith("data:")
@@ -304,6 +221,7 @@ function AppliedDesignsSection({ open, onOpenChange }: AppliedDesignsSectionProp
                   <div className="flex min-w-0 flex-1 flex-col items-start">
                     {editingDesignId === design.id ? (
                       <Input
+                        aria-label="Placement Mode"
                         autoFocus
                         className="h-6 text-xs"
                         onBlur={() => commitRenaming(design.id, design.name || design.designData.name)}
@@ -332,65 +250,65 @@ function AppliedDesignsSection({ open, onOpenChange }: AppliedDesignsSectionProp
                         {design.name || design.designData.name}
                       </span>
                     )}
-                    <Badge className="h-4 px-1 text-[10px]" variant="secondary">
+                    <Badge className="h-4 px-1 text-xs" variant="secondary">
                       {getPrintAreaName(design.printArea)}
                     </Badge>
                   </div>
                 </button>
-                <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                <div className="flex items-center justify-between">
                   <Button
-                    className="h-5 w-5"
                     onClick={() => toggleDesignVisibility(design.id)}
-                    size="icon"
+                    size="icon-sm"
+                    aria-label={design.visible ? "Hide" : "Show"}
                     title={design.visible ? "Hide" : "Show"}
                     variant="ghost"
                   >
-                    {design.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                    {design.visible ? <Eye /> : <EyeOff />}
                   </Button>
                   <Button
-                    className="h-5 w-5"
                     onClick={() => toggleDesignLock(design.id)}
-                    size="icon"
+                    size="icon-sm"
+                    aria-label={design.locked ? "Unlock" : "Lock"}
                     title={design.locked ? "Unlock" : "Lock"}
                     variant="ghost"
                   >
-                    {design.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                    {design.locked ? <Lock /> : <Unlock />}
                   </Button>
                   <Button
-                    className="h-5 w-5"
                     onClick={() => moveDesignUp(design.id)}
-                    size="icon"
-                    title="Move up"
+                    size="icon-sm"
+                    aria-label="Move Up"
+                    title="Move Up"
                     variant="ghost"
                   >
-                    <ArrowUp className="h-3 w-3" />
+                    <ArrowUp />
                   </Button>
                   <Button
-                    className="h-5 w-5"
                     onClick={() => moveDesignDown(design.id)}
-                    size="icon"
-                    title="Move down"
+                    size="icon-sm"
+                    aria-label="Move Down"
+                    title="Move Down"
                     variant="ghost"
                   >
-                    <ArrowDown className="h-3 w-3" />
+                    <ArrowDown />
                   </Button>
                   <Button
-                    className="h-5 w-5"
                     onClick={() => duplicateDesign(design.id)}
-                    size="icon"
+                    size="icon-sm"
+                    aria-label="Duplicate"
                     title="Duplicate"
                     variant="ghost"
                   >
-                    <Copy className="h-3 w-3" />
+                    <Copy />
                   </Button>
                   <Button
-                    className="h-5 w-5"
                     onClick={() => removeDesign(design.id)}
-                    size="icon"
+                    size="icon-sm"
+                    aria-label="Delete"
                     title="Delete"
                     variant="ghost"
                   >
-                    <Trash2 className="h-3 w-3" />
+                    <Trash2 />
                   </Button>
                 </div>
               </div>
@@ -434,7 +352,7 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
           {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </CollapsibleTrigger>
         <CollapsibleContent className="px-2 pt-3 pb-2">
-          <p className="text-xs text-muted-foreground">Select a design to transform</p>
+          <p className="text-xs text-muted-foreground">Select a layer to move or resize it.</p>
         </CollapsibleContent>
       </Collapsible>
     );
@@ -452,15 +370,15 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
         </div>
         {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
       </CollapsibleTrigger>
-      <CollapsibleContent className="space-y-4 px-2 pt-3 pb-2">
-        <div className="space-y-2">
+      <CollapsibleContent className="flex flex-col gap-4 px-2 pt-3 pb-2">
+        <div className="flex flex-col gap-2">
           <Label className="text-xs">Print Area</Label>
           <Select
             disabled={isLocked}
             onValueChange={(v) => updateDesignPrintArea(selectedDesign.id, v as PrintArea)}
             value={selectedDesign.printArea}
           >
-            <SelectTrigger className="h-8">
+            <SelectTrigger aria-label="Print Area" className="h-8">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -473,12 +391,13 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
           </Select>
         </div>
 
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <Label className="text-xs">Position X</Label>
-            <span className="text-[10px] text-muted-foreground">{selectedDesign.transform.position[0].toFixed(2)}</span>
+            <span className="text-xs text-muted-foreground">{selectedDesign.transform.position[0].toFixed(2)}</span>
           </div>
           <Slider
+            aria-label="Position X"
             disabled={isLocked}
             max={1}
             min={-1}
@@ -492,12 +411,13 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <Label className="text-xs">Position Y</Label>
-            <span className="text-[10px] text-muted-foreground">{selectedDesign.transform.position[1].toFixed(2)}</span>
+            <span className="text-xs text-muted-foreground">{selectedDesign.transform.position[1].toFixed(2)}</span>
           </div>
           <Slider
+            aria-label="Position Y"
             disabled={isLocked}
             max={1}
             min={-1}
@@ -511,12 +431,13 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <Label className="text-xs">Scale</Label>
-            <span className="text-[10px] text-muted-foreground">{selectedDesign.transform.scale[0].toFixed(1)}x</span>
+            <span className="text-xs text-muted-foreground">{selectedDesign.transform.scale[0].toFixed(1)}x</span>
           </div>
           <Slider
+            aria-label="Scale"
             disabled={isLocked}
             max={3}
             min={0.1}
@@ -530,33 +451,33 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <Label className="text-xs">Rotation</Label>
-            <span className="text-[10px] text-muted-foreground">
-              {Math.round(selectedDesign.transform.rotation[2])}°
-            </span>
+            <span className="text-xs text-muted-foreground">{toDegrees(selectedDesign.transform.rotation[2])}°</span>
           </div>
           <Slider
+            aria-label="Rotation"
             disabled={isLocked}
             max={360}
             min={0}
             onValueChange={([r]) =>
               updateDesignTransform(selectedDesign.id, {
-                rotation: [0, 0, r],
+                rotation: [0, 0, toRadians(r)],
               })
             }
             step={1}
-            value={[selectedDesign.transform.rotation[2]]}
+            value={[toDegrees(selectedDesign.transform.rotation[2])]}
           />
         </div>
 
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <Label className="text-xs">Opacity</Label>
-            <span className="text-[10px] text-muted-foreground">{Math.round(selectedDesign.opacity * 100)}%</span>
+            <span className="text-xs text-muted-foreground">{Math.round(selectedDesign.opacity * 100)}%</span>
           </div>
           <Slider
+            aria-label="Opacity"
             disabled={isLocked}
             max={100}
             min={0}
@@ -569,7 +490,7 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
         </div>
 
         <Button
-          className="w-full text-xs"
+          className="w-full"
           disabled={isLocked}
           onClick={() =>
             updateDesignTransform(selectedDesign.id, {
@@ -581,7 +502,7 @@ function TransformSection({ open, onOpenChange }: TransformSectionProps) {
           size="sm"
           variant="outline"
         >
-          <RotateCcw className="mr-1.5 h-3 w-3" />
+          <RotateCcw data-icon="inline-start" />
           Reset Transform
         </Button>
       </CollapsibleContent>

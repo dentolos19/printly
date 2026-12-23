@@ -18,6 +18,7 @@ export function DesignerCanvas({ className }: DesignerCanvasProps) {
   const {
     setCanvas,
     canvasSize,
+    fitToScreen,
     zoom,
     gridEnabled,
     gridSize,
@@ -85,6 +86,9 @@ export function DesignerCanvas({ className }: DesignerCanvasProps) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Shows the whole design when it opens and when its size changes
+  useEffect(() => fitToScreen(), [fitToScreen]);
 
   // Handle canvas size changes
   useEffect(() => {
@@ -226,48 +230,14 @@ export function DesignerCanvas({ className }: DesignerCanvasProps) {
 
   return (
     <CanvasContextMenu>
-      <div className={cn("flex flex-1 overflow-auto bg-muted/50", className)} data-canvas-container ref={containerRef}>
-        {/* Canvas container with drop shadow effect like in Mockly */}
-        <div className={"relative m-auto shrink-0"}>
-          {/* Shadow/reflection effect */}
+      <div
+        className={cn("flex min-w-0 flex-1 overflow-auto bg-muted", className)}
+        data-canvas-container
+        ref={containerRef}
+      >
+        <div className="m-auto shrink-0 p-4 md:p-8">
           <div
-            className={"absolute -bottom-4 left-1/2 -translate-x-1/2 transform"}
-            style={{
-              width: canvasSize.width * zoom * 0.8,
-              height: 20,
-              background: "radial-gradient(ellipse at center, rgba(0,0,0,0.15) 0%, transparent 70%)",
-            }}
-          />
-
-          {/* Corner shadows for print-effect */}
-          <div
-            className={"absolute top-1/2 -left-4 -translate-y-1/2 transform"}
-            style={{
-              width: 20,
-              height: canvasSize.height * zoom * 0.6,
-              background: "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.08) 100%)",
-            }}
-          />
-          <div
-            className={"absolute top-1/2 -right-4 -translate-y-1/2 transform"}
-            style={{
-              width: 20,
-              height: canvasSize.height * zoom * 0.6,
-              background: "linear-gradient(to left, transparent 0%, rgba(0,0,0,0.08) 100%)",
-            }}
-          />
-          <div
-            className={"absolute -top-4 left-1/2 -translate-x-1/2 transform"}
-            style={{
-              width: canvasSize.width * zoom * 0.6,
-              height: 20,
-              background: "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.08) 100%)",
-            }}
-          />
-
-          {/* Main canvas wrapper */}
-          <div
-            className={cn("relative bg-white shadow-xl ring-1 ring-black/5")}
+            className="relative bg-white shadow-xl ring-1 ring-black/10"
             style={{
               width: canvasSize.width * zoom,
               height: canvasSize.height * zoom,

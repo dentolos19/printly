@@ -1,5 +1,5 @@
 import { ChevronDown, Download, FileDown, Home, Redo2, RotateCcw, Save, ShoppingCart, Undo2 } from "lucide-react";
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "#/components/ui/button";
@@ -12,9 +12,10 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
-import { Input } from "#/components/ui/input";
+import { Spinner } from "#/components/ui/spinner";
 import { useCart } from "#/lib/providers/cart";
 import { cn } from "#/lib/utils";
+import { DesignNameInput, type DesignNameInputHandle } from "#/routes/(tools)/-shared/components/design-name-input";
 import { SaveIndicator } from "#/routes/(tools)/-shared/components/save-indicator";
 import { useUnsavedChangesGuard } from "#/routes/(tools)/-shared/hooks";
 import { EXPORT_PRESETS } from "#/routes/(tools)/imprinter/-types";
@@ -25,15 +26,9 @@ type ToolbarHeaderProps = {
   className?: string;
 };
 
-const NAME_DEBOUNCE_MS = 800;
-
-type DebouncedNameInputHandle = {
-  flush: () => string;
-};
-
 export function ToolbarHeader({ className }: ToolbarHeaderProps) {
   const { addItemWithImprint } = useCart();
-  const nameInputRef = useRef<DebouncedNameInputHandle | null>(null);
+  const nameInputRef = useRef<DesignNameInputHandle | null>(null);
   const {
     imprintId,
     imprintName,
@@ -80,8 +75,8 @@ export function ToolbarHeader({ className }: ToolbarHeaderProps) {
 
   const handleAddToCart = async () => {
     if (!selectedProduct?.product || !selectedProduct?.variant) {
-      toast.error("No product selected", {
-        description: "Please select a product and variant before adding to cart.",
+      toast.error("No Product Selected", {
+        description: "Choose a product and a variant first.",
       });
       return;
     }
@@ -95,8 +90,8 @@ export function ToolbarHeader({ className }: ToolbarHeaderProps) {
       }
 
       if (!currentImprintId) {
-        toast.error("Failed to save imprint", {
-          description: "Please try saving your design manually first.",
+        toast.error("The imprint could not be saved.", {
+          description: "Check your connection, then try again.",
         });
         setIsAddingToCart(false);
         return;
@@ -110,8 +105,8 @@ export function ToolbarHeader({ className }: ToolbarHeaderProps) {
         customizationPrice: 5.0,
       });
 
-      toast.success("Added to cart!", {
-        description: `${product.name} with custom design added to your cart.`,
+      toast.success("Added to Cart", {
+        description: `${product.name} with your design is in the cart.`,
         action: {
           label: "View Cart",
           onClick: () => navigateWithGuard("/cart"),
@@ -119,8 +114,8 @@ export function ToolbarHeader({ className }: ToolbarHeaderProps) {
       });
     } catch (error) {
       console.error("Failed to add to cart:", error);
-      toast.error("Failed to add to cart", {
-        description: error instanceof Error ? error.message : "Something went wrong. Please try again.",
+      toast.error("The product could not be added to the cart.", {
+        description: error instanceof Error ? error.message : undefined,
       });
     } finally {
       setIsAddingToCart(false);
@@ -131,11 +126,11 @@ export function ToolbarHeader({ className }: ToolbarHeaderProps) {
     setIsExporting(true);
     try {
       await exportHighRes(preset);
-      toast.success("Export complete", {
-        description: `Rendered at ${preset.width}x${preset.height}`,
+      toast.success("Render Exported", {
+        description: `${preset.width} × ${preset.height} px`,
       });
     } catch {
-      toast.error("Export failed");
+      toast.error("The render could not be exported.");
     } finally {
       setIsExporting(false);
       setExportDialogOpen(false);
@@ -143,38 +138,43 @@ export function ToolbarHeader({ className }: ToolbarHeaderProps) {
   };
 
   return (
-    <header className={cn("flex h-12 items-center justify-between border-b bg-background px-4", className)}>
-      <div className="flex items-center gap-2">
+    <header
+      className={cn(
+        "flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-background px-2 py-1.5 md:flex-nowrap",
+        className,
+      )}
+    >
+      <div className="flex items-center gap-0.5 max-[22rem]:[&_[data-icon=inline-end]]:hidden">
         <Button
           aria-label="Go to Library"
-          className="h-8 w-8"
           onClick={() => navigateWithGuard("/library?tab=imprints")}
-          size="icon"
+          size="icon-sm"
+          title="Library"
           variant="ghost"
         >
-          <Home className="h-4 w-4" />
+          <Home />
         </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button className="h-8 gap-1" size="sm" variant="ghost">
+            <Button size="sm" variant="ghost">
               File
-              <ChevronDown className="h-3 w-3 opacity-50" />
+              <ChevronDown data-icon="inline-end" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             <DropdownMenuItem onClick={() => void handleSaveImprint()}>
-              <Save className="mr-2 h-4 w-4" />
+              <Save />
               Save
               <DropdownMenuShortcut>Ctrl+S</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setExportDialogOpen(true)}>
-              <FileDown className="mr-2 h-4 w-4" />
-              Export Render...
+              <FileDown />
+              Export Render
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => exportRender(1920)}>
-              <Download className="mr-2 h-4 w-4" />
+              <Download />
               Quick Export (1080p)
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -182,19 +182,19 @@ export function ToolbarHeader({ className }: ToolbarHeaderProps) {
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button className="h-8 gap-1" size="sm" variant="ghost">
+            <Button size="sm" variant="ghost">
               Edit
-              <ChevronDown className="h-3 w-3 opacity-50" />
+              <ChevronDown data-icon="inline-end" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             <DropdownMenuItem disabled={!canUndo} onClick={undo}>
-              <Undo2 className="mr-2 h-4 w-4" />
+              <Undo2 />
               Undo
               <DropdownMenuShortcut>Ctrl+Z</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem disabled={!canRedo} onClick={redo}>
-              <Redo2 className="mr-2 h-4 w-4" />
+              <Redo2 />
               Redo
               <DropdownMenuShortcut>Ctrl+Y</DropdownMenuShortcut>
             </DropdownMenuItem>
@@ -203,51 +203,59 @@ export function ToolbarHeader({ className }: ToolbarHeaderProps) {
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button className="h-8 gap-1" size="sm" variant="ghost">
+            <Button size="sm" variant="ghost">
               View
-              <ChevronDown className="h-3 w-3 opacity-50" />
+              <ChevronDown data-icon="inline-end" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             <DropdownMenuItem onClick={resetCamera}>
-              <RotateCcw className="mr-2 h-4 w-4" />
+              <RotateCcw />
               Reset Camera
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <div className="mx-1 h-5 w-px bg-border" />
+        <div className="mx-1 h-5 w-px bg-border max-md:hidden" />
 
-        <Button className="h-8 w-8" disabled={!canUndo} onClick={undo} size="icon" title="Undo" variant="ghost">
-          <Undo2 className="h-4 w-4" />
+        <Button
+          aria-label="Undo"
+          className="max-md:hidden"
+          disabled={!canUndo}
+          onClick={undo}
+          size="icon-sm"
+          title="Undo"
+          variant="ghost"
+        >
+          <Undo2 />
         </Button>
-        <Button className="h-8 w-8" disabled={!canRedo} onClick={redo} size="icon" title="Redo" variant="ghost">
-          <Redo2 className="h-4 w-4" />
+        <Button
+          aria-label="Redo"
+          className="max-md:hidden"
+          disabled={!canRedo}
+          onClick={redo}
+          size="icon-sm"
+          title="Redo"
+          variant="ghost"
+        >
+          <Redo2 />
         </Button>
       </div>
 
-      <div className="flex flex-1 items-center justify-end gap-2">
+      <div className="flex min-w-0 items-center gap-2 max-md:w-full md:flex-1 md:justify-end">
+        <DesignNameInput
+          onChange={setImprintName}
+          onCommit={(name) => {
+            void saveImprint({ force: true, nameOverride: name });
+          }}
+          placeholder="Untitled Imprint"
+          ref={nameInputRef}
+          value={imprintName}
+        />
         <SaveIndicator isDirty={isDirty} lastSavedAt={lastSavedAt} status={saveStatus} />
-        <div className="flex items-center justify-end pl-4">
-          <DebouncedNameInput
-            onChange={setImprintName}
-            onCommit={(name) => {
-              void saveImprint({ force: true, nameOverride: name });
-            }}
-            placeholder="Untitled Imprint"
-            ref={nameInputRef}
-            value={imprintName}
-          />
-        </div>
-        <Button
-          className="h-8 gap-2"
-          disabled={isAddingToCart || !selectedProduct?.variant}
-          onClick={handleAddToCart}
-          size="sm"
-          variant="default"
-        >
-          <ShoppingCart className="h-4 w-4" />
-          {isAddingToCart ? "Adding..." : "Add to Cart"}
+        <Button disabled={isAddingToCart || !selectedProduct?.variant} onClick={handleAddToCart} size="sm">
+          {isAddingToCart ? <Spinner data-icon="inline-start" /> : <ShoppingCart data-icon="inline-start" />}
+          Add to Cart
         </Button>
       </div>
 
@@ -279,73 +287,3 @@ export function ToolbarHeader({ className }: ToolbarHeaderProps) {
     </header>
   );
 }
-
-const DebouncedNameInput = forwardRef<
-  DebouncedNameInputHandle,
-  {
-    value: string;
-    onChange: (name: string) => void;
-    onCommit?: (name: string) => void;
-    placeholder?: string;
-  }
->(function DebouncedNameInput({ value, onChange, onCommit, placeholder }, ref) {
-  const [localValue, setLocalValue] = useState(value);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const localValueRef = useRef(value);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-
-  useEffect(() => {
-    setLocalValue(value);
-    localValueRef.current = value;
-  }, [value]);
-
-  const flush = useCallback(() => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
-    const latestValue = localValueRef.current;
-    onChangeRef.current(latestValue);
-    return latestValue;
-  }, []);
-
-  useImperativeHandle(ref, () => ({ flush }), [flush]);
-
-  const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const next = e.target.value;
-    setLocalValue(next);
-    localValueRef.current = next;
-
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => {
-      onChangeRef.current(next);
-      timeoutRef.current = null;
-    }, NAME_DEBOUNCE_MS);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, []);
-
-  return (
-    <Input
-      className={"h-7 w-48 border-none bg-transparent px-1 text-sm font-medium shadow-none focus-visible:ring-1"}
-      onBlur={() => {
-        const latestValue = flush();
-        onCommit?.(latestValue);
-      }}
-      onChange={handleChange}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          const latestValue = flush();
-          onCommit?.(latestValue);
-        }
-      }}
-      placeholder={placeholder}
-      value={localValue}
-    />
-  );
-});

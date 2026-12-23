@@ -1,12 +1,15 @@
 import { Decal, Environment, OrbitControls, PerspectiveCamera, useGLTF, useTexture } from "@react-three/drei";
 import { Canvas, createPortal, useFrame, useThree } from "@react-three/fiber";
-import type { ErrorInfo, ReactNode } from "react";
+import type { ComponentRef, ErrorInfo, ReactNode } from "react";
 import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 import type { AppliedDesign, PrintAreaConfig } from "#/routes/(tools)/imprinter/-types";
 
+import { getFramingDistance } from "../-utils/camera";
 import { useImprinter } from "./hooks/use-imprinter";
+
+const MODEL_NAME = "imprinter-model";
 
 // ============================================================================
 // Math & Transform Logic
@@ -99,11 +102,14 @@ function DesignDecal({
   targetMesh,
   printAreaConfig,
   maxAnisotropy,
+  order,
 }: {
   design: AppliedDesign;
   targetMesh: THREE.Mesh;
   printAreaConfig: PrintAreaConfig | undefined;
   maxAnisotropy: number;
+  /** Prints on one surface overlap, so later layers must be drawn after earlier ones. */
+  order: number;
 }) {
   if (!design.designData) return null;
 
@@ -121,6 +127,7 @@ function DesignDecal({
         <DecalMesh
           design={design}
           maxAnisotropy={maxAnisotropy}
+          order={order}
           printAreaConfig={printAreaConfig}
           targetMesh={targetMesh}
           url={textureUrl}
@@ -136,12 +143,15 @@ function DecalMesh({
   targetMesh,
   printAreaConfig,
   maxAnisotropy,
+  order,
 }: {
   design: AppliedDesign;
   url: string;
   targetMesh: THREE.Mesh;
   printAreaConfig: PrintAreaConfig | undefined;
   maxAnisotropy: number;
+  /** Prints on one surface overlap, so later layers must be drawn after earlier ones. */
+  order: number;
 }) {
   const texture = useTexture(url);
   const decalTexture = useMemo(() => {
@@ -207,7 +217,7 @@ function DecalMesh({
   }, [design.transform.scale, targetMesh]);
 
   return (
-    <Decal position={position} rotation={finalOrientation} scale={scale}>
+    <Decal position={position} renderOrder={order} rotation={finalOrientation} scale={scale}>
       <meshStandardMaterial
         depthTest={true}
         depthWrite={false}
@@ -449,7 +459,7 @@ function CanvasModel() {
   if (!modelUrl) return <NoModelPlaceholder />;
 
   return (
-    <group ref={modelRef}>
+    <group name={MODEL_NAME} ref={modelRef}>
       {modelUrl ? (
         <Suspense fallback={<NoModelPlaceholder />}>
           <DynamicModel color={productColor} url={modelUrl} />
@@ -472,6 +482,7 @@ function CanvasModel() {
                     design={design}
                     key={design.id}
                     maxAnisotropy={maxAnisotropy}
+                    order={visibleDesigns.indexOf(design) + 1}
                     printAreaConfig={printAreaConfigMap.get(design.printArea)}
                     targetMesh={mesh}
                   />
@@ -484,6 +495,35 @@ function CanvasModel() {
       })}
     </group>
   );
+}
+
+/** Frames the product, which can be any size, when it first shows and when someone resets the camera. */
+function CameraControls() {
+  const { cameraState, selectedProduct } = useImprinter();
+  const { camera, scene, size } = useThree();
+  const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
+  const needsFramingRef = useRef(true);
+  const aspect = size.width / size.height;
+
+  useEffect(() => {
+    needsFramingRef.current = true;
+  }, [cameraState, selectedProduct?.product.modelId]);
+
+  useFrame(() => {
+    if (!needsFramingRef.current || !(camera instanceof THREE.PerspectiveCamera)) return;
+    const model = scene.getObjectByName(MODEL_NAME);
+    if (!model) return;
+    const box = new THREE.Box3().setFromObject(model);
+    if (box.isEmpty()) return;
+
+    needsFramingRef.current = false;
+    const dimensions = box.getSize(new THREE.Vector3());
+    camera.position.set(0, 0, getFramingDistance(dimensions, camera.fov, aspect));
+    controlsRef.current?.target.set(0, 0, 0);
+    controlsRef.current?.update();
+  });
+
+  return <OrbitControls maxDistance={50} minDistance={0.2} ref={controlsRef} />;
 }
 
 // Screenshot capture component that registers the GL context
@@ -567,19 +607,19 @@ export function ImprinterScene() {
 
   return (
     <div
-      className="relative h-full w-full"
+      className="relative size-full bg-muted"
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
       {isDragging && (
         <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/10">
-          <p className="text-lg font-medium text-primary">Drop image to apply as decal</p>
+          <p className="text-lg font-medium text-primary">Drop the Image to Place It</p>
         </div>
       )}
       {activeTool === "place" && (
         <div className="pointer-events-none absolute top-3 left-1/2 z-40 -translate-x-1/2 rounded-md bg-black/70 px-3 py-1.5 text-sm text-white">
-          Click on the model to place a decal
+          Click the product to place it
         </div>
       )}
       <Canvas gl={{ antialias: true, preserveDrawingBuffer: true }} shadows>
@@ -593,14 +633,7 @@ export function ImprinterScene() {
         <Suspense fallback={null}>
           <CanvasModel />
         </Suspense>
-        <OrbitControls
-          enablePan={true}
-          enableRotate={true}
-          enableZoom={true}
-          maxDistance={50}
-          minDistance={0.5}
-          target={[0, 0, 0]}
-        />
+        <CameraControls />
       </Canvas>
     </div>
   );

@@ -45,7 +45,7 @@ function DesignItem({
   printAreaPosition: { x: number; y: number };
   isSelected: boolean;
   onSelect: () => void;
-  onDragStart: (e: React.MouseEvent, design: AppliedDesign) => void;
+  onDragStart: (e: React.PointerEvent, design: AppliedDesign) => void;
 }) {
   const designSize = 60 * design.transform.scale[0];
   const offsetX = design.transform.position[0] * 50;
@@ -62,7 +62,7 @@ function DesignItem({
   return (
     <g
       className="cursor-move"
-      onMouseDown={(e) => {
+      onPointerDown={(e) => {
         onSelect();
         onDragStart(e, design);
       }}
@@ -84,7 +84,7 @@ function DesignItem({
         <rect
           fill="none"
           height={designSize + 4}
-          stroke="hsl(var(--primary))"
+          stroke="var(--primary)"
           strokeDasharray="4 2"
           strokeWidth={2}
           width={designSize + 4}
@@ -109,15 +109,15 @@ function PrintAreaBox({
   designs: AppliedDesign[];
   selectedDesignId: string | null;
   onSelectDesign: (id: string) => void;
-  onDragStart: (e: React.MouseEvent, design: AppliedDesign) => void;
+  onDragStart: (e: React.PointerEvent, design: AppliedDesign) => void;
 }) {
   return (
     <g>
       <rect
-        fill="hsl(var(--muted))"
+        fill="var(--muted)"
         height={PRINT_AREA_SIZE}
         rx={8}
-        stroke="hsl(var(--border))"
+        stroke="var(--border)"
         strokeWidth={1}
         width={PRINT_AREA_SIZE}
         x={position.x}
@@ -174,7 +174,7 @@ export function Imprinter2DView() {
     position: getPrintAreaPosition(index, availablePrintAreas.length),
   }));
 
-  const handleDragStart = useCallback((e: React.MouseEvent, design: AppliedDesign) => {
+  const handleDragStart = useCallback((e: React.PointerEvent, design: AppliedDesign) => {
     e.preventDefault();
     setDragState({
       designId: design.id,
@@ -185,12 +185,14 @@ export function Imprinter2DView() {
     });
   }, []);
 
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent) => {
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent) => {
       if (!dragState) return;
 
-      const dx = (e.clientX - dragState.startX) / 50;
-      const dy = -(e.clientY - dragState.startY) / 50;
+      // The drawing shrinks to fit, so a pixel on screen is more than one unit in it
+      const units = CANVAS_SIZE / (svgRef.current?.getBoundingClientRect().width || CANVAS_SIZE) / 50;
+      const dx = (e.clientX - dragState.startX) * units;
+      const dy = -(e.clientY - dragState.startY) * units;
 
       const newPosition: [number, number, number] = [
         dragState.initialPosition[0] + dx,
@@ -203,23 +205,23 @@ export function Imprinter2DView() {
     [dragState, updateDesignTransform],
   );
 
-  const handleMouseUp = useCallback(
-    (e: React.MouseEvent) => {
+  const handlePointerUp = useCallback(
+    (e: React.PointerEvent) => {
       if (!dragState || !svgRef.current) {
         setDragState(null);
         return;
       }
 
       const svgRect = svgRef.current.getBoundingClientRect();
-      const mouseX = ((e.clientX - svgRect.left) / svgRect.width) * CANVAS_SIZE;
-      const mouseY = ((e.clientY - svgRect.top) / svgRect.height) * CANVAS_SIZE;
+      const pointerX = ((e.clientX - svgRect.left) / svgRect.width) * CANVAS_SIZE;
+      const pointerY = ((e.clientY - svgRect.top) / svgRect.height) * CANVAS_SIZE;
 
       const targetArea = printAreaPositions.find(
         ({ position }) =>
-          mouseX >= position.x &&
-          mouseX <= position.x + PRINT_AREA_SIZE &&
-          mouseY >= position.y &&
-          mouseY <= position.y + PRINT_AREA_SIZE,
+          pointerX >= position.x &&
+          pointerX <= position.x + PRINT_AREA_SIZE &&
+          pointerY >= position.y &&
+          pointerY <= position.y + PRINT_AREA_SIZE,
       );
 
       if (targetArea && targetArea.id !== dragState.originalPrintArea) {
@@ -231,29 +233,28 @@ export function Imprinter2DView() {
     [dragState, printAreaPositions, updateDesignPrintArea],
   );
 
-  const handleMouseLeave = useCallback(() => {
+  const handlePointerCancel = useCallback(() => {
     setDragState(null);
   }, []);
 
   if (availablePrintAreas.length === 0) {
     return (
       <div className="flex h-full w-full items-center justify-center">
-        <p className="text-sm text-muted-foreground">No print areas available</p>
+        <p className="text-sm text-muted-foreground">This product has no print areas yet.</p>
       </div>
     );
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full min-w-0 items-center justify-center bg-neutral-100 p-4 dark:bg-neutral-900">
+    <div className="flex h-full min-h-0 w-full min-w-0 items-center justify-center bg-muted/50 p-4 pt-16">
       <svg
-        className="h-full max-h-[600px] w-full max-w-[600px] rounded-lg bg-white shadow-lg dark:bg-neutral-800"
-        height="100%"
-        onMouseLeave={handleMouseLeave}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
+        className="aspect-square max-h-full w-full max-w-[600px] touch-none rounded-lg border bg-background"
+        onPointerCancel={handlePointerCancel}
+        onPointerLeave={handlePointerCancel}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
         ref={svgRef}
         viewBox={`0 0 ${CANVAS_SIZE} ${CANVAS_SIZE}`}
-        width="100%"
       >
         {availablePrintAreas.map((printArea, index) => {
           const position = getPrintAreaPosition(index, availablePrintAreas.length);

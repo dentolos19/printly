@@ -830,7 +830,7 @@ export function DesignerProvider({
     }
 
     const containerRect = container.getBoundingClientRect();
-    const padding = 80;
+    const padding = containerRect.width < 640 ? 20 : 40;
     const availableWidth = containerRect.width - padding * 2;
     const availableHeight = containerRect.height - padding * 2;
 
@@ -838,7 +838,7 @@ export function DesignerProvider({
     const scaleY = availableHeight / canvasSize.height;
     const newZoom = Math.min(scaleX, scaleY, 1);
 
-    setZoom(Math.max(newZoom, 0.1));
+    setZoom(Math.max(newZoom, 0.05));
   }, [canvasSize]);
 
   // ============================================================================

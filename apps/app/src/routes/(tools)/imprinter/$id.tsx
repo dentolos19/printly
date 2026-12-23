@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
+import { Spinner } from "#/components/ui/spinner";
 import { TooltipProvider } from "#/components/ui/tooltip";
 import { useServer } from "#/lib/providers/server";
 import { ImprinterContent } from "#/routes/(tools)/imprinter/-components";
@@ -152,40 +153,35 @@ function Page() {
 
   if (isLoading) {
     return (
-      <div className="flex h-dvh w-dvw items-center justify-center">
-        <div className="flex flex-col items-center gap-2">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          <span className="text-sm text-muted-foreground">Loading imprint...</span>
-        </div>
+      <div className="flex h-dvh items-center justify-center gap-2 text-sm text-muted-foreground" role="status">
+        <Spinner />
+        Loading imprint…
       </div>
     );
   }
 
   return (
-    // The panels need this much room, so small screens scroll sideways inside the tool
-    <div className="h-dvh w-dvw overflow-x-auto overflow-y-hidden">
-      <div className="h-full min-w-4xl">
-        <h1 className="sr-only">Imprinter</h1>
-        <TooltipProvider delayDuration={300}>
-          <ImprinterProvider
-            initialDesignId={initialDesignId}
-            initialImprintId={initialImprintId}
-            initialImprintName={initialImprintName}
-            initialProductId={initialProductId}
-            initialVariantId={initialVariantId}
-            needsProductSelection={needsProductSelection}
-            onLoad={handleLoad}
-            onLoadDesign={handleLoadDesign}
-            onLoadPrintAreas={handleLoadPrintAreas}
-            onLoadProducts={handleLoadProducts}
-            onProductSelected={() => setNeedsProductSelection(false)}
-            onSave={handleSave}
-            onUploadPreview={handleUploadPreview}
-          >
-            <ImprinterContent />
-          </ImprinterProvider>
-        </TooltipProvider>
-      </div>
+    <div className="h-dvh overflow-hidden">
+      <h1 className="sr-only">Imprinter</h1>
+      <TooltipProvider delayDuration={300}>
+        <ImprinterProvider
+          initialDesignId={initialDesignId}
+          initialImprintId={initialImprintId}
+          initialImprintName={initialImprintName}
+          initialProductId={initialProductId}
+          initialVariantId={initialVariantId}
+          needsProductSelection={needsProductSelection}
+          onLoad={handleLoad}
+          onLoadDesign={handleLoadDesign}
+          onLoadPrintAreas={handleLoadPrintAreas}
+          onLoadProducts={handleLoadProducts}
+          onProductSelected={() => setNeedsProductSelection(false)}
+          onSave={handleSave}
+          onUploadPreview={handleUploadPreview}
+        >
+          <ImprinterContent />
+        </ImprinterProvider>
+      </TooltipProvider>
     </div>
   );
 }

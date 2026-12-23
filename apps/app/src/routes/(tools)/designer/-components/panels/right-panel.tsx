@@ -6,7 +6,6 @@ import {
   AlignLeft,
   AlignRight,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Circle,
   Eye,
@@ -18,6 +17,7 @@ import {
   Italic,
   Layers,
   Lock,
+  type LucideIcon,
   Minus,
   PenSquare,
   RotateCcw,
@@ -31,229 +31,68 @@ import {
   Underline,
   Unlock,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "#/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "#/components/ui/collapsible";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
-import { ScrollArea } from "#/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Separator } from "#/components/ui/separator";
 import { Slider } from "#/components/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import { cn } from "#/lib/utils";
+import { ToolPanel } from "#/routes/(tools)/-shared/components/tool-panel";
 import { BLEND_MODES, type BlendMode, type LayerItem } from "#/routes/(tools)/designer/-types";
 
 import { ColorPicker } from "../color-picker";
 import { useDesigner } from "../hooks";
 
-type RightPanelProps = {
-  className?: string;
-};
-
-export function RightPanel({ className }: RightPanelProps) {
-  const [isExpanded, setIsExpanded] = useState(true);
+export function RightPanel({ onClose }: { onClose: () => void }) {
   const [layersOpen, setLayersOpen] = useState(true);
   const [propertiesOpen, setPropertiesOpen] = useState(true);
   const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
-  const [width, setWidth] = useState(288); // 288px = w-72
-  const [isResizing, setIsResizing] = useState(false);
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  const handleMouseDown = useCallback(() => {
-    setIsResizing(true);
-  }, []);
-
-  const handleMouseMove = useCallback(
-    (e: MouseEvent) => {
-      if (!isResizing || !panelRef.current) return;
-
-      const rect = panelRef.current.getBoundingClientRect();
-      const newWidth = rect.right - e.clientX;
-      if (newWidth >= 200 && newWidth <= 500) {
-        setWidth(newWidth);
-      }
-    },
-    [isResizing],
-  );
-
-  const handleMouseUp = useCallback(() => {
-    setIsResizing(false);
-  }, []);
-
-  useEffect(() => {
-    if (isResizing) {
-      document.addEventListener("mousemove", handleMouseMove);
-      document.addEventListener("mouseup", handleMouseUp);
-      document.body.style.cursor = "ew-resize";
-      document.body.style.userSelect = "none";
-
-      return () => {
-        document.removeEventListener("mousemove", handleMouseMove);
-        document.removeEventListener("mouseup", handleMouseUp);
-        document.body.style.cursor = "";
-        document.body.style.userSelect = "";
-      };
-    }
-  }, [isResizing, handleMouseMove, handleMouseUp]);
-
-  if (!isExpanded) {
-    return (
-      <div className={cn("flex w-12 flex-col border-l bg-background", className)}>
-        <div className={"flex flex-col items-center gap-2 py-2"}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                aria-label="Expand Panel"
-                className={"h-10 w-10"}
-                onClick={() => setIsExpanded(true)}
-                size={"icon"}
-                type={"button"}
-                variant={"ghost"}
-              >
-                <ChevronLeft className={"h-5 w-5"} />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side={"left"}>Expand Panel</TooltipContent>
-          </Tooltip>
-
-          <Separator className={"my-1 w-8"} />
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                aria-label="Layers"
-                className={"h-10 w-10"}
-                onClick={() => {
-                  setIsExpanded(true);
-                  setLayersOpen(true);
-                }}
-                size={"icon"}
-                type={"button"}
-                variant={"ghost"}
-              >
-                <Layers className={"h-5 w-5"} />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side={"left"}>Layers</TooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                aria-label="Properties"
-                className={"h-10 w-10"}
-                onClick={() => {
-                  setIsExpanded(true);
-                  setPropertiesOpen(true);
-                }}
-                size={"icon"}
-                type={"button"}
-                variant={"ghost"}
-              >
-                <Settings className={"h-5 w-5"} />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side={"left"}>Properties</TooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                aria-label="Adjustments"
-                className={"h-10 w-10"}
-                onClick={() => {
-                  setIsExpanded(true);
-                  setAdjustmentsOpen(true);
-                }}
-                size={"icon"}
-                type={"button"}
-                variant={"ghost"}
-              >
-                <Sliders className={"h-5 w-5"} />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side={"left"}>Adjustments</TooltipContent>
-          </Tooltip>
-        </div>
-      </div>
-    );
-  }
 
   return (
-    <div
-      className={cn("relative flex h-full flex-col border-l bg-background", className)}
-      ref={panelRef}
-      style={{ width }}
-    >
-      {/* Collapse button */}
-      <div className={"flex shrink-0 items-center justify-between border-b px-3 py-2"}>
-        <span className={"text-sm font-medium"}>Manage</span>
-        <Button
-          aria-label="Collapse Panel"
-          className={"h-7 w-7"}
-          onClick={() => setIsExpanded(false)}
-          size={"icon"}
-          type={"button"}
-          variant={"ghost"}
-        >
-          <ChevronRight className={"h-4 w-4"} />
-        </Button>
-      </div>
+    <ToolPanel defaultWidth={288} onClose={onClose} side="right" title="Layers and Properties">
+      <PanelSection icon={Layers} onOpenChange={setLayersOpen} open={layersOpen} title="Layers">
+        <LayersSection />
+      </PanelSection>
+      <Separator />
+      <PanelSection icon={Settings} onOpenChange={setPropertiesOpen} open={propertiesOpen} title="Properties">
+        <PropertiesSection />
+      </PanelSection>
+      <Separator />
+      <PanelSection icon={Sliders} onOpenChange={setAdjustmentsOpen} open={adjustmentsOpen} title="Adjustments">
+        <AdjustmentsSection />
+      </PanelSection>
+    </ToolPanel>
+  );
+}
 
-      <ScrollArea className={"h-0 flex-1"}>
-        {/* Layers Section */}
-        <Collapsible onOpenChange={setLayersOpen} open={layersOpen}>
-          <CollapsibleTrigger className={"flex w-full items-center justify-between px-3 py-2 hover:bg-accent"}>
-            <div className={"flex items-center gap-2"}>
-              <Layers className={"h-4 w-4"} />
-              <span className={"text-sm font-medium"}>Layers</span>
-            </div>
-            {layersOpen ? <ChevronDown className={"h-4 w-4"} /> : <ChevronRight className={"h-4 w-4"} />}
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <LayersSection />
-          </CollapsibleContent>
-        </Collapsible>
-
-        <Separator />
-
-        {/* Properties Section */}
-        <Collapsible onOpenChange={setPropertiesOpen} open={propertiesOpen}>
-          <CollapsibleTrigger className={"flex w-full items-center justify-between px-3 py-2 hover:bg-accent"}>
-            <span className={"text-sm font-medium"}>Properties</span>
-            {propertiesOpen ? <ChevronDown className={"h-4 w-4"} /> : <ChevronRight className={"h-4 w-4"} />}
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <PropertiesSection />
-          </CollapsibleContent>
-        </Collapsible>
-
-        <Separator />
-
-        {/* Adjustments Section */}
-        <Collapsible onOpenChange={setAdjustmentsOpen} open={adjustmentsOpen}>
-          <CollapsibleTrigger className={"flex w-full items-center justify-between px-3 py-2 hover:bg-accent"}>
-            <span className={"text-sm font-medium"}>Adjustments</span>
-            {adjustmentsOpen ? <ChevronDown className={"h-4 w-4"} /> : <ChevronRight className={"h-4 w-4"} />}
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <AdjustmentsSection />
-          </CollapsibleContent>
-        </Collapsible>
-      </ScrollArea>
-
-      {/* Resize handle */}
-      <div
-        className={cn(
-          "absolute top-0 left-0 h-full w-1 cursor-ew-resize transition-colors hover:bg-primary",
-          isResizing && "bg-primary",
-        )}
-        onMouseDown={handleMouseDown}
-      />
-    </div>
+function PanelSection({
+  children,
+  icon: Icon,
+  onOpenChange,
+  open,
+  title,
+}: {
+  children: ReactNode;
+  icon: LucideIcon;
+  open: boolean;
+  title: string;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Collapsible onOpenChange={onOpenChange} open={open}>
+      <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset pointer-coarse:py-3">
+        <Icon className="size-4" />
+        <span className="flex-1 text-left text-sm font-medium">{title}</span>
+        {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+      </CollapsibleTrigger>
+      <CollapsibleContent>{children}</CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -403,8 +242,8 @@ function LayersSection() {
     return (
       <div className={"flex flex-col items-center justify-center py-8 text-center"}>
         <Layers className={"h-10 w-10 text-muted-foreground/50"} />
-        <p className={"mt-2 text-sm text-muted-foreground"}>No layers yet</p>
-        <p className={"text-xs text-muted-foreground"}>Add elements to see them here</p>
+        <p className={"mt-2 text-sm text-muted-foreground"}>No Layers Yet</p>
+        <p className={"text-xs text-muted-foreground"}>Add a shape, text, or an image.</p>
       </div>
     );
   }
@@ -475,7 +314,8 @@ function LayersSection() {
 
               {/* Visibility toggle */}
               <button
-                className={"rounded p-0.5 hover:bg-muted"}
+                aria-label={`${layer.visible ? "Hide" : "Show"} ${layer.name}`}
+                className="rounded p-1 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:p-3"
                 onClick={(e) => handleVisibilityToggle(layer, e)}
                 type={"button"}
               >
@@ -507,21 +347,30 @@ function LayersSection() {
                   value={editingName}
                 />
               ) : (
-                <span
-                  className={cn("flex-1 truncate text-sm", !layer.visible && "text-muted-foreground")}
+                <button
+                  aria-pressed={selected}
+                  className={cn(
+                    "min-w-0 flex-1 truncate rounded text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    !layer.visible && "text-muted-foreground",
+                  )}
                   onDoubleClick={(e) => {
                     e.stopPropagation();
                     startRenaming(layer);
                   }}
                   title={"Double-click to rename"}
+                  type="button"
                 >
                   {layer.name}
-                </span>
+                </button>
               )}
 
               {/* Lock toggle */}
               <button
-                className={"rounded p-0.5 opacity-0 group-hover:opacity-100 hover:bg-muted"}
+                aria-label={`${layer.locked ? "Unlock" : "Lock"} ${layer.name}`}
+                className={cn(
+                  "rounded p-1 outline-none group-hover:opacity-100 hover:bg-muted focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:p-3 pointer-coarse:opacity-100",
+                  !layer.locked && "opacity-0",
+                )}
                 onClick={(e) => handleLockToggle(layer, e)}
                 type={"button"}
               >
@@ -627,7 +476,7 @@ function PropertiesSection() {
       top: Math.round(obj.top || 0),
       width: Math.round((obj.width || 0) * (obj.scaleX || 1)),
       height: Math.round((obj.height || 0) * (obj.scaleY || 1)),
-      opacity: Math.round((obj.opacity || 1) * 100),
+      opacity: Math.round((obj.opacity ?? 1) * 100),
       rotation: Math.round(obj.angle || 0),
       blendMode:
         !obj.globalCompositeOperation || obj.globalCompositeOperation === "source-over"
@@ -655,7 +504,7 @@ function PropertiesSection() {
     if (obj.type === "rect" || obj.type === "circle" || obj.type === "triangle" || obj.type === "polygon") {
       baseProps.fill = (obj.fill as string) || "#3b82f6";
       baseProps.stroke = (obj.stroke as string) || "#1d4ed8";
-      baseProps.strokeWidth = (obj.strokeWidth as number) || 2;
+      baseProps.strokeWidth = (obj.strokeWidth as number) ?? 2;
       baseProps.strokeDashArray = (obj.strokeDashArray as number[]) || [];
       if (obj instanceof Rect) {
         baseProps.rx = obj.rx || 0;
@@ -739,8 +588,8 @@ function PropertiesSection() {
     return (
       <div className={"flex flex-col items-center justify-center py-8 text-center"}>
         <Square className={"h-10 w-10 text-muted-foreground/50"} />
-        <p className={"mt-2 text-sm text-muted-foreground"}>No selection</p>
-        <p className={"text-xs text-muted-foreground"}>Select an element to edit</p>
+        <p className={"mt-2 text-sm text-muted-foreground"}>Nothing Selected</p>
+        <p className={"text-xs text-muted-foreground"}>Select something on the canvas to change it.</p>
       </div>
     );
   }
@@ -759,13 +608,14 @@ function PropertiesSection() {
     <div className={"flex flex-col gap-4 p-3"}>
       {/* General Properties */}
       <div className={"flex flex-col gap-4"}>
-        <Label className={"text-xs font-semibold tracking-wide text-muted-foreground uppercase"}>General</Label>
+        <Label className={"text-xs font-semibold text-muted-foreground"}>General</Label>
 
         {/* Position */}
         <div className={"grid grid-cols-2 gap-2"}>
           <div className={"flex flex-col gap-1"}>
             <Label className={"text-xs text-muted-foreground"}>X</Label>
             <Input
+              aria-label="X Position"
               className={"h-8"}
               onBlur={handlePropertyBlur}
               onChange={(e) => handlePropertyChange("left", parseInt(e.target.value, 10) || 0)}
@@ -776,6 +626,7 @@ function PropertiesSection() {
           <div className={"flex flex-col gap-1"}>
             <Label className={"text-xs text-muted-foreground"}>Y</Label>
             <Input
+              aria-label="Y Position"
               className={"h-8"}
               onBlur={handlePropertyBlur}
               onChange={(e) => handlePropertyChange("top", parseInt(e.target.value, 10) || 0)}
@@ -790,6 +641,7 @@ function PropertiesSection() {
           <div className={"flex flex-col gap-1"}>
             <Label className={"text-xs text-muted-foreground"}>Width</Label>
             <Input
+              aria-label="Width"
               className={"h-8"}
               onBlur={handlePropertyBlur}
               onChange={(e) => handlePropertyChange("width", parseInt(e.target.value, 10) || 1)}
@@ -800,6 +652,7 @@ function PropertiesSection() {
           <div className={"flex flex-col gap-1"}>
             <Label className={"text-xs text-muted-foreground"}>Height</Label>
             <Input
+              aria-label="Height"
               className={"h-8"}
               onBlur={handlePropertyBlur}
               onChange={(e) => handlePropertyChange("height", parseInt(e.target.value, 10) || 1)}
@@ -816,6 +669,7 @@ function PropertiesSection() {
             <span className={"text-xs text-muted-foreground"}>{properties.rotation}°</span>
           </div>
           <Slider
+            aria-label="Rotation"
             max={180}
             min={-180}
             onValueChange={([value]) => handlePropertyChange("rotation", value)}
@@ -834,7 +688,7 @@ function PropertiesSection() {
             type={"button"}
             variant={"outline"}
           >
-            <FlipHorizontal className={"mr-1.5 h-3.5 w-3.5"} />
+            <FlipHorizontal data-icon="inline-start" />
             Flip H
           </Button>
           <Button
@@ -844,7 +698,7 @@ function PropertiesSection() {
             type={"button"}
             variant={"outline"}
           >
-            <FlipVertical className={"mr-1.5 h-3.5 w-3.5"} />
+            <FlipVertical data-icon="inline-start" />
             Flip V
           </Button>
         </div>
@@ -856,6 +710,7 @@ function PropertiesSection() {
             <span className={"text-xs text-muted-foreground"}>{properties.opacity}%</span>
           </div>
           <Slider
+            aria-label="Opacity"
             max={100}
             min={0}
             onValueChange={([value]) => handlePropertyChange("opacity", value)}
@@ -875,7 +730,7 @@ function PropertiesSection() {
             }}
             value={properties.blendMode}
           >
-            <SelectTrigger className={"h-8"}>
+            <SelectTrigger aria-label="Blend Mode" className={"h-8"}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -894,13 +749,14 @@ function PropertiesSection() {
         <>
           <Separator />
           <div className={"flex flex-col gap-4"}>
-            <Label className={"text-xs font-semibold tracking-wide text-muted-foreground uppercase"}>Typography</Label>
+            <Label className={"text-xs font-semibold text-muted-foreground"}>Typography</Label>
 
             {/* Text Color */}
             <ColorPicker
               color={properties.fill || "#000000"}
               label={"Color"}
               onChange={(color) => handlePropertyChange("fill", color)}
+              onCommit={saveHistory}
             />
 
             {/* Font Family */}
@@ -913,7 +769,7 @@ function PropertiesSection() {
                 }}
                 value={properties.fontFamily}
               >
-                <SelectTrigger className={"h-8"}>
+                <SelectTrigger aria-label="Font Family" className={"h-8"}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -933,6 +789,7 @@ function PropertiesSection() {
                 <span className={"text-xs text-muted-foreground"}>{properties.fontSize}px</span>
               </div>
               <Slider
+                aria-label="Font Size"
                 max={200}
                 min={8}
                 onValueChange={([value]) => handlePropertyChange("fontSize", value)}
@@ -952,7 +809,7 @@ function PropertiesSection() {
                 }}
                 value={String(properties.fontWeight)}
               >
-                <SelectTrigger className={"h-8"}>
+                <SelectTrigger aria-label="Font Weight" className={"h-8"}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1047,6 +904,7 @@ function PropertiesSection() {
                 <span className={"text-xs text-muted-foreground"}>{properties.lineHeight?.toFixed(2)}</span>
               </div>
               <Slider
+                aria-label="Line Height"
                 max={3}
                 min={0.5}
                 onValueChange={([value]) => handlePropertyChange("lineHeight", value)}
@@ -1063,6 +921,7 @@ function PropertiesSection() {
                 <span className={"text-xs text-muted-foreground"}>{properties.charSpacing}</span>
               </div>
               <Slider
+                aria-label="Letter Spacing"
                 max={800}
                 min={-200}
                 onValueChange={([value]) => handlePropertyChange("charSpacing", value)}
@@ -1080,9 +939,7 @@ function PropertiesSection() {
         <>
           <Separator />
           <div className={"flex flex-col gap-4"}>
-            <Label className={"text-xs font-semibold tracking-wide text-muted-foreground uppercase"}>
-              {isLine ? "Line" : "Shape"}
-            </Label>
+            <Label className={"text-xs font-semibold text-muted-foreground"}>{isLine ? "Line" : "Shape"}</Label>
 
             {/* Fill Color (not for lines) */}
             {!isLine && (
@@ -1090,6 +947,7 @@ function PropertiesSection() {
                 color={properties.fill || "#3b82f6"}
                 label={"Fill"}
                 onChange={(color) => handlePropertyChange("fill", color)}
+                onCommit={saveHistory}
               />
             )}
 
@@ -1098,6 +956,7 @@ function PropertiesSection() {
               color={properties.stroke || "#000000"}
               label={"Stroke"}
               onChange={(color) => handlePropertyChange("stroke", color)}
+              onCommit={saveHistory}
             />
 
             {/* Stroke Width */}
@@ -1107,12 +966,13 @@ function PropertiesSection() {
                 <span className={"text-xs text-muted-foreground"}>{properties.strokeWidth}px</span>
               </div>
               <Slider
+                aria-label="Stroke Width"
                 max={20}
                 min={0}
                 onValueChange={([value]) => handlePropertyChange("strokeWidth", value)}
                 onValueCommit={handlePropertyBlur}
                 step={1}
-                value={[properties.strokeWidth || 2]}
+                value={[properties.strokeWidth ?? 2]}
               />
             </div>
 
@@ -1129,7 +989,7 @@ function PropertiesSection() {
                       : "dotted"
                 }
               >
-                <SelectTrigger className={"h-8"}>
+                <SelectTrigger aria-label="Stroke Style" className={"h-8"}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1148,6 +1008,7 @@ function PropertiesSection() {
                   <span className={"text-xs text-muted-foreground"}>{properties.rx}px</span>
                 </div>
                 <Slider
+                  aria-label="Corner Radius"
                   max={100}
                   min={0}
                   onValueChange={([value]) => {
@@ -1167,13 +1028,14 @@ function PropertiesSection() {
       {/* Shadow Effects */}
       <Separator />
       <div className={"flex flex-col gap-4"}>
-        <Label className={"text-xs font-semibold tracking-wide text-muted-foreground uppercase"}>Shadow</Label>
+        <Label className={"text-xs font-semibold text-muted-foreground"}>Shadow</Label>
 
         {/* Shadow Color */}
         <ColorPicker
           color={properties.shadowColor || "#000000"}
           label={"Color"}
           onChange={(color) => handlePropertyChange("shadowColor", color)}
+          onCommit={saveHistory}
         />
 
         {/* Shadow Blur */}
@@ -1183,6 +1045,7 @@ function PropertiesSection() {
             <span className={"text-xs text-muted-foreground"}>{properties.shadowBlur}px</span>
           </div>
           <Slider
+            aria-label="Blur"
             max={50}
             min={0}
             onValueChange={([value]) => handlePropertyChange("shadowBlur", value)}
@@ -1197,6 +1060,7 @@ function PropertiesSection() {
           <div className={"flex flex-col gap-1"}>
             <Label className={"text-xs text-muted-foreground"}>Offset X</Label>
             <Input
+              aria-label="Offset X"
               className={"h-8"}
               onBlur={handlePropertyBlur}
               onChange={(e) => handlePropertyChange("shadowOffsetX", parseInt(e.target.value, 10) || 0)}
@@ -1207,6 +1071,7 @@ function PropertiesSection() {
           <div className={"flex flex-col gap-1"}>
             <Label className={"text-xs text-muted-foreground"}>Offset Y</Label>
             <Input
+              aria-label="Offset Y"
               className={"h-8"}
               onBlur={handlePropertyBlur}
               onChange={(e) => handlePropertyChange("shadowOffsetY", parseInt(e.target.value, 10) || 0)}
@@ -1299,7 +1164,7 @@ function AdjustmentsSection() {
     return (
       <div className={"flex flex-col items-center justify-center py-8 text-center"}>
         <AlertTriangle className={"h-10 w-10 text-muted-foreground/50"} />
-        <p className={"mt-2 text-sm text-muted-foreground"}>No selection</p>
+        <p className={"mt-2 text-sm text-muted-foreground"}>Nothing Selected</p>
         <p className={"text-xs text-muted-foreground"}>Select an image to adjust</p>
       </div>
     );
@@ -1327,7 +1192,7 @@ function AdjustmentsSection() {
           type={"button"}
           variant={"outline"}
         >
-          <FlipHorizontal className={"mr-1.5 h-3.5 w-3.5"} />
+          <FlipHorizontal data-icon="inline-start" />
           Flip H
         </Button>
         <Button
@@ -1337,7 +1202,7 @@ function AdjustmentsSection() {
           type={"button"}
           variant={"outline"}
         >
-          <FlipVertical className={"mr-1.5 h-3.5 w-3.5"} />
+          <FlipVertical data-icon="inline-start" />
           Flip V
         </Button>
       </div>
@@ -1354,6 +1219,7 @@ function AdjustmentsSection() {
           </span>
         </div>
         <Slider
+          aria-label="Brightness"
           max={100}
           min={-100}
           onValueChange={([value]) => handleFilterChange("brightness", value)}
@@ -1373,6 +1239,7 @@ function AdjustmentsSection() {
           </span>
         </div>
         <Slider
+          aria-label="Contrast"
           max={100}
           min={-100}
           onValueChange={([value]) => handleFilterChange("contrast", value)}
@@ -1392,6 +1259,7 @@ function AdjustmentsSection() {
           </span>
         </div>
         <Slider
+          aria-label="Saturation"
           max={100}
           min={-100}
           onValueChange={([value]) => handleFilterChange("saturation", value)}
@@ -1408,6 +1276,7 @@ function AdjustmentsSection() {
           <span className={"text-xs text-muted-foreground"}>{filters.blur.toFixed(1)}</span>
         </div>
         <Slider
+          aria-label="Blur"
           max={1}
           min={0}
           onValueChange={([value]) => handleFilterChange("blur", value)}
@@ -1424,6 +1293,7 @@ function AdjustmentsSection() {
           <span className={"text-xs text-muted-foreground"}>{filters.hue}°</span>
         </div>
         <Slider
+          aria-label="Hue"
           max={360}
           min={0}
           onValueChange={([value]) => handleFilterChange("hue", value)}
@@ -1451,7 +1321,7 @@ function AdjustmentsSection() {
 
       {/* Reset Filters */}
       <Button className={"h-8 w-full"} onClick={handleResetFilters} size={"sm"} type={"button"} variant={"outline"}>
-        <RotateCcw className={"mr-1.5 h-3.5 w-3.5"} />
+        <RotateCcw data-icon="inline-start" />
         Reset All Filters
       </Button>
     </div>

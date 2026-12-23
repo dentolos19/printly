@@ -6,5 +6,9 @@ export const Route = createFileRoute("/(tools)")({
 });
 
 function ToolsLayout() {
-  return <Outlet />;
+  return (
+    <main>
+      <Outlet />
+    </main>
+  );
 }
