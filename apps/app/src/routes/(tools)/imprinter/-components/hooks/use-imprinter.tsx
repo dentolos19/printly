@@ -147,7 +147,7 @@ type ImprinterProviderProps = {
   onSave?: (
     data: { name: string; data: string; currentId: string | null; previewId?: string | null } & Partial<ImprinterData>,
   ) => Promise<{ id: string }>;
-  onLoad?: (id: string) => Promise<{ name: string; data: string }>;
+  onLoad?: (id: string) => Promise<{ name: string; data: string; productId?: string | null }>;
   onLoadDesign?: (designId: string) => Promise<Design>;
   onLoadProducts?: () => Promise<ProductResponse[]>;
   onLoadPrintAreas?: (productId: string) => Promise<PrintAreaResponse[]>;
@@ -813,19 +813,21 @@ export function ImprinterProvider({
 
       try {
         const result = await onLoad(id);
-        const data: ImprinterData = JSON.parse(result.data);
+        const raw = JSON.parse(result.data) as Partial<ImprinterData> | null;
+        const data = raw && typeof raw === "object" ? raw : {};
 
         setImprintId(id);
         setImprintNameState(result.name);
-        setProductColor(data.productColor);
-        setCameraState(data.cameraState);
+        setProductColor(data.productColor || "#ffffff");
+        setCameraState(data.cameraState ?? { position: [0, 0, 5], target: [0, 0, 0] });
 
         // Use provided products or fall back to state
         const productsToSearch = products || availableProducts;
+        const productId = data.productId ?? result.productId ?? undefined;
 
         // Handle legacy productModel or new productId format
-        if (data.productId && productsToSearch.length > 0) {
-          const product = productsToSearch.find((p) => p.id === data.productId);
+        if (productId && productsToSearch.length > 0) {
+          const product = productsToSearch.find((p) => p.id === productId);
           if (product) {
             const variant = data.variantId ? product.variants.find((v) => v.id === data.variantId) || null : null;
             setSelectedProduct({ product, variant });
@@ -837,9 +839,10 @@ export function ImprinterProvider({
         }
 
         // Restore full design data for each applied design using source-type-aware loading
-        if (data.appliedDesigns.length > 0) {
+        const savedDesigns = Array.isArray(data.appliedDesigns) ? data.appliedDesigns : [];
+        if (savedDesigns.length > 0) {
           const designsWithFullData = await Promise.all(
-            data.appliedDesigns.map(async (appliedDesign) => {
+            savedDesigns.map(async (appliedDesign) => {
               const source = appliedDesign.source;
 
               // Source-aware rehydration: only call onLoadDesign for actual designs

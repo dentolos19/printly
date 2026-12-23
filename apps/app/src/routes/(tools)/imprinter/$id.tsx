@@ -120,13 +120,14 @@ function Page() {
   // Load handler
   const handleLoad = useCallback(
     (id: string) => {
-      return new Promise<{ name: string; data: string }>((resolve, reject) => {
+      return new Promise<{ name: string; data: string; productId?: string | null }>((resolve, reject) => {
         api.imprint
           .getImprint(id)
           .then((imprint) => {
             resolve({
               name: imprint.name,
               data: imprint.data,
+              productId: imprint.productId,
             });
           })
           .catch(reject);
