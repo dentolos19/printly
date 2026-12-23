@@ -3,6 +3,26 @@ using PrintlyServer.Data.Entities;
 
 namespace PrintlyServer.Controllers.Dtos;
 
+// ============ Paging ============
+
+/// <summary>
+/// Keeps what a caller asks for within what a page can hold.
+/// </summary>
+public static class Paging
+{
+    public static int Page(int page) => Math.Clamp(page, 1, 100_000);
+
+    public static int Size(int size) => Math.Clamp(size, 1, 100);
+
+    public static int Pages(int totalCount, int size) => (totalCount + size - 1) / size;
+}
+
+public record PageQuery(int Page = 1, int PageSize = 20)
+{
+    public int Page { get; init; } = Paging.Page(Page);
+    public int PageSize { get; init; } = Paging.Size(PageSize);
+}
+
 // ============ Post DTOs ============
 
 public record PostResponse(
@@ -69,7 +89,7 @@ public record CreatePostDto(
     PostStatus PostStatus = PostStatus.Published,
     List<string>? Tags = null,
     bool IsNsfw = false,
-    string? ContentWarning = null
+    [StringLength(500)] string? ContentWarning = null
 );
 
 public record UpdatePostDto(
@@ -78,7 +98,7 @@ public record UpdatePostDto(
     PostStatus? PostStatus,
     List<string>? Tags = null,
     bool? IsNsfw = null,
-    string? ContentWarning = null
+    [StringLength(500)] string? ContentWarning = null
 );
 
 // ============ Comment DTOs ============
@@ -150,7 +170,11 @@ public record PostFeedQuery(
     PostStatus? Status = null,
     string? AuthorId = null,
     string? SearchTerm = null
-);
+)
+{
+    public int Page { get; init; } = Paging.Page(Page);
+    public int PageSize { get; init; } = Paging.Size(PageSize);
+}
 
 public record PostFeedResponse(List<PostSummaryResponse> Posts, int TotalCount, int Page, int PageSize, int TotalPages);
 
@@ -174,7 +198,11 @@ public record GenerateCaptionResponse(string Caption);
 
 // ============ Follow DTOs ============
 
-public record FollowListQuery(int Page = 1, int PageSize = 20);
+public record FollowListQuery(int Page = 1, int PageSize = 20)
+{
+    public int Page { get; init; } = Paging.Page(Page);
+    public int PageSize { get; init; } = Paging.Size(PageSize);
+}
 
 public record FollowUserResponse(string UserId, string UserName, DateTime FollowedAt);
 
@@ -209,7 +237,11 @@ public record CommunityNotificationResponse(
     DateTime CreatedAt
 );
 
-public record NotificationListQuery(int Page = 1, int PageSize = 20, bool? UnreadOnly = null);
+public record NotificationListQuery(int Page = 1, int PageSize = 20, bool? UnreadOnly = null)
+{
+    public int Page { get; init; } = Paging.Page(Page);
+    public int PageSize { get; init; } = Paging.Size(PageSize);
+}
 
 public record CommunityNotificationListResponse(
     List<CommunityNotificationResponse> Notifications,
@@ -267,7 +299,11 @@ public record AdminReportResponse(
 
 public record UpdateReportStatusDto([Required] ReportStatus Status, [StringLength(1000)] string? AdminNotes);
 
-public record ReportListQuery(int Page = 1, int PageSize = 20, ReportStatus? Status = null, ReportType? Type = null);
+public record ReportListQuery(int Page = 1, int PageSize = 20, ReportStatus? Status = null, ReportType? Type = null)
+{
+    public int Page { get; init; } = Paging.Page(Page);
+    public int PageSize { get; init; } = Paging.Size(PageSize);
+}
 
 public record ReportListResponse(
     List<AdminReportResponse> Reports,
@@ -281,7 +317,11 @@ public record ReportListResponse(
 
 public record BlockedUserResponse(string UserId, string UserName, DateTime BlockedAt);
 
-public record BlockListQuery(int Page = 1, int PageSize = 20);
+public record BlockListQuery(int Page = 1, int PageSize = 20)
+{
+    public int Page { get; init; } = Paging.Page(Page);
+    public int PageSize { get; init; } = Paging.Size(PageSize);
+}
 
 public record BlockListResponse(
     List<BlockedUserResponse> Users,
@@ -303,7 +343,7 @@ public record CreateCommentReactionDto([Required] PostReactionType ReactionType)
 
 // ============ Post Share DTOs ============
 
-public record CreateShareDto(string? Caption);
+public record CreateShareDto([StringLength(1000)] string? Caption);
 
 public record ShareCountResponse(int Count);
 
@@ -311,13 +351,17 @@ public record ShareCountResponse(int Count);
 
 public record MutedUserResponse(string UserId, string UserName, DateTime MutedAt);
 
-public record MuteListQuery(int Page = 1, int PageSize = 20);
+public record MuteListQuery(int Page = 1, int PageSize = 20)
+{
+    public int Page { get; init; } = Paging.Page(Page);
+    public int PageSize { get; init; } = Paging.Size(PageSize);
+}
 
 public record MuteListResponse(List<MutedUserResponse> Users, int TotalCount, int Page, int PageSize, int TotalPages);
 
 // ============ Content Flag DTOs ============
 
-public record FlagPostDto(bool IsNsfw, string? ContentWarning);
+public record FlagPostDto(bool IsNsfw, [StringLength(500)] string? ContentWarning);
 
 // ============ Follow Request DTOs ============
 
@@ -348,13 +392,17 @@ public record UserSearchResult(
     bool HasPendingRequest
 );
 
-public record UserSearchQuery(string? Q = null, int Page = 1, int PageSize = 20);
+public record UserSearchQuery(string? Q = null, int Page = 1, int PageSize = 20)
+{
+    public int Page { get; init; } = Paging.Page(Page);
+    public int PageSize { get; init; } = Paging.Size(PageSize);
+}
 
 public record PagedResponse<T>(List<T> Items, int TotalCount, int Page, int PageSize, int TotalPages);
 
 // ============ Push Token DTOs ============
 
-public record RegisterPushTokenDto([Required] string Token, [Required] PushPlatform Platform);
+public record RegisterPushTokenDto([Required][StringLength(1000)] string Token, [Required] PushPlatform Platform);
 
 // ============ Notification Preference DTOs ============
 
@@ -410,7 +458,11 @@ public record AdminUserResponse(
     DateTime CreatedAt
 );
 
-public record AdminUserListQuery(string? Search = null, int Page = 1, int PageSize = 20);
+public record AdminUserListQuery(string? Search = null, int Page = 1, int PageSize = 20)
+{
+    public int Page { get; init; } = Paging.Page(Page);
+    public int PageSize { get; init; } = Paging.Size(PageSize);
+}
 
 public record AdminUserListResponse(
     List<AdminUserResponse> Users,
@@ -420,4 +472,4 @@ public record AdminUserListResponse(
     int TotalPages
 );
 
-public record BanUserDto([Required] string Reason);
+public record BanUserDto([Required][StringLength(1000)] string Reason);

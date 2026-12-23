@@ -7,44 +7,44 @@ namespace PrintlyServer.Data;
 
 public class DatabaseContext(DbContextOptions<DatabaseContext> options) : IdentityDbContext<User>(options)
 {
-    public DbSet<RefreshToken>? RefreshTokens { get; set; }
-    public DbSet<Design>? Designs { get; set; }
-    public DbSet<Imprint>? Imprints { get; set; }
-    public DbSet<Asset>? Assets { get; set; }
-    public DbSet<Broadcast>? Broadcasts { get; set; }
-    public DbSet<Notification>? Notifications { get; set; }
-    public DbSet<ChatbotMessage>? ChatbotMessages { get; set; }
-    public DbSet<Product>? Products { get; set; }
-    public DbSet<ProductVariant>? ProductVariants { get; set; }
-    public DbSet<Inventory>? Inventories { get; set; }
-    public DbSet<Order>? Orders { get; set; }
-    public DbSet<OrderItem>? OrderItems { get; set; }
-    public DbSet<Payment>? Payments { get; set; }
-    public DbSet<Post>? Posts { get; set; }
-    public DbSet<PostComment>? PostComments { get; set; }
-    public DbSet<PostReaction>? PostReactions { get; set; }
-    public DbSet<PostBookmark>? PostBookmarks { get; set; }
-    public DbSet<Conversation>? Conversations { get; set; }
-    public DbSet<ConversationParticipant>? ConversationParticipants { get; set; }
-    public DbSet<ConversationMessage>? ConversationMessages { get; set; }
-    public DbSet<Refund>? Refunds { get; set; }
-    public DbSet<CallLog>? CallLogs { get; set; }
-    public DbSet<CallParticipant>? CallParticipants { get; set; }
-    public DbSet<UserFollower>? UserFollowers { get; set; }
-    public DbSet<Report>? Reports { get; set; }
-    public DbSet<UserBlock>? UserBlocks { get; set; }
-    public DbSet<PrintArea>? PrintAreas { get; set; }
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<Design> Designs => Set<Design>();
+    public DbSet<Imprint> Imprints => Set<Imprint>();
+    public DbSet<Asset> Assets => Set<Asset>();
+    public DbSet<Broadcast> Broadcasts => Set<Broadcast>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<ChatbotMessage> ChatbotMessages => Set<ChatbotMessage>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
+    public DbSet<Inventory> Inventories => Set<Inventory>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Post> Posts => Set<Post>();
+    public DbSet<PostComment> PostComments => Set<PostComment>();
+    public DbSet<PostReaction> PostReactions => Set<PostReaction>();
+    public DbSet<PostBookmark> PostBookmarks => Set<PostBookmark>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<ConversationParticipant> ConversationParticipants => Set<ConversationParticipant>();
+    public DbSet<ConversationMessage> ConversationMessages => Set<ConversationMessage>();
+    public DbSet<Refund> Refunds => Set<Refund>();
+    public DbSet<CallLog> CallLogs => Set<CallLog>();
+    public DbSet<CallParticipant> CallParticipants => Set<CallParticipant>();
+    public DbSet<UserFollower> UserFollowers => Set<UserFollower>();
+    public DbSet<Report> Reports => Set<Report>();
+    public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
+    public DbSet<PrintArea> PrintAreas => Set<PrintArea>();
 
     // New community feature DbSets
-    public DbSet<Tag>? Tags { get; set; }
-    public DbSet<PostTag>? PostTags { get; set; }
-    public DbSet<CommentReaction>? CommentReactions { get; set; }
-    public DbSet<PostShare>? PostShares { get; set; }
-    public DbSet<UserMute>? UserMutes { get; set; }
-    public DbSet<FollowRequest>? FollowRequests { get; set; }
-    public DbSet<PushToken>? PushTokens { get; set; }
-    public DbSet<NotificationPreference>? NotificationPreferences { get; set; }
-    public DbSet<PostView>? PostViews { get; set; }
+    public DbSet<Tag> Tags => Set<Tag>();
+    public DbSet<PostTag> PostTags => Set<PostTag>();
+    public DbSet<CommentReaction> CommentReactions => Set<CommentReaction>();
+    public DbSet<PostShare> PostShares => Set<PostShare>();
+    public DbSet<UserMute> UserMutes => Set<UserMute>();
+    public DbSet<FollowRequest> FollowRequests => Set<FollowRequest>();
+    public DbSet<PushToken> PushTokens => Set<PushToken>();
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+    public DbSet<PostView> PostViews => Set<PostView>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {

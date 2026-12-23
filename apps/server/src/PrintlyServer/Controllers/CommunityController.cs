@@ -1,12 +1,14 @@
 using System.Security.Claims;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using PrintlyServer.Controllers.Dtos;
 using PrintlyServer.Data;
 using PrintlyServer.Data.Auth;
 using PrintlyServer.Data.Entities;
+using PrintlyServer.Extensions;
 using PrintlyServer.Services;
 
 namespace PrintlyServer.Controllers;
@@ -20,9 +22,186 @@ namespace PrintlyServer.Controllers;
 public class CommunityController(
     DatabaseContext context,
     StorageService storageService,
-    GenerativeService generativeService
+    GenerativeService generativeService,
+    ILogger<CommunityController> logger
 ) : BaseController(context)
 {
+    // ============ What the Caller May See ============
+
+    /// <summary>
+    /// The posts someone may see: their own, and published ones from people who are public or whom they follow, unless
+    /// either has blocked the other. Everything that reads or reacts to posts starts here.
+    /// </summary>
+    private IQueryable<Post> PostsFor(string? userId) =>
+        Context.Posts.Where(p =>
+            p.Visibility == PostVisibility.Visible
+            && (
+                p.AuthorId == userId
+                || (
+                    p.PostStatus == PostStatus.Published
+                    && (
+                        !p.Author.IsPrivate
+                        || Context.UserFollowers.Any(f => f.FollowerId == userId && f.FollowingId == p.AuthorId)
+                    )
+                    && !Context.UserBlocks.Any(b =>
+                        (b.BlockerId == userId && b.BlockedId == p.AuthorId)
+                        || (b.BlockerId == p.AuthorId && b.BlockedId == userId)
+                    )
+                )
+            )
+        );
+
+    /// <summary>
+    /// The published posts for someone's feeds, without the people they muted.
+    /// </summary>
+    private IQueryable<Post> FeedFor(string? userId) =>
+        PostsFor(userId)
+            .Where(p =>
+                p.PostStatus == PostStatus.Published
+                && !Context.UserMutes.Any(m => m.MuterId == userId && m.MutedId == p.AuthorId)
+            );
+
+    /// <summary>
+    /// Finds a post the caller may see. Staff may open anything that was not deleted, because they review reports.
+    /// </summary>
+    private Task<Post?> FindPostAsync(Guid id, string? userId) =>
+        (
+            User.IsInRole(Roles.Admin)
+                ? Context.Posts.Where(p => p.Visibility == PostVisibility.Visible)
+                : PostsFor(userId)
+        ).FirstOrDefaultAsync(p => p.Id == id);
+
+    private async Task<bool> CanSeeProfileAsync(User profile, string? userId) =>
+        profile.Id == userId
+        || User.IsInRole(Roles.Admin)
+        || (
+            !await IsBlockedAsync(profile.Id, userId)
+            && (
+                !profile.IsPrivate
+                || await Context.UserFollowers.AnyAsync(f => f.FollowerId == userId && f.FollowingId == profile.Id)
+            )
+        );
+
+    private Task<bool> IsBlockedAsync(string userId, string? otherId) =>
+        Context.UserBlocks.AnyAsync(b =>
+            (b.BlockerId == userId && b.BlockedId == otherId) || (b.BlockerId == otherId && b.BlockedId == userId)
+        );
+
+    /// <summary>
+    /// Loads posts as they appear in lists. The database does the counting, because loading every comment, reaction, and
+    /// view of every post multiplies them with each other.
+    /// </summary>
+    private async Task<List<PostSummaryResponse>> SummarizeAsync(
+        IQueryable<Post> posts,
+        string? userId,
+        bool forStaff = false
+    )
+    {
+        var rows = await posts
+            .Select(p => new
+            {
+                Post = p,
+                p.Author,
+                Comments = p.Comments.Count,
+                Reactions = p.Reactions.Count,
+                Shares = p.Shares.Count,
+                Views = p.Views.Count,
+                IsBookmarked = p.Bookmarks.Any(b => b.UserId == userId),
+                Reaction = p.Reactions.Where(r => r.UserId == userId).Select(r => (PostReactionType?)r.ReactionType).FirstOrDefault(),
+                Tags = p.Tags.Select(t => t.Tag.Name).ToList(),
+            })
+            .AsNoTracking()
+            .ToListAsync();
+
+        return rows.Select(r => new PostSummaryResponse(
+                r.Post.Id,
+                r.Post.AuthorId,
+                forStaff ? r.Author.ContactName : r.Author.PublicName,
+                r.Post.Caption ?? "",
+                r.Post.PhotoId,
+                storageService.GetFileUrl(r.Post.PhotoId),
+                r.Post.PostStatus,
+                r.Comments,
+                r.Reactions,
+                r.IsBookmarked,
+                r.Reaction,
+                r.Post.CreatedAt,
+                r.Tags,
+                r.Shares,
+                r.Views,
+                r.Post.IsNsfw,
+                r.Post.ContentWarning
+            ))
+            .ToList();
+    }
+
+    private async Task<PostFeedResponse> PageAsync(
+        IQueryable<Post> posts,
+        string? userId,
+        int page,
+        int pageSize,
+        bool trending = false,
+        bool forStaff = false
+    )
+    {
+        var totalCount = await posts.CountAsync();
+        var now = DateTime.UtcNow;
+
+        // Trending is engagement that fades with age
+        var ordered = trending
+            ? posts.OrderByDescending(p =>
+                (p.Reactions.Count * 3 + p.Comments.Count * 2 + p.Views.Count + p.Shares.Count * 4)
+                / Math.Pow(Math.Max(1, (now - p.CreatedAt).TotalHours), 1.5)
+            ).ThenByDescending(p => p.CreatedAt)
+            : posts.OrderByDescending(p => p.CreatedAt);
+
+        return new PostFeedResponse(
+            await SummarizeAsync(ordered.Skip((page - 1) * pageSize).Take(pageSize), userId, forStaff),
+            totalCount,
+            page,
+            pageSize,
+            Paging.Pages(totalCount, pageSize)
+        );
+    }
+
+    /// <summary>
+    /// Loads comments with their author's name, how many replies and reactions they have, and the caller's own reaction.
+    /// </summary>
+    private static Task<List<PostCommentResponse>> ListCommentsAsync(IQueryable<PostComment> comments, string? userId) =>
+        comments
+            .Select(c => new PostCommentResponse(
+                c.Id,
+                c.PostId,
+                c.AuthorId,
+                c.Author.PublicName,
+                c.Content,
+                c.ParentId,
+                c.Replies!.Count,
+                c.CreatedAt,
+                c.UpdatedAt,
+                c.CommentReactions.Count,
+                c.CommentReactions.Where(r => r.UserId == userId).Select(r => (PostReactionType?)r.ReactionType).FirstOrDefault()
+            ))
+            .ToListAsync();
+
+    /// <summary>
+    /// Deletes a comment and everything below it. The database refuses to delete a comment that still has replies.
+    /// </summary>
+    private async Task DeleteThreadAsync(PostComment comment)
+    {
+        var comments = await Context.PostComments.Where(c => c.PostId == comment.PostId).ToListAsync();
+        var replies = comments.ToLookup(c => c.ParentId);
+        var thread = new List<PostComment> { comment };
+        for (var i = 0; i < thread.Count; i++)
+            thread.AddRange(replies[thread[i].Id]);
+
+        Context.PostComments.RemoveRange(thread);
+        await Context.SaveChangesAsync();
+    }
+
+    private async Task<string> NameOfAsync(string userId) =>
+        (await Context.Users.FindAsync(userId))?.PublicName ?? "Someone";
+
     // ============ Posts ============
 
     /// <summary>
@@ -33,94 +212,18 @@ public class CommunityController(
     public async Task<ActionResult<PostFeedResponse>> GetPosts([FromQuery] PostFeedQuery query)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var status = query.Status ?? PostStatus.Published;
 
-        var postsQuery = Context
-            .Posts.Include(p => p.Author)
-            .Include(p => p.Photo)
-            .Include(p => p.Comments)
-            .Include(p => p.Reactions)
-            .Include(p => p.Bookmarks)
-            .Include(p => p.Tags)
-                .ThenInclude(pt => pt.Tag)
-            .Include(p => p.Shares)
-            .Include(p => p.Views)
-            .Where(p => p.Visibility == PostVisibility.Visible)
-            .AsQueryable();
+        // Only the author's own posts can have another status here
+        var posts = (status == PostStatus.Published ? FeedFor(userId) : PostsFor(userId)).Where(p => p.PostStatus == status);
 
-        // Filter by status (default to Published for public feed)
-        postsQuery = postsQuery.Where(p => p.PostStatus == (query.Status ?? PostStatus.Published));
-
-        // Block filtering
-        if (userId != null)
-        {
-            postsQuery = postsQuery.Where(p =>
-                !Context.UserBlocks.Any(b =>
-                    (b.BlockerId == userId && b.BlockedId == p.AuthorId)
-                    || (b.BlockerId == p.AuthorId && b.BlockedId == userId)
-                )
-            );
-            // Mute filtering (single direction)
-            postsQuery = postsQuery.Where(p =>
-                !Context.UserMutes.Any(m => m.MuterId == userId && m.MutedId == p.AuthorId)
-            );
-        }
-
-        // Hide posts from private profiles unless the viewer follows them
-        postsQuery = postsQuery.Where(p =>
-            !p.Author.IsPrivate
-            || p.AuthorId == userId
-            || (userId != null && Context.UserFollowers.Any(f => f.FollowerId == userId && f.FollowingId == p.AuthorId))
-        );
-
-        // Filter by author
         if (!string.IsNullOrEmpty(query.AuthorId))
-            postsQuery = postsQuery.Where(p => p.AuthorId == query.AuthorId);
+            posts = posts.Where(p => p.AuthorId == query.AuthorId);
 
-        // Search by caption
         if (!string.IsNullOrWhiteSpace(query.SearchTerm))
-            postsQuery = postsQuery.Where(p => p.Caption.Contains(query.SearchTerm));
+            posts = posts.Where(p => p.Caption!.ToLower().Contains(query.SearchTerm.ToLower()));
 
-        var totalCount = await postsQuery.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
-
-        var posts = await postsQuery
-            .OrderByDescending(p => p.CreatedAt)
-            .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize)
-            .ToListAsync();
-
-        var postSummaries = new List<PostSummaryResponse>();
-        foreach (var post in posts)
-        {
-            var photoUrl = await storageService.DownloadFileAsync(post.Photo);
-            var isBookmarked = userId != null && post.Bookmarks.Any(b => b.UserId.ToString() == userId);
-            var userReaction =
-                userId != null ? post.Reactions.FirstOrDefault(r => r.UserId.ToString() == userId)?.ReactionType : null;
-
-            postSummaries.Add(
-                new PostSummaryResponse(
-                    post.Id,
-                    post.AuthorId,
-                    post.Author.UserName ?? "Unknown",
-                    post.Caption,
-                    post.PhotoId,
-                    photoUrl,
-                    post.PostStatus,
-                    post.Comments.Count,
-                    post.Reactions.Count,
-                    isBookmarked,
-                    userReaction,
-                    post.CreatedAt,
-                    post.Tags.Select(t => t.Tag.Name).ToList(),
-                    post.Shares.Count,
-                    post.Views.Count,
-                    post.IsNsfw,
-                    post.ContentWarning
-                )
-            );
-        }
-
-        return Ok(new PostFeedResponse(postSummaries, totalCount, query.Page, query.PageSize, totalPages));
+        return Ok(await PageAsync(posts, userId, query.Page, query.PageSize));
     }
 
     /// <summary>
@@ -132,72 +235,40 @@ public class CommunityController(
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-        var post = await Context
-            .Posts.Include(p => p.Author)
-            .Include(p => p.Photo)
-            .Include(p => p.Comments.Where(c => c.ParentId == null))
-                .ThenInclude(c => c.Author)
-            .Include(p => p.Comments)
-                .ThenInclude(c => c.Replies)
-            .Include(p => p.Comments)
-                .ThenInclude(c => c.CommentReactions)
-            .Include(p => p.Reactions)
-            .Include(p => p.Bookmarks)
-            .Include(p => p.Tags)
-                .ThenInclude(pt => pt.Tag)
-            .Include(p => p.Shares)
-            .Include(p => p.Views)
-            .FirstOrDefaultAsync(p => p.Id == id && p.Visibility == PostVisibility.Visible);
-
+        var post = await FindPostAsync(id, userId);
         if (post is null)
             return NotFound(new { message = "Post not found" });
 
-        var photoUrl = await storageService.DownloadFileAsync(post.Photo);
-        var isBookmarked = userId != null && post.Bookmarks.Any(b => b.UserId.ToString() == userId);
-        var userReaction =
-            userId != null ? post.Reactions.FirstOrDefault(r => r.UserId.ToString() == userId)?.ReactionType : null;
-
-        var comments = post
-            .Comments.Where(c => c.ParentId == null)
-            .Select(c => new PostCommentResponse(
-                c.Id,
-                c.PostId,
-                c.AuthorId,
-                c.Author.UserName ?? "Unknown",
-                c.Content,
-                c.ParentId,
-                c.Replies.Count,
-                c.CreatedAt,
-                c.UpdatedAt,
-                c.CommentReactions.Count,
-                userId != null ? c.CommentReactions.FirstOrDefault(cr => cr.UserId == userId)?.ReactionType : null
-            ))
-            .ToList();
-
-        var reactionSummaries = post
-            .Reactions.GroupBy(r => r.ReactionType)
-            .Select(g => new ReactionSummary(g.Key, g.Count()))
-            .ToList();
+        var summary = (await SummarizeAsync(Context.Posts.Where(p => p.Id == id), userId))[0];
+        var comments = await ListCommentsAsync(
+            Context.PostComments.Where(c => c.PostId == id && c.ParentId == null).OrderBy(c => c.CreatedAt),
+            userId
+        );
+        var reactions = await Context
+            .PostReactions.Where(r => r.PostId == id)
+            .GroupBy(r => r.ReactionType)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToListAsync();
 
         return Ok(
             new PostDetailResponse(
                 post.Id,
                 post.AuthorId,
-                post.Author.UserName ?? "Unknown",
-                post.Caption,
+                summary.AuthorName,
+                summary.Caption,
                 post.PhotoId,
-                photoUrl,
+                summary.PhotoUrl,
                 post.Visibility,
                 post.PostStatus,
                 comments,
-                reactionSummaries,
-                isBookmarked,
-                userReaction,
+                reactions.Select(r => new ReactionSummary(r.Key, r.Count)).ToList(),
+                summary.IsBookmarked,
+                summary.UserReaction,
                 post.CreatedAt,
                 post.UpdatedAt,
-                post.Tags.Select(t => t.Tag.Name).ToList(),
-                post.Shares.Count,
-                post.Views.Count,
+                summary.Tags,
+                summary.ShareCount,
+                summary.ViewCount,
                 post.IsNsfw,
                 post.ContentWarning
             )
@@ -214,54 +285,11 @@ public class CommunityController(
         if (userId is null)
             return Unauthorized();
 
-        var postsQuery = Context
-            .Posts.Include(p => p.Author)
-            .Include(p => p.Photo)
-            .Include(p => p.Comments)
-            .Include(p => p.Reactions)
-            .Include(p => p.Bookmarks)
-            .Include(p => p.Tags)
-                .ThenInclude(pt => pt.Tag)
-            .Include(p => p.Shares)
-            .Include(p => p.Views)
-            .Where(p => p.AuthorId == userId && p.Visibility == PostVisibility.Visible);
-
+        var posts = Context.Posts.Where(p => p.AuthorId == userId && p.Visibility == PostVisibility.Visible);
         if (status.HasValue)
-            postsQuery = postsQuery.Where(p => p.PostStatus == status.Value);
+            posts = posts.Where(p => p.PostStatus == status.Value);
 
-        var posts = await postsQuery.OrderByDescending(p => p.CreatedAt).ToListAsync();
-
-        var postSummaries = new List<PostSummaryResponse>();
-        foreach (var post in posts)
-        {
-            var photoUrl = await storageService.DownloadFileAsync(post.Photo);
-            var isBookmarked = post.Bookmarks.Any(b => b.UserId == userId);
-            var userReaction = post.Reactions.FirstOrDefault(r => r.UserId == userId)?.ReactionType;
-
-            postSummaries.Add(
-                new PostSummaryResponse(
-                    post.Id,
-                    post.AuthorId,
-                    post.Author.UserName ?? "Unknown",
-                    post.Caption,
-                    post.PhotoId,
-                    photoUrl,
-                    post.PostStatus,
-                    post.Comments.Count,
-                    post.Reactions.Count,
-                    isBookmarked,
-                    userReaction,
-                    post.CreatedAt,
-                    post.Tags.Select(t => t.Tag.Name).ToList(),
-                    post.Shares.Count,
-                    post.Views.Count,
-                    post.IsNsfw,
-                    post.ContentWarning
-                )
-            );
-        }
-
-        return Ok(postSummaries);
+        return Ok(await SummarizeAsync(posts.OrderByDescending(p => p.CreatedAt), userId));
     }
 
     /// <summary>
@@ -274,8 +302,7 @@ public class CommunityController(
         if (userId is null)
             return Unauthorized();
 
-        var photo = await Context.Assets.FindAsync(dto.PhotoId);
-        if (photo is null)
+        if (!await OwnsAssetAsync(userId, dto.PhotoId))
             return BadRequest(new { message = "Photo not found" });
 
         var post = new Post
@@ -296,16 +323,8 @@ public class CommunityController(
         if (dto.Tags is { Count: > 0 })
             await UpsertTagsAsync(post.Id, dto.Tags);
 
-        // Parse mentions from caption
-        await ParseAndNotifyMentionsAsync(userId, dto.Caption, post.Id);
-
-        // Reload with includes
-        var createdPost = await Context
-            .Posts.Include(p => p.Author)
-            .Include(p => p.Photo)
-            .FirstAsync(p => p.Id == post.Id);
-
-        var photoUrl = await storageService.DownloadFileAsync(createdPost.Photo);
+        var createdPost = await Context.Posts.Include(p => p.Author).FirstAsync(p => p.Id == post.Id);
+        var photoUrl = storageService.GetFileUrl(createdPost.PhotoId);
 
         return CreatedAtAction(
             nameof(GetPost),
@@ -313,8 +332,8 @@ public class CommunityController(
             new PostResponse(
                 createdPost.Id,
                 createdPost.AuthorId,
-                createdPost.Author.UserName ?? "Unknown",
-                createdPost.Caption,
+                createdPost.Author.PublicName,
+                createdPost.Caption ?? "",
                 createdPost.PhotoId,
                 photoUrl,
                 createdPost.Visibility,
@@ -340,11 +359,11 @@ public class CommunityController(
 
         var post = await Context
             .Posts.Include(p => p.Author)
-            .Include(p => p.Photo)
             .Include(p => p.Comments)
             .Include(p => p.Reactions)
             .Include(p => p.Bookmarks)
-            .FirstOrDefaultAsync(p => p.Id == id);
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(p => p.Id == id && p.Visibility == PostVisibility.Visible);
 
         if (post is null)
             return NotFound(new { message = "Post not found" });
@@ -357,8 +376,7 @@ public class CommunityController(
 
         if (dto.PhotoId.HasValue)
         {
-            var photo = await Context.Assets.FindAsync(dto.PhotoId.Value);
-            if (photo is null)
+            if (dto.PhotoId != post.PhotoId && !await OwnsAssetAsync(userId, dto.PhotoId.Value))
                 return BadRequest(new { message = "Photo not found" });
 
             post.PhotoId = dto.PhotoId.Value;
@@ -379,14 +397,14 @@ public class CommunityController(
         if (dto.Tags is not null)
             await UpsertTagsAsync(post.Id, dto.Tags);
 
-        var photoUrl = await storageService.DownloadFileAsync(post.Photo);
+        var photoUrl = storageService.GetFileUrl(post.PhotoId);
 
         return Ok(
             new PostResponse(
                 post.Id,
                 post.AuthorId,
-                post.Author.UserName ?? "Unknown",
-                post.Caption,
+                post.Author.PublicName,
+                post.Caption ?? "",
                 post.PhotoId,
                 photoUrl,
                 post.Visibility,
@@ -435,6 +453,7 @@ public class CommunityController(
             .Posts.Include(p => p.Comments)
             .Include(p => p.Reactions)
             .Include(p => p.Bookmarks)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(p => p.Id == id);
 
         if (post is null)
@@ -461,72 +480,22 @@ public class CommunityController(
         [FromQuery] PostVisibility? visibility = null
     )
     {
-        var postsQuery = Context
-            .Posts.Include(p => p.Author)
-            .Include(p => p.Photo)
-            .Include(p => p.Comments)
-            .Include(p => p.Reactions)
-            .Include(p => p.Bookmarks)
-            .Include(p => p.Tags)
-                .ThenInclude(pt => pt.Tag)
-            .Include(p => p.Shares)
-            .Include(p => p.Views)
-            .AsQueryable();
+        var posts = Context.Posts.AsQueryable();
 
         // Filter by visibility (admins can see deleted posts)
         if (visibility.HasValue)
-            postsQuery = postsQuery.Where(p => p.Visibility == visibility.Value);
+            posts = posts.Where(p => p.Visibility == visibility.Value);
 
-        // Filter by status
         if (query.Status.HasValue)
-            postsQuery = postsQuery.Where(p => p.PostStatus == query.Status.Value);
+            posts = posts.Where(p => p.PostStatus == query.Status.Value);
 
-        // Filter by author
         if (!string.IsNullOrEmpty(query.AuthorId))
-            postsQuery = postsQuery.Where(p => p.AuthorId == query.AuthorId);
+            posts = posts.Where(p => p.AuthorId == query.AuthorId);
 
-        // Search by caption
         if (!string.IsNullOrWhiteSpace(query.SearchTerm))
-            postsQuery = postsQuery.Where(p => p.Caption.Contains(query.SearchTerm));
+            posts = posts.Where(p => p.Caption!.ToLower().Contains(query.SearchTerm.ToLower()));
 
-        var totalCount = await postsQuery.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
-
-        var posts = await postsQuery
-            .OrderByDescending(p => p.CreatedAt)
-            .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize)
-            .ToListAsync();
-
-        var postSummaries = new List<PostSummaryResponse>();
-        foreach (var post in posts)
-        {
-            var photoUrl = await storageService.DownloadFileAsync(post.Photo);
-
-            postSummaries.Add(
-                new PostSummaryResponse(
-                    post.Id,
-                    post.AuthorId,
-                    post.Author.UserName ?? "Unknown",
-                    post.Caption,
-                    post.PhotoId,
-                    photoUrl,
-                    post.PostStatus,
-                    post.Comments.Count,
-                    post.Reactions.Count,
-                    false,
-                    null,
-                    post.CreatedAt,
-                    post.Tags.Select(t => t.Tag.Name).ToList(),
-                    post.Shares.Count,
-                    post.Views.Count,
-                    post.IsNsfw,
-                    post.ContentWarning
-                )
-            );
-        }
-
-        return Ok(new PostFeedResponse(postSummaries, totalCount, query.Page, query.PageSize, totalPages));
+        return Ok(await PageAsync(posts, null, query.Page, query.PageSize, forStaff: true));
     }
 
     /// <summary>
@@ -559,19 +528,7 @@ public class CommunityController(
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-        // Base query: visible, published, and exclude private accounts the viewer isn't following
-        var visiblePosts = Context.Posts.Where(p =>
-            p.Visibility == PostVisibility.Visible
-            && p.PostStatus == PostStatus.Published
-            && (
-                !p.Author.IsPrivate
-                || p.AuthorId == userId
-                || (
-                    userId != null
-                    && Context.UserFollowers.Any(f => f.FollowerId == userId && f.FollowingId == p.AuthorId)
-                )
-            )
-        );
+        var visiblePosts = PostsFor(userId).Where(p => p.PostStatus == PostStatus.Published);
 
         var totalPosts = await visiblePosts.CountAsync();
 
@@ -612,64 +569,15 @@ public class CommunityController(
         if (author is null)
             return NotFound(new { message = "User not found" });
 
-        // If the profile is private and the viewer is not the owner or a follower, return empty
-        if (author.IsPrivate && userId != authorId)
-        {
-            var isFollower =
-                userId != null
-                && await Context.UserFollowers.AnyAsync(f => f.FollowerId == userId && f.FollowingId == authorId);
-            if (!isFollower)
-                return Ok(new List<PostSummaryResponse>());
-        }
-
-        var posts = await Context
-            .Posts.Include(p => p.Author)
-            .Include(p => p.Photo)
-            .Include(p => p.Comments)
-            .Include(p => p.Reactions)
-            .Include(p => p.Bookmarks)
-            .Include(p => p.Tags)
-                .ThenInclude(pt => pt.Tag)
-            .Include(p => p.Shares)
-            .Include(p => p.Views)
-            .Where(p =>
-                p.AuthorId == authorId && p.Visibility == PostVisibility.Visible && p.PostStatus == PostStatus.Published
+        // Nothing comes back when the profile is private or blocked
+        return Ok(
+            await SummarizeAsync(
+                PostsFor(userId)
+                    .Where(p => p.AuthorId == authorId && p.PostStatus == PostStatus.Published)
+                    .OrderByDescending(p => p.CreatedAt),
+                userId
             )
-            .OrderByDescending(p => p.CreatedAt)
-            .ToListAsync();
-
-        var postSummaries = new List<PostSummaryResponse>();
-        foreach (var post in posts)
-        {
-            var photoUrl = await storageService.DownloadFileAsync(post.Photo);
-            var isBookmarked = userId != null && post.Bookmarks.Any(b => b.UserId.ToString() == userId);
-            var userReaction =
-                userId != null ? post.Reactions.FirstOrDefault(r => r.UserId.ToString() == userId)?.ReactionType : null;
-
-            postSummaries.Add(
-                new PostSummaryResponse(
-                    post.Id,
-                    post.AuthorId,
-                    post.Author.UserName ?? "Unknown",
-                    post.Caption,
-                    post.PhotoId,
-                    photoUrl,
-                    post.PostStatus,
-                    post.Comments.Count,
-                    post.Reactions.Count,
-                    isBookmarked,
-                    userReaction,
-                    post.CreatedAt,
-                    post.Tags.Select(t => t.Tag.Name).ToList(),
-                    post.Shares.Count,
-                    post.Views.Count,
-                    post.IsNsfw,
-                    post.ContentWarning
-                )
-            );
-        }
-
-        return Ok(postSummaries);
+        );
     }
 
     // ============ AI Features ============
@@ -678,6 +586,7 @@ public class CommunityController(
     /// Generates an AI-powered caption for a photo using vision analysis.
     /// </summary>
     [HttpPost("posts/generate-caption")]
+    [EnableRateLimiting(RateLimits.Text)]
     public async Task<ActionResult<GenerateCaptionResponse>> GenerateCaption([FromBody] GenerateCaptionRequest request)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -686,7 +595,7 @@ public class CommunityController(
 
         // Find the photo asset
         var photo = await Context.Assets.FindAsync(request.PhotoId);
-        if (photo is null)
+        if (photo is null || photo.IsDeleted || photo.UserId != userId)
             return NotFound(new { message = "Photo not found" });
 
         // Get a downloadable URL for the photo
@@ -700,7 +609,8 @@ public class CommunityController(
         }
         catch (Exception ex)
         {
-            return StatusCode(500, new { message = "Failed to generate caption", error = ex.Message });
+            logger.LogError(ex, "Generating a caption failed");
+            return StatusCode(StatusCodes.Status502BadGateway, new { message = "Failed to generate caption" });
         }
     }
 
@@ -713,34 +623,16 @@ public class CommunityController(
     [AllowAnonymous]
     public async Task<ActionResult<List<PostCommentResponse>>> GetComments(Guid postId)
     {
-        var post = await Context.Posts.FindAsync(postId);
-        if (post is null || post.Visibility == PostVisibility.Deleted)
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (await FindPostAsync(postId, userId) is null)
             return NotFound(new { message = "Post not found" });
 
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        var comments = await Context
-            .PostComments.Include(c => c.Author)
-            .Include(c => c.Replies)
-            .Include(c => c.CommentReactions)
-            .Where(c => c.PostId == postId && c.ParentId == null)
-            .OrderByDescending(c => c.CreatedAt)
-            .Select(c => new PostCommentResponse(
-                c.Id,
-                c.PostId,
-                c.AuthorId,
-                c.Author.UserName ?? "Unknown",
-                c.Content,
-                c.ParentId,
-                c.Replies.Count,
-                c.CreatedAt,
-                c.UpdatedAt,
-                c.CommentReactions.Count,
-                userId != null ? c.CommentReactions.FirstOrDefault(cr => cr.UserId == userId)!.ReactionType : null
-            ))
-            .ToListAsync();
-
-        return Ok(comments);
+        return Ok(
+            await ListCommentsAsync(
+                Context.PostComments.Where(c => c.PostId == postId && c.ParentId == null).OrderByDescending(c => c.CreatedAt),
+                userId
+            )
+        );
     }
 
     /// <summary>
@@ -750,34 +642,17 @@ public class CommunityController(
     [AllowAnonymous]
     public async Task<ActionResult<List<PostCommentResponse>>> GetReplies(Guid commentId)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         var comment = await Context.PostComments.FindAsync(commentId);
-        if (comment is null)
+        if (comment is null || await FindPostAsync(comment.PostId, userId) is null)
             return NotFound(new { message = "Comment not found" });
 
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        var replies = await Context
-            .PostComments.Include(c => c.Author)
-            .Include(c => c.Replies)
-            .Include(c => c.CommentReactions)
-            .Where(c => c.ParentId == commentId)
-            .OrderBy(c => c.CreatedAt)
-            .Select(c => new PostCommentResponse(
-                c.Id,
-                c.PostId,
-                c.AuthorId,
-                c.Author.UserName ?? "Unknown",
-                c.Content,
-                c.ParentId,
-                c.Replies.Count,
-                c.CreatedAt,
-                c.UpdatedAt,
-                c.CommentReactions.Count,
-                userId != null ? c.CommentReactions.FirstOrDefault(cr => cr.UserId == userId)!.ReactionType : null
-            ))
-            .ToListAsync();
-
-        return Ok(replies);
+        return Ok(
+            await ListCommentsAsync(
+                Context.PostComments.Where(c => c.ParentId == commentId).OrderBy(c => c.CreatedAt),
+                userId
+            )
+        );
     }
 
     /// <summary>
@@ -790,8 +665,8 @@ public class CommunityController(
         if (userId is null)
             return Unauthorized();
 
-        var post = await Context.Posts.Include(p => p.Author).FirstOrDefaultAsync(p => p.Id == dto.PostId);
-        if (post is null || post.Visibility == PostVisibility.Deleted)
+        var post = await FindPostAsync(dto.PostId, userId);
+        if (post is null)
             return NotFound(new { message = "Post not found" });
 
         PostComment? parentComment = null;
@@ -827,8 +702,8 @@ public class CommunityController(
                     parentComment.AuthorId,
                     NotificationType.CommentReplied,
                     "New Reply",
-                    $"{createdComment.Author.UserName ?? "Someone"} replied to your comment",
-                    $"/community/posts/{dto.PostId}"
+                    $"{createdComment.Author.PublicName} replied to your comment",
+                    $"/community?post={dto.PostId}"
                 );
             }
         }
@@ -841,14 +716,11 @@ public class CommunityController(
                     post.AuthorId,
                     NotificationType.PostCommented,
                     "New Comment",
-                    $"{createdComment.Author.UserName ?? "Someone"} commented on your post",
-                    $"/community/posts/{dto.PostId}"
+                    $"{createdComment.Author.PublicName} commented on your post",
+                    $"/community?post={dto.PostId}"
                 );
             }
         }
-
-        // Parse mentions from comment
-        await ParseAndNotifyMentionsAsync(userId, dto.Content, dto.PostId);
 
         return CreatedAtAction(
             nameof(GetComments),
@@ -857,7 +729,7 @@ public class CommunityController(
                 createdComment.Id,
                 createdComment.PostId,
                 createdComment.AuthorId,
-                createdComment.Author.UserName ?? "Unknown",
+                createdComment.Author.PublicName,
                 createdComment.Content,
                 createdComment.ParentId,
                 0,
@@ -900,10 +772,10 @@ public class CommunityController(
                 comment.Id,
                 comment.PostId,
                 comment.AuthorId,
-                comment.Author.UserName ?? "Unknown",
+                comment.Author.PublicName,
                 comment.Content,
                 comment.ParentId,
-                comment.Replies.Count,
+                comment.Replies?.Count ?? 0,
                 comment.CreatedAt,
                 comment.UpdatedAt,
                 comment.CommentReactions?.Count ?? 0,
@@ -922,7 +794,7 @@ public class CommunityController(
         if (userId is null)
             return Unauthorized();
 
-        var comment = await Context.PostComments.Include(c => c.Replies).FirstOrDefaultAsync(c => c.Id == id);
+        var comment = await Context.PostComments.FindAsync(id);
 
         if (comment is null)
             return NotFound(new { message = "Comment not found" });
@@ -930,12 +802,7 @@ public class CommunityController(
         if (comment.AuthorId != userId)
             return Forbid();
 
-        // Remove all replies first (cascading delete)
-        if (comment.Replies is { Count: > 0 })
-            Context.PostComments.RemoveRange(comment.Replies);
-
-        Context.PostComments.Remove(comment);
-        await Context.SaveChangesAsync();
+        await DeleteThreadAsync(comment);
 
         return NoContent();
     }
@@ -947,17 +814,12 @@ public class CommunityController(
     [Authorize(Roles = Roles.Admin)]
     public async Task<ActionResult> AdminDeleteComment(Guid id)
     {
-        var comment = await Context.PostComments.Include(c => c.Replies).FirstOrDefaultAsync(c => c.Id == id);
+        var comment = await Context.PostComments.FindAsync(id);
 
         if (comment is null)
             return NotFound(new { message = "Comment not found" });
 
-        // Remove all replies first
-        if (comment.Replies is { Count: > 0 })
-            Context.PostComments.RemoveRange(comment.Replies);
-
-        Context.PostComments.Remove(comment);
-        await Context.SaveChangesAsync();
+        await DeleteThreadAsync(comment);
 
         return NoContent();
     }
@@ -971,8 +833,7 @@ public class CommunityController(
     [AllowAnonymous]
     public async Task<ActionResult<List<ReactionSummary>>> GetReactions(Guid postId)
     {
-        var post = await Context.Posts.FindAsync(postId);
-        if (post is null || post.Visibility == PostVisibility.Deleted)
+        if (await FindPostAsync(postId, User.FindFirstValue(ClaimTypes.NameIdentifier)) is null)
             return NotFound(new { message = "Post not found" });
 
         var reactions = await Context
@@ -995,8 +856,8 @@ public class CommunityController(
         if (userId is null)
             return Unauthorized();
 
-        var post = await Context.Posts.Include(p => p.Author).FirstOrDefaultAsync(p => p.Id == dto.PostId);
-        if (post is null || post.Visibility == PostVisibility.Deleted)
+        var post = await FindPostAsync(dto.PostId, userId);
+        if (post is null)
             return NotFound(new { message = "Post not found" });
 
         var existingReaction = await Context.PostReactions.FirstOrDefaultAsync(r =>
@@ -1014,7 +875,7 @@ public class CommunityController(
                     existingReaction.Id,
                     existingReaction.PostId,
                     existingReaction.UserId,
-                    user?.UserName ?? "Unknown",
+                    user?.PublicName ?? "Unknown",
                     existingReaction.ReactionType,
                     existingReaction.CreatedAt
                 )
@@ -1040,8 +901,8 @@ public class CommunityController(
                 post.AuthorId,
                 NotificationType.PostLiked,
                 "Post Liked",
-                $"{currentUser?.UserName ?? "Someone"} reacted to your post",
-                $"/community/posts/{dto.PostId}"
+                $"{currentUser?.PublicName ?? "Someone"} reacted to your post",
+                $"/community?post={dto.PostId}"
             );
         }
 
@@ -1052,7 +913,7 @@ public class CommunityController(
                 reaction.Id,
                 reaction.PostId,
                 reaction.UserId,
-                currentUser?.UserName ?? "Unknown",
+                currentUser?.PublicName ?? "Unknown",
                 reaction.ReactionType,
                 reaction.CreatedAt
             )
@@ -1092,60 +953,26 @@ public class CommunityController(
         if (userId is null)
             return Unauthorized();
 
+        // A post that its author withdrew, or can no longer be seen, drops out of the list
         var bookmarks = await Context
-            .PostBookmarks.Include(b => b.Post)
-                .ThenInclude(p => p.Author)
-            .Include(b => b.Post)
-                .ThenInclude(p => p.Photo)
-            .Include(b => b.Post)
-                .ThenInclude(p => p.Comments)
-            .Include(b => b.Post)
-                .ThenInclude(p => p.Reactions)
-            .Include(b => b.Post)
-                .ThenInclude(p => p.Tags)
-                    .ThenInclude(pt => pt.Tag)
-            .Include(b => b.Post)
-                .ThenInclude(p => p.Shares)
-            .Include(b => b.Post)
-                .ThenInclude(p => p.Views)
-            .Where(b => b.UserId == userId && b.Post.Visibility == PostVisibility.Visible)
+            .PostBookmarks.Where(b => b.UserId == userId)
             .OrderByDescending(b => b.CreatedAt)
+            .Select(b => new
+            {
+                b.Id,
+                b.PostId,
+                b.CreatedAt,
+            })
             .ToListAsync();
+        var posts = (
+            await SummarizeAsync(PostsFor(userId).Where(p => p.Bookmarks.Any(b => b.UserId == userId)), userId)
+        ).ToDictionary(p => p.Id);
 
-        var bookmarkedPosts = new List<BookmarkedPostResponse>();
-        foreach (var bookmark in bookmarks)
-        {
-            var photoUrl = await storageService.DownloadFileAsync(bookmark.Post.Photo);
-            var userReaction = bookmark.Post.Reactions.FirstOrDefault(r => r.UserId == userId)?.ReactionType;
-
-            bookmarkedPosts.Add(
-                new BookmarkedPostResponse(
-                    bookmark.Id,
-                    bookmark.CreatedAt,
-                    new PostSummaryResponse(
-                        bookmark.Post.Id,
-                        bookmark.Post.AuthorId,
-                        bookmark.Post.Author.UserName ?? "Unknown",
-                        bookmark.Post.Caption,
-                        bookmark.Post.PhotoId,
-                        photoUrl,
-                        bookmark.Post.PostStatus,
-                        bookmark.Post.Comments.Count,
-                        bookmark.Post.Reactions.Count,
-                        true,
-                        userReaction,
-                        bookmark.Post.CreatedAt,
-                        bookmark.Post.Tags.Select(t => t.Tag.Name).ToList(),
-                        bookmark.Post.Shares.Count,
-                        bookmark.Post.Views.Count,
-                        bookmark.Post.IsNsfw,
-                        bookmark.Post.ContentWarning
-                    )
-                )
-            );
-        }
-
-        return Ok(bookmarkedPosts);
+        return Ok(
+            bookmarks
+                .Where(b => posts.ContainsKey(b.PostId))
+                .Select(b => new BookmarkedPostResponse(b.Id, b.CreatedAt, posts[b.PostId]))
+        );
     }
 
     /// <summary>
@@ -1158,8 +985,7 @@ public class CommunityController(
         if (userId is null)
             return Unauthorized();
 
-        var post = await Context.Posts.FindAsync(dto.PostId);
-        if (post is null || post.Visibility == PostVisibility.Deleted)
+        if (await FindPostAsync(dto.PostId, userId) is null)
             return NotFound(new { message = "Post not found" });
 
         var existingBookmark = await Context.PostBookmarks.FirstOrDefaultAsync(b =>
@@ -1190,8 +1016,7 @@ public class CommunityController(
         if (userId is null)
             return Unauthorized();
 
-        var post = await Context.Posts.FindAsync(postId);
-        if (post is null || post.Visibility == PostVisibility.Deleted)
+        if (await FindPostAsync(postId, userId) is null)
             return NotFound(new { message = "Post not found" });
 
         var existingBookmark = await Context.PostBookmarks.FirstOrDefaultAsync(b =>
@@ -1251,7 +1076,7 @@ public class CommunityController(
 
         // Check if user exists
         var targetUser = await Context.Users.FindAsync(userId);
-        if (targetUser == null)
+        if (targetUser == null || await IsBlockedAsync(userId, currentUserId))
             return NotFound("User not found");
 
         // Check if already following
@@ -1285,12 +1110,11 @@ public class CommunityController(
                 await Context.SaveChangesAsync();
             }
 
-            var currentUser = await Context.Users.FindAsync(currentUserId);
             await CreateNotificationAsync(
                 userId,
                 NotificationType.FollowRequested,
                 "Follow Request",
-                $"{currentUser?.UserName ?? "Someone"} requested to follow you",
+                $"{await NameOfAsync(currentUserId)} requested to follow you",
                 $"/user/{currentUserId}"
             );
 
@@ -1303,13 +1127,12 @@ public class CommunityController(
         await Context.SaveChangesAsync();
 
         // Create notification for the followed user
-        var followNotifUser = await Context.Users.FindAsync(currentUserId);
         await CreateNotificationAsync(
             userId,
             NotificationType.NewFollower,
             "New Follower",
-            $"{followNotifUser?.UserName ?? "Someone"} started following you",
-            $"/profile/{currentUserId}"
+            $"{await NameOfAsync(currentUserId)} started following you",
+            $"/user/{currentUserId}"
         );
 
         return Ok();
@@ -1395,19 +1218,20 @@ public class CommunityController(
         var user = await Context.Users.FindAsync(userId);
         if (user == null)
             return NotFound("User not found");
+        var canSee = await CanSeeProfileAsync(user, User.FindFirstValue(ClaimTypes.NameIdentifier));
 
         var followersQuery = Context
-            .UserFollowers.Where(f => f.FollowingId == userId)
+            .UserFollowers.Where(f => canSee && f.FollowingId == userId)
             .Include(f => f.Follower)
             .OrderByDescending(f => f.CreatedAt);
 
         var totalCount = await followersQuery.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
+        var totalPages = Paging.Pages(totalCount, query.PageSize);
 
         var followers = await followersQuery
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
-            .Select(f => new FollowUserResponse(f.Follower.Id, f.Follower.UserName ?? "Unknown", f.CreatedAt))
+            .Select(f => new FollowUserResponse(f.Follower.Id, f.Follower.PublicName, f.CreatedAt))
             .ToListAsync();
 
         return Ok(new FollowListResponse(followers, totalCount, query.Page, query.PageSize, totalPages));
@@ -1423,19 +1247,20 @@ public class CommunityController(
         var user = await Context.Users.FindAsync(userId);
         if (user == null)
             return NotFound("User not found");
+        var canSee = await CanSeeProfileAsync(user, User.FindFirstValue(ClaimTypes.NameIdentifier));
 
         var followingQuery = Context
-            .UserFollowers.Where(f => f.FollowerId == userId)
+            .UserFollowers.Where(f => canSee && f.FollowerId == userId)
             .Include(f => f.Following)
             .OrderByDescending(f => f.CreatedAt);
 
         var totalCount = await followingQuery.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
+        var totalPages = Paging.Pages(totalCount, query.PageSize);
 
         var following = await followingQuery
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
-            .Select(f => new FollowUserResponse(f.Following.Id, f.Following.UserName ?? "Unknown", f.CreatedAt))
+            .Select(f => new FollowUserResponse(f.Following.Id, f.Following.PublicName, f.CreatedAt))
             .ToListAsync();
 
         return Ok(new FollowListResponse(following, totalCount, query.Page, query.PageSize, totalPages));
@@ -1492,7 +1317,7 @@ public class CommunityController(
         var unreadCount = await Context.Notifications.CountAsync(n =>
             n.UserId == userId && communityTypes.Contains(n.Type) && !n.IsRead && !n.IsDeleted
         );
-        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
+        var totalPages = Paging.Pages(totalCount, query.PageSize);
 
         var notifications = await notificationsQuery
             .OrderByDescending(n => n.CreatedAt)
@@ -1694,7 +1519,7 @@ public class CommunityController(
             case ReportType.Post:
                 if (!dto.PostId.HasValue)
                     return BadRequest("PostId is required for post reports");
-                var post = await Context.Posts.FindAsync(dto.PostId.Value);
+                var post = await FindPostAsync(dto.PostId.Value, userId);
                 if (post == null)
                     return NotFound("Post not found");
                 break;
@@ -1752,7 +1577,7 @@ public class CommunityController(
             new ReportResponse(
                 report.Id,
                 report.ReporterId,
-                reporter?.UserName ?? "Unknown",
+                reporter?.PublicName ?? "Unknown",
                 report.ReportType,
                 report.PostId,
                 report.CommentId,
@@ -1782,7 +1607,7 @@ public class CommunityController(
             .Select(r => new ReportResponse(
                 r.Id,
                 r.ReporterId,
-                r.Reporter.UserName ?? "Unknown",
+                r.Reporter.PublicName,
                 r.ReportType,
                 r.PostId,
                 r.CommentId,
@@ -1813,7 +1638,7 @@ public class CommunityController(
             reportsQuery = reportsQuery.Where(r => r.ReportType == query.Type.Value);
 
         var totalCount = await reportsQuery.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
+        var totalPages = Paging.Pages(totalCount, query.PageSize);
 
         var reports = await reportsQuery
             .OrderByDescending(r => r.CreatedAt)
@@ -1967,55 +1792,15 @@ public class CommunityController(
             .OrderByDescending(b => b.CreatedAt);
 
         var totalCount = await blocksQuery.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
+        var totalPages = Paging.Pages(totalCount, query.PageSize);
 
         var blockedUsers = await blocksQuery
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
-            .Select(b => new BlockedUserResponse(b.Blocked.Id, b.Blocked.UserName ?? "Unknown", b.CreatedAt))
+            .Select(b => new BlockedUserResponse(b.Blocked.Id, b.Blocked.PublicName, b.CreatedAt))
             .ToListAsync();
 
         return Ok(new BlockListResponse(blockedUsers, totalCount, query.Page, query.PageSize, totalPages));
-    }
-
-    /// <summary>
-    /// Helper method to check if a user is blocked.
-    /// </summary>
-    private async Task<bool> IsBlockedAsync(string userId1, string userId2)
-    {
-        return await Context.UserBlocks.AnyAsync(b =>
-            (b.BlockerId == userId1 && b.BlockedId == userId2) || (b.BlockerId == userId2 && b.BlockedId == userId1)
-        );
-    }
-
-    // ============ Helper: Build PostSummaryResponse ============
-
-    private async Task<PostSummaryResponse> BuildPostSummaryAsync(Post post, string? userId)
-    {
-        var photoUrl = await storageService.DownloadFileAsync(post.Photo);
-        var isBookmarked = userId != null && post.Bookmarks.Any(b => b.UserId.ToString() == userId);
-        var userReaction =
-            userId != null ? post.Reactions.FirstOrDefault(r => r.UserId.ToString() == userId)?.ReactionType : null;
-
-        return new PostSummaryResponse(
-            post.Id,
-            post.AuthorId,
-            post.Author.UserName ?? "Unknown",
-            post.Caption,
-            post.PhotoId,
-            photoUrl,
-            post.PostStatus,
-            post.Comments.Count,
-            post.Reactions.Count,
-            isBookmarked,
-            userReaction,
-            post.CreatedAt,
-            post.Tags.Select(t => t.Tag.Name).ToList(),
-            post.Shares.Count,
-            post.Views.Count,
-            post.IsNsfw,
-            post.ContentWarning
-        );
     }
 
     // ============ Helper: Tag Upsert ============
@@ -2026,12 +1811,13 @@ public class CommunityController(
         var existingPostTags = await Context.PostTags.Where(pt => pt.PostId == postId).ToListAsync();
         Context.PostTags.RemoveRange(existingPostTags);
 
-        foreach (var rawName in tagNames)
+        var names = tagNames
+            .Select(n => n.Trim().ToLowerInvariant().TrimStart('#'))
+            .Where(n => n.Length is > 0 and <= 50)
+            .Distinct()
+            .Take(20);
+        foreach (var name in names)
         {
-            var name = rawName.Trim().ToLowerInvariant().TrimStart('#');
-            if (string.IsNullOrEmpty(name))
-                continue;
-
             var tag = await Context.Tags.FirstOrDefaultAsync(t => t.Name == name);
             if (tag is null)
             {
@@ -2045,29 +1831,6 @@ public class CommunityController(
         await Context.SaveChangesAsync();
     }
 
-    // ============ Helper: Mention Parsing ============
-
-    private async Task ParseAndNotifyMentionsAsync(string senderUserId, string text, Guid postId)
-    {
-        var matches = Regex.Matches(text, @"@(\w+)");
-        var mentionedUsernames = matches.Select(m => m.Groups[1].Value).Distinct().ToList();
-
-        foreach (var username in mentionedUsernames)
-        {
-            var mentionedUser = await Context.Users.FirstOrDefaultAsync(u => u.UserName == username);
-            if (mentionedUser is null || mentionedUser.Id == senderUserId)
-                continue;
-
-            await CreateNotificationAsync(
-                mentionedUser.Id,
-                NotificationType.Mentioned,
-                "You were mentioned",
-                $"{(await Context.Users.FindAsync(senderUserId))?.UserName ?? "Someone"} mentioned you",
-                $"/community/posts/{postId}"
-            );
-        }
-    }
-
     // ============ Content Discovery ============
 
     /// <summary>
@@ -2075,70 +1838,10 @@ public class CommunityController(
     /// </summary>
     [HttpGet("posts/trending")]
     [AllowAnonymous]
-    public async Task<ActionResult<PostFeedResponse>> GetTrendingPosts(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20
-    )
+    public async Task<ActionResult<PostFeedResponse>> GetTrendingPosts([FromQuery] PageQuery paging)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        var postsQuery = Context
-            .Posts.Include(p => p.Author)
-            .Include(p => p.Photo)
-            .Include(p => p.Comments)
-            .Include(p => p.Reactions)
-            .Include(p => p.Bookmarks)
-            .Include(p => p.Tags)
-                .ThenInclude(pt => pt.Tag)
-            .Include(p => p.Shares)
-            .Include(p => p.Views)
-            .Where(p => p.Visibility == PostVisibility.Visible && p.PostStatus == PostStatus.Published);
-
-        if (userId != null)
-        {
-            postsQuery = postsQuery.Where(p =>
-                !Context.UserBlocks.Any(b =>
-                    (b.BlockerId == userId && b.BlockedId == p.AuthorId)
-                    || (b.BlockerId == p.AuthorId && b.BlockedId == userId)
-                )
-            );
-            postsQuery = postsQuery.Where(p =>
-                !Context.UserMutes.Any(m => m.MuterId == userId && m.MutedId == p.AuthorId)
-            );
-        }
-
-        // Hide posts from private profiles unless the viewer follows them
-        postsQuery = postsQuery.Where(p =>
-            !p.Author.IsPrivate
-            || p.AuthorId == userId
-            || (userId != null && Context.UserFollowers.Any(f => f.FollowerId == userId && f.FollowingId == p.AuthorId))
-        );
-
-        var allPosts = await postsQuery.ToListAsync();
-
-        // Trending score: engagement weighted by recency
-        var now = DateTime.UtcNow;
-        var scored = allPosts
-            .Select(p =>
-            {
-                var ageHours = Math.Max(1, (now - p.CreatedAt).TotalHours);
-                var engagement = p.Reactions.Count * 3 + p.Comments.Count * 2 + p.Views.Count + p.Shares.Count * 4;
-                var score = engagement / Math.Pow(ageHours, 1.5);
-                return (Post: p, Score: score);
-            })
-            .OrderByDescending(x => x.Score)
-            .ToList();
-
-        var totalCount = scored.Count;
-        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
-
-        var pagedPosts = scored.Skip((page - 1) * pageSize).Take(pageSize).ToList();
-
-        var summaries = new List<PostSummaryResponse>();
-        foreach (var (post, _) in pagedPosts)
-            summaries.Add(await BuildPostSummaryAsync(post, userId));
-
-        return Ok(new PostFeedResponse(summaries, totalCount, page, pageSize, totalPages));
+        return Ok(await PageAsync(FeedFor(userId), userId, paging.Page, paging.PageSize, trending: true));
     }
 
     /// <summary>
@@ -2148,48 +1851,13 @@ public class CommunityController(
     [AllowAnonymous]
     public async Task<ActionResult<PostFeedResponse>> GetPostsByTag(
         string tag,
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20
+        [FromQuery] PageQuery paging
     )
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var normalizedTag = tag.Trim().ToLowerInvariant().TrimStart('#');
-
-        var postsQuery = Context
-            .Posts.Include(p => p.Author)
-            .Include(p => p.Photo)
-            .Include(p => p.Comments)
-            .Include(p => p.Reactions)
-            .Include(p => p.Bookmarks)
-            .Include(p => p.Tags)
-                .ThenInclude(pt => pt.Tag)
-            .Include(p => p.Shares)
-            .Include(p => p.Views)
-            .Where(p => p.Visibility == PostVisibility.Visible && p.PostStatus == PostStatus.Published)
-            .Where(p => p.Tags.Any(t => t.Tag.Name == normalizedTag))
-            .Where(p =>
-                !p.Author.IsPrivate
-                || p.AuthorId == userId
-                || (
-                    userId != null
-                    && Context.UserFollowers.Any(f => f.FollowerId == userId && f.FollowingId == p.AuthorId)
-                )
-            );
-
-        var totalCount = await postsQuery.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
-
-        var posts = await postsQuery
-            .OrderByDescending(p => p.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync();
-
-        var summaries = new List<PostSummaryResponse>();
-        foreach (var post in posts)
-            summaries.Add(await BuildPostSummaryAsync(post, userId));
-
-        return Ok(new PostFeedResponse(summaries, totalCount, page, pageSize, totalPages));
+        var name = tag.Trim().ToLowerInvariant().TrimStart('#');
+        var posts = FeedFor(userId).Where(p => p.Tags.Any(t => t.Tag.Name == name));
+        return Ok(await PageAsync(posts, userId, paging.Page, paging.PageSize));
     }
 
     /// <summary>
@@ -2200,9 +1868,16 @@ public class CommunityController(
     public async Task<ActionResult<List<TagSummaryResponse>>> GetPopularTags([FromQuery] int limit = 20)
     {
         var tags = await Context
-            .Tags.Select(t => new TagSummaryResponse(t.Name, t.PostTags.Count))
+            .Tags.Select(t => new TagSummaryResponse(
+                t.Name,
+                t.PostTags.Count(p =>
+                    p.Post.Visibility == PostVisibility.Visible
+                    && p.Post.PostStatus == PostStatus.Published
+                    && !p.Post.Author.IsPrivate
+                )
+            ))
             .OrderByDescending(t => t.PostCount)
-            .Take(limit)
+            .Take(Math.Clamp(limit, 1, 100))
             .ToListAsync();
 
         return Ok(tags);
@@ -2212,117 +1887,27 @@ public class CommunityController(
     /// Gets personalized "For You" feed from followed users, trending-scored.
     /// </summary>
     [HttpGet("posts/feed")]
-    public async Task<ActionResult<PostFeedResponse>> GetForYouFeed(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20
-    )
+    public async Task<ActionResult<PostFeedResponse>> GetForYouFeed([FromQuery] PageQuery paging)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (userId is null)
-            return Unauthorized();
-
-        var followedIds = await Context
-            .UserFollowers.Where(uf => uf.FollowerId == userId)
-            .Select(uf => uf.FollowingId)
-            .ToListAsync();
-
-        var postsQuery = Context
-            .Posts.Include(p => p.Author)
-            .Include(p => p.Photo)
-            .Include(p => p.Comments)
-            .Include(p => p.Reactions)
-            .Include(p => p.Bookmarks)
-            .Include(p => p.Tags)
-                .ThenInclude(pt => pt.Tag)
-            .Include(p => p.Shares)
-            .Include(p => p.Views)
-            .Where(p => p.Visibility == PostVisibility.Visible && p.PostStatus == PostStatus.Published)
-            .Where(p => followedIds.Contains(p.AuthorId))
-            .Where(p =>
-                !Context.UserBlocks.Any(b =>
-                    (b.BlockerId == userId && b.BlockedId == p.AuthorId)
-                    || (b.BlockerId == p.AuthorId && b.BlockedId == userId)
-                )
-            )
-            .Where(p => !Context.UserMutes.Any(m => m.MuterId == userId && m.MutedId == p.AuthorId));
-
-        var totalCount = await postsQuery.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
-
-        var posts = await postsQuery
-            .OrderByDescending(p => p.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync();
-
-        var summaries = new List<PostSummaryResponse>();
-        foreach (var post in posts)
-            summaries.Add(await BuildPostSummaryAsync(post, userId));
-
-        return Ok(new PostFeedResponse(summaries, totalCount, page, pageSize, totalPages));
+        var posts = FeedFor(userId)
+            .Where(p => Context.UserFollowers.Any(f => f.FollowerId == userId && f.FollowingId == p.AuthorId));
+        return Ok(await PageAsync(posts, userId, paging.Page, paging.PageSize));
     }
 
     /// <summary>
     /// Gets explore page — posts from unfollowed users, trending-scored.
     /// </summary>
     [HttpGet("posts/explore")]
-    public async Task<ActionResult<PostFeedResponse>> GetExplorePosts(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20
-    )
+    public async Task<ActionResult<PostFeedResponse>> GetExplorePosts([FromQuery] PageQuery paging)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (userId is null)
-            return Unauthorized();
-
-        var followedIds = await Context
-            .UserFollowers.Where(uf => uf.FollowerId == userId)
-            .Select(uf => uf.FollowingId)
-            .ToListAsync();
-
-        var postsQuery = Context
-            .Posts.Include(p => p.Author)
-            .Include(p => p.Photo)
-            .Include(p => p.Comments)
-            .Include(p => p.Reactions)
-            .Include(p => p.Bookmarks)
-            .Include(p => p.Tags)
-                .ThenInclude(pt => pt.Tag)
-            .Include(p => p.Shares)
-            .Include(p => p.Views)
-            .Where(p => p.Visibility == PostVisibility.Visible && p.PostStatus == PostStatus.Published)
-            .Where(p => p.AuthorId != userId && !followedIds.Contains(p.AuthorId))
+        var posts = FeedFor(userId)
             .Where(p =>
-                !Context.UserBlocks.Any(b =>
-                    (b.BlockerId == userId && b.BlockedId == p.AuthorId)
-                    || (b.BlockerId == p.AuthorId && b.BlockedId == userId)
-                )
-            )
-            .Where(p => !Context.UserMutes.Any(m => m.MuterId == userId && m.MutedId == p.AuthorId))
-            .Where(p => !p.Author.IsPrivate);
-
-        var allPosts = await postsQuery.ToListAsync();
-
-        var now = DateTime.UtcNow;
-        var scored = allPosts
-            .Select(p =>
-            {
-                var ageHours = Math.Max(1, (now - p.CreatedAt).TotalHours);
-                var engagement = p.Reactions.Count * 3 + p.Comments.Count * 2 + p.Views.Count + p.Shares.Count * 4;
-                return (Post: p, Score: engagement / Math.Pow(ageHours, 1.5));
-            })
-            .OrderByDescending(x => x.Score)
-            .ToList();
-
-        var totalCount = scored.Count;
-        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
-        var pagedPosts = scored.Skip((page - 1) * pageSize).Take(pageSize);
-
-        var summaries = new List<PostSummaryResponse>();
-        foreach (var (post, _) in pagedPosts)
-            summaries.Add(await BuildPostSummaryAsync(post, userId));
-
-        return Ok(new PostFeedResponse(summaries, totalCount, page, pageSize, totalPages));
+                p.AuthorId != userId
+                && !Context.UserFollowers.Any(f => f.FollowerId == userId && f.FollowingId == p.AuthorId)
+            );
+        return Ok(await PageAsync(posts, userId, paging.Page, paging.PageSize, trending: true));
     }
 
     // ============ Comment Reactions ============
@@ -2337,8 +1922,8 @@ public class CommunityController(
         if (userId is null)
             return Unauthorized();
 
-        var comment = await Context.PostComments.Include(c => c.Author).FirstOrDefaultAsync(c => c.Id == commentId);
-        if (comment is null)
+        var comment = await Context.PostComments.FindAsync(commentId);
+        if (comment is null || await FindPostAsync(comment.PostId, userId) is null)
             return NotFound(new { message = "Comment not found" });
 
         var existing = await Context.CommentReactions.FirstOrDefaultAsync(cr =>
@@ -2368,7 +1953,7 @@ public class CommunityController(
                 NotificationType.CommentReacted,
                 "Comment Reacted",
                 $"Someone reacted to your comment",
-                $"/community/posts/{comment.PostId}"
+                $"/community?post={comment.PostId}"
             );
         }
 
@@ -2402,15 +1987,13 @@ public class CommunityController(
     /// Share/repost a post.
     /// </summary>
     [HttpPost("posts/{postId:guid}/share")]
-    public async Task<ActionResult> SharePost(Guid postId, [FromBody] CreateShareDto dto)
+    public async Task<ActionResult> SharePost(Guid postId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CreateShareDto? dto = null)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (userId is null)
             return Unauthorized();
 
-        var post = await Context
-            .Posts.Include(p => p.Author)
-            .FirstOrDefaultAsync(p => p.Id == postId && p.Visibility == PostVisibility.Visible);
+        var post = await FindPostAsync(postId, userId);
         if (post is null)
             return NotFound(new { message = "Post not found" });
 
@@ -2419,7 +2002,7 @@ public class CommunityController(
             {
                 PostId = postId,
                 UserId = userId,
-                Caption = dto.Caption,
+                Caption = dto?.Caption,
             }
         );
         await Context.SaveChangesAsync();
@@ -2431,7 +2014,7 @@ public class CommunityController(
                 NotificationType.PostShared,
                 "Post Shared",
                 $"Someone shared your post",
-                $"/community/posts/{postId}"
+                $"/community?post={postId}"
             );
         }
 
@@ -2445,6 +2028,9 @@ public class CommunityController(
     [AllowAnonymous]
     public async Task<ActionResult<ShareCountResponse>> GetShareCount(Guid postId)
     {
+        if (await FindPostAsync(postId, User.FindFirstValue(ClaimTypes.NameIdentifier)) is null)
+            return NotFound(new { message = "Post not found" });
+
         var count = await Context.PostShares.CountAsync(s => s.PostId == postId);
         return Ok(new ShareCountResponse(count));
     }
@@ -2504,41 +2090,14 @@ public class CommunityController(
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-        // If the profile is private and the viewer is not the owner or a follower, return empty
-        var pinnedAuthor = await Context.Users.FindAsync(authorId);
-        if (pinnedAuthor is not null && pinnedAuthor.IsPrivate && userId != authorId)
-        {
-            var isFollower =
-                userId != null
-                && await Context.UserFollowers.AnyAsync(f => f.FollowerId == userId && f.FollowingId == authorId);
-            if (!isFollower)
-                return Ok(new List<PostSummaryResponse>());
-        }
-
-        var posts = await Context
-            .Posts.Include(p => p.Author)
-            .Include(p => p.Photo)
-            .Include(p => p.Comments)
-            .Include(p => p.Reactions)
-            .Include(p => p.Bookmarks)
-            .Include(p => p.Tags)
-                .ThenInclude(pt => pt.Tag)
-            .Include(p => p.Shares)
-            .Include(p => p.Views)
-            .Where(p =>
-                p.AuthorId == authorId
-                && p.IsPinned
-                && p.Visibility == PostVisibility.Visible
-                && p.PostStatus == PostStatus.Published
+        return Ok(
+            await SummarizeAsync(
+                PostsFor(userId)
+                    .Where(p => p.AuthorId == authorId && p.IsPinned && p.PostStatus == PostStatus.Published)
+                    .OrderByDescending(p => p.PinnedAt),
+                userId
             )
-            .OrderByDescending(p => p.PinnedAt)
-            .ToListAsync();
-
-        var summaries = new List<PostSummaryResponse>();
-        foreach (var post in posts)
-            summaries.Add(await BuildPostSummaryAsync(post, userId));
-
-        return Ok(summaries);
+        );
     }
 
     // ============ Moderation: Content Flagging ============
@@ -2624,12 +2183,12 @@ public class CommunityController(
             .OrderByDescending(m => m.CreatedAt);
 
         var totalCount = await mutesQuery.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
+        var totalPages = Paging.Pages(totalCount, query.PageSize);
 
         var mutedUsers = await mutesQuery
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
-            .Select(m => new MutedUserResponse(m.Muted.Id, m.Muted.UserName ?? "Unknown", m.CreatedAt))
+            .Select(m => new MutedUserResponse(m.Muted.Id, m.Muted.PublicName, m.CreatedAt))
             .ToListAsync();
 
         return Ok(new MuteListResponse(mutedUsers, totalCount, query.Page, query.PageSize, totalPages));
@@ -2638,7 +2197,7 @@ public class CommunityController(
     // ============ User Search & Suggested ============
 
     /// <summary>
-    /// Search for users by username.
+    /// Search for users by display name.
     /// </summary>
     [HttpGet("users/search")]
     public async Task<ActionResult<PagedResponse<UserSearchResult>>> SearchUsers([FromQuery] UserSearchQuery query)
@@ -2649,23 +2208,29 @@ public class CommunityController(
 
         var usersQuery = Context.Users.AsQueryable();
 
+        // The username is the email address, so matching it would tell anyone who has an account
         if (!string.IsNullOrWhiteSpace(query.Q))
-            usersQuery = usersQuery.Where(u =>
-                u.UserName!.Contains(query.Q) || (u.DisplayName != null && u.DisplayName.Contains(query.Q))
-            );
+            usersQuery = usersQuery.Where(u => u.DisplayName!.ToLower().Contains(query.Q.ToLower()));
 
-        usersQuery = usersQuery.Where(u => u.Id != userId && !u.IsBanned);
+        usersQuery = usersQuery.Where(u =>
+            u.Id != userId
+            && !u.IsBanned
+            && !Context.UserBlocks.Any(b =>
+                (b.BlockerId == userId && b.BlockedId == u.Id) || (b.BlockerId == u.Id && b.BlockedId == userId)
+            )
+        );
 
         var totalCount = await usersQuery.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
+        var totalPages = Paging.Pages(totalCount, query.PageSize);
 
         var users = await usersQuery
-            .OrderBy(u => u.UserName)
+            .OrderBy(u => u.DisplayName)
+            .ThenBy(u => u.Id)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .Select(u => new UserSearchResult(
                 u.Id,
-                u.UserName ?? "Unknown",
+                u.PublicName,
                 u.Followers.Count,
                 Context.UserFollowers.Any(uf => uf.FollowerId == userId && uf.FollowingId == u.Id),
                 u.IsPrivate,
@@ -2703,10 +2268,10 @@ public class CommunityController(
         var suggested = await Context
             .Users.Where(u => !excludeIds.Contains(u.Id) && !u.IsBanned)
             .OrderByDescending(u => u.Followers.Count)
-            .Take(limit)
+            .Take(Math.Clamp(limit, 1, 100))
             .Select(u => new UserSearchResult(
                 u.Id,
-                u.UserName ?? "Unknown",
+                u.PublicName,
                 u.Followers.Count,
                 false,
                 u.IsPrivate,
@@ -2726,8 +2291,7 @@ public class CommunityController(
     /// </summary>
     [HttpGet("follow/requests/incoming")]
     public async Task<ActionResult<FollowRequestListResponse>> GetIncomingFollowRequests(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20
+        [FromQuery] PageQuery paging
     )
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -2740,21 +2304,21 @@ public class CommunityController(
             .OrderByDescending(fr => fr.CreatedAt);
 
         var totalCount = await requestsQuery.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+        var totalPages = Paging.Pages(totalCount, paging.PageSize);
 
         var requests = await requestsQuery
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Skip((paging.Page - 1) * paging.PageSize)
+            .Take(paging.PageSize)
             .Select(fr => new FollowRequestResponse(
                 fr.Id,
                 fr.RequesterId,
-                fr.Requester.UserName ?? "Unknown",
+                fr.Requester.PublicName,
                 fr.Status,
                 fr.CreatedAt
             ))
             .ToListAsync();
 
-        return Ok(new FollowRequestListResponse(requests, totalCount, page, pageSize, totalPages));
+        return Ok(new FollowRequestListResponse(requests, totalCount, paging.Page, paging.PageSize, totalPages));
     }
 
     /// <summary>
@@ -2775,8 +2339,9 @@ public class CommunityController(
 
         request.Status = FollowRequestStatus.Approved;
 
-        // Create actual follow
-        Context.UserFollowers.Add(new UserFollower { FollowerId = request.RequesterId, FollowingId = userId });
+        // They may already follow from when the profile was public
+        if (!await Context.UserFollowers.AnyAsync(f => f.FollowerId == request.RequesterId && f.FollowingId == userId))
+            Context.UserFollowers.Add(new UserFollower { FollowerId = request.RequesterId, FollowingId = userId });
         await Context.SaveChangesAsync();
 
         await CreateNotificationAsync(
@@ -2784,7 +2349,7 @@ public class CommunityController(
             NotificationType.FollowRequestApproved,
             "Follow Request Approved",
             $"Your follow request was approved",
-            $"/community/users/{userId}"
+            $"/user/{userId}"
         );
 
         return Ok(new { message = "Follow request approved" });
@@ -2925,15 +2490,14 @@ public class CommunityController(
     /// </summary>
     [HttpPost("posts/{id:guid}/view")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.View)]
     public async Task<ActionResult> RecordPostView(Guid id)
     {
-        var post = await Context.Posts.FindAsync(id);
-        if (post is null)
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (await FindPostAsync(id, userId) is null)
             return NotFound(new { message = "Post not found" });
 
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        // Deduplicate: only one view per user per post (or per IP hash for anon)
+        // One view per signed-in user. Anonymous views cannot be told apart, so they are only rate limited.
         if (userId != null)
         {
             var alreadyViewed = await Context.PostViews.AnyAsync(pv => pv.PostId == id && pv.UserId == userId);
@@ -3013,7 +2577,7 @@ public class CommunityController(
         );
         var totalLikes = await Context.PostReactions.CountAsync(r => r.Post.AuthorId == userId);
         var totalComments = await Context.PostComments.CountAsync(c =>
-            c.Post.AuthorId == userId && c.AuthorId != userId
+            c.Post!.AuthorId == userId && c.AuthorId != userId
         );
         var totalShares = await Context.PostShares.CountAsync(s => s.Post.AuthorId == userId);
         var followerCount = await Context.UserFollowers.CountAsync(uf => uf.FollowingId == userId);
@@ -3066,9 +2630,16 @@ public class CommunityController(
     public async Task<ActionResult<List<TagSummaryResponse>>> GetAdminTrendingTags([FromQuery] int limit = 20)
     {
         var tags = await Context
-            .Tags.Select(t => new TagSummaryResponse(t.Name, t.PostTags.Count))
+            .Tags.Select(t => new TagSummaryResponse(
+                t.Name,
+                t.PostTags.Count(p =>
+                    p.Post.Visibility == PostVisibility.Visible
+                    && p.Post.PostStatus == PostStatus.Published
+                    && !p.Post.Author.IsPrivate
+                )
+            ))
             .OrderByDescending(t => t.PostCount)
-            .Take(limit)
+            .Take(Math.Clamp(limit, 1, 100))
             .ToListAsync();
 
         return Ok(tags);
@@ -3087,7 +2658,7 @@ public class CommunityController(
             usersQuery = usersQuery.Where(u => u.UserName!.Contains(query.Search) || u.Email!.Contains(query.Search));
 
         var totalCount = await usersQuery.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
+        var totalPages = Paging.Pages(totalCount, query.PageSize);
 
         var users = await usersQuery
             .OrderByDescending(u => u.CreatedAt)
@@ -3114,36 +2685,11 @@ public class CommunityController(
     [Authorize(Roles = Roles.Admin)]
     public async Task<ActionResult<PostFeedResponse>> GetAdminUserPosts(
         string userId,
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20
+        [FromQuery] PageQuery paging
     )
     {
-        var postsQuery = Context
-            .Posts.Include(p => p.Author)
-            .Include(p => p.Photo)
-            .Include(p => p.Comments)
-            .Include(p => p.Reactions)
-            .Include(p => p.Bookmarks)
-            .Include(p => p.Tags)
-                .ThenInclude(pt => pt.Tag)
-            .Include(p => p.Shares)
-            .Include(p => p.Views)
-            .Where(p => p.AuthorId == userId);
-
-        var totalCount = await postsQuery.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
-
-        var posts = await postsQuery
-            .OrderByDescending(p => p.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync();
-
-        var summaries = new List<PostSummaryResponse>();
-        foreach (var post in posts)
-            summaries.Add(await BuildPostSummaryAsync(post, null));
-
-        return Ok(new PostFeedResponse(summaries, totalCount, page, pageSize, totalPages));
+        var posts = Context.Posts.Where(p => p.AuthorId == userId);
+        return Ok(await PageAsync(posts, null, paging.Page, paging.PageSize, forStaff: true));
     }
 
     /// <summary>
@@ -3156,6 +2702,9 @@ public class CommunityController(
         var user = await Context.Users.FindAsync(userId);
         if (user is null)
             return NotFound(new { message = "User not found" });
+
+        if (user.Id == User.FindFirstValue(ClaimTypes.NameIdentifier))
+            return BadRequest(new { message = "You cannot ban yourself" });
 
         user.IsBanned = true;
         user.BanReason = dto.Reason;

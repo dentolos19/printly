@@ -18,6 +18,9 @@ public static class RateLimits
     /// <summary>Image generation, which costs much more.</summary>
     public const string Image = "image";
 
+    /// <summary>Counting views of a post, which anyone can do without signing in.</summary>
+    public const string View = "view";
+
     /// <summary>File uploads, which are stored and may be checked by a model.</summary>
     public const string Upload = "upload";
 
@@ -28,6 +31,7 @@ public static class RateLimits
         [Text] = 20,
         [Image] = 5,
         [Upload] = 30,
+        [View] = 60,
     };
 
     public static readonly IReadOnlyDictionary<string, int> PerDay = new Dictionary<string, int>

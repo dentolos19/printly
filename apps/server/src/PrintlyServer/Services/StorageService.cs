@@ -69,7 +69,12 @@ public class StorageService : IDisposable
         return asset.Entity;
     }
 
-    public Task<string> DownloadFileAsync(Asset file) => Task.FromResult($"{_appUrl}/assets/{file.Id}/view");
+    public Task<string> DownloadFileAsync(Asset file) => Task.FromResult(GetFileUrl(file.Id));
+
+    /// <summary>
+    /// The public address of a file.
+    /// </summary>
+    public string GetFileUrl(Guid id) => $"{_appUrl}/assets/{id}/view";
 
     public async Task<Stream> StreamFileAsync(Asset file)
     {
