@@ -1094,7 +1094,7 @@ function AdminChatPage() {
               </TabsList>
             </Tabs>
           </div>
-          <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:*:block!">
+          <ScrollArea className="min-h-0 flex-1">
             <ConversationList
               conversations={filteredConversations}
               emptyMessage="No support conversations found"

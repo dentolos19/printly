@@ -285,7 +285,7 @@ export const ConversationList = forwardRef<HTMLDivElement, ConversationListProps
             </p>
           </div>
         ) : (
-          <ScrollArea className="flex-1 *:data-[slot=scroll-area-viewport]:*:block!" ref={ref}>
+          <ScrollArea className="flex-1" ref={ref}>
             <div className="flex flex-col">
               {filteredConversations.map((conversation) => {
                 const isSelected = selectedId === conversation.id;
