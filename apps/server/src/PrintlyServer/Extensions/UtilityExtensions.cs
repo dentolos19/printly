@@ -20,15 +20,15 @@ public static class UtilityExtensions
         databaseUrl = databaseUrl.TrimStart('"').TrimEnd('"');
 
         var connectionInfo = new Uri(databaseUrl);
-        var userInfo = connectionInfo.UserInfo.Split(':');
+        var userInfo = connectionInfo.UserInfo.Split(':', 2);
 
         options.UseNpgsql(
             new NpgsqlConnectionStringBuilder
             {
                 Host = connectionInfo.Host,
                 Port = connectionInfo.Port > 0 ? connectionInfo.Port : 5432,
-                Username = userInfo[0],
-                Password = userInfo[1],
+                Username = Uri.UnescapeDataString(userInfo[0]),
+                Password = Uri.UnescapeDataString(userInfo[1]),
                 Database = connectionInfo.AbsolutePath.TrimStart('/'),
                 SslMode = connectionInfo.IsLoopback ? SslMode.Disable : SslMode.Require,
             }.ConnectionString

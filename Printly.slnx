@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="apps/server/src/PrintlyServer/PrintlyServer.csproj" />
+  <Project Path="apps/server/tests/PrintlyServer.Tests/PrintlyServer.Tests.csproj" />
 </Solution>

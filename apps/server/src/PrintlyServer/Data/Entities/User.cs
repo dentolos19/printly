@@ -10,6 +10,11 @@ public class User : IdentityUser
 
     // Profile fields
     public string? DisplayName { get; set; }
+
+    /// <summary>
+    /// The name other people see. The username is the email address, so it is never the fallback.
+    /// </summary>
+    public string PublicName => string.IsNullOrWhiteSpace(DisplayName) ? $"User {Id[..6]}" : DisplayName;
     public string? Bio { get; set; }
     public Guid? AvatarId { get; set; }
     public Asset? Avatar { get; set; }

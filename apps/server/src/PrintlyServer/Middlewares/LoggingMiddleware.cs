@@ -6,46 +6,17 @@ public class LoggingMiddleware(RequestDelegate next, ILogger<LoggingMiddleware> 
 {
     public async Task InvokeAsync(HttpContext context)
     {
+        // Read before the pipeline changes it. The query string stays out, because it can hold an access token.
+        var path = context.Request.Path;
         var stopwatch = Stopwatch.StartNew();
         await next(context);
-        stopwatch.Stop();
-
-        var method = context.Request.Method;
-        var path = context.Request.Path + context.Request.QueryString;
-        var status = context.Response.StatusCode;
-        var duration = stopwatch.ElapsedMilliseconds;
-
-        var statusColor = status switch
-        {
-            >= 200 and < 300 => "\u001b[32m", // Green
-            >= 300 and < 400 => "\u001b[36m", // Cyan
-            >= 400 and < 500 => "\u001b[33m", // Yellow
-            >= 500 => "\u001b[31m", // Red
-            _ => "\u001b[37m", // White
-        };
-
-        var methodColor = method switch
-        {
-            "GET" => "\u001b[36m", // Cyan
-            "POST" => "\u001b[32m", // Green
-            "PUT" => "\u001b[33m", // Yellow
-            "DELETE" => "\u001b[31m", // Red
-            "PATCH" => "\u001b[35m", // Magenta
-            _ => "\u001b[37m", // White
-        };
-
-        var reset = "\u001b[0m";
 
         logger.LogInformation(
-            "{MethodColor}{Method}{Reset} {Path} {StatusColor}{Status}{Reset} in {Duration}ms",
-            methodColor,
-            method,
-            reset,
+            "{Method} {Path} {Status} in {Duration}ms",
+            context.Request.Method,
             path,
-            statusColor,
-            status,
-            reset,
-            duration
+            context.Response.StatusCode,
+            stopwatch.ElapsedMilliseconds
         );
     }
 }

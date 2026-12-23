@@ -33,8 +33,9 @@ check:
     just apps/server/check
     just apps/edge/check
 
-test:
+test: compose
     just apps/app/test
+    just apps/server/test
 
 secure:
     #!/usr/bin/env bash

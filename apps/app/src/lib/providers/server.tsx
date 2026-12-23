@@ -20,8 +20,7 @@ export function useServer() {
 }
 
 export default function ServerProvider({ children }: { children: React.ReactNode }) {
-  const { tokens, refreshAccess, logout } = useAuth();
-  const isRefreshing = useRef(false);
+  const { tokens, refreshAccess } = useAuth();
   const refreshPromise = useRef<Promise<void> | null>(null);
 
   const normalizeHeaders = (headers?: HeadersInit): [string, string][] => {
@@ -73,36 +72,23 @@ export default function ServerProvider({ children }: { children: React.ReactNode
       // Handle 401 Unauthorized - attempt token refresh and retry
       if (response.status === 401 && retryAuth && tokens?.refreshToken) {
         try {
-          // If already refreshing, wait for that refresh to complete
-          if (isRefreshing.current && refreshPromise.current) {
-            await refreshPromise.current;
-          } else {
-            // Start new refresh
-            isRefreshing.current = true;
-            refreshPromise.current = refreshAccess();
-
-            try {
-              await refreshPromise.current;
-            } finally {
-              isRefreshing.current = false;
-              refreshPromise.current = null;
-            }
-          }
+          // Requests that fail together share one refresh
+          refreshPromise.current ??= refreshAccess().finally(() => {
+            refreshPromise.current = null;
+          });
+          await refreshPromise.current;
 
           // Retry the original request with new token (retry=false to prevent infinite loop)
           const refreshedAccessToken = localStorage.getItem("accessToken") || undefined;
           return requestWithAuth(endpoint, init, false, refreshedAccessToken, retryWhenBackendReady);
         } catch (error) {
-          // Refresh failed, log out user
-          console.error("Token refresh failed:", error);
-          logout();
           throw new Error("Session expired", { cause: error });
         }
       }
 
       return response;
     },
-    [logout, refreshAccess, tokens?.accessToken, tokens?.refreshToken],
+    [refreshAccess, tokens?.accessToken, tokens?.refreshToken],
   );
 
   const fetch = useCallback<ServerFetch>(

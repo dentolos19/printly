@@ -7,12 +7,18 @@ using PrintlyServer.Data;
 using PrintlyServer.Data.Auth;
 using PrintlyServer.Data.Entities;
 using PrintlyServer.Extensions;
+using PrintlyServer.Services;
 
 namespace PrintlyServer.Controllers;
 
 [Route("user")]
 [Authorize(Policy = Policies.LoggedIn)]
-public class UserController(DatabaseContext database, UserManager<User> userManager) : BaseController(database)
+public class UserController(
+    DatabaseContext database,
+    IdentityService identityService,
+    ILogger<UserController> logger,
+    UserManager<User> userManager
+) : BaseController(database)
 {
     [HttpGet]
     [Route("profile")]
@@ -63,6 +69,15 @@ public class UserController(DatabaseContext database, UserManager<User> userMana
         if (user == null)
             return NotFound();
 
+        if (
+            dto.AvatarId is { } avatarId
+            && avatarId != user.AvatarId
+            && !await Context.Assets.AnyAsync(a =>
+                a.Id == avatarId && a.UserId == userId && !a.IsDeleted && a.Type.StartsWith("image/")
+            )
+        )
+            return BadRequest("Avatar not found");
+
         user.DisplayName = dto.DisplayName ?? user.DisplayName;
         user.Bio = dto.Bio ?? user.Bio;
         user.AvatarId = dto.AvatarId ?? user.AvatarId;
@@ -88,8 +103,8 @@ public class UserController(DatabaseContext database, UserManager<User> userMana
                 user.Role,
                 user.PasswordHash != null,
                 user.IsPrivate,
-                0,
-                0,
+                await Context.UserFollowers.CountAsync(f => f.FollowingId == userId),
+                await Context.UserFollowers.CountAsync(f => f.FollowerId == userId),
                 user.CreatedAt,
                 user.UpdatedAt
             )
@@ -118,15 +133,15 @@ public class UserController(DatabaseContext database, UserManager<User> userMana
 
         user.Email = dto.NewEmail;
         user.UserName = dto.NewEmail;
-        user.NormalizedEmail = dto.NewEmail.ToUpperInvariant();
-        user.NormalizedUserName = dto.NewEmail.ToUpperInvariant();
+        user.EmailConfirmed = false;
         user.UpdatedAt = DateTime.UtcNow;
 
-        var result = await userManager.UpdateAsync(user);
+        // Also saves the user and normalizes the new address
+        var result = await userManager.UpdateSecurityStampAsync(user);
         if (!result.Succeeded)
             return BadRequest(result.Errors.First().Description);
 
-        return Ok();
+        return Ok(await RestartSessions(user));
     }
 
     [HttpPut]
@@ -145,7 +160,17 @@ public class UserController(DatabaseContext database, UserManager<User> userMana
         if (!result.Succeeded)
             return BadRequest(result.Errors.First().Description);
 
-        return Ok();
+        return Ok(await RestartSessions(user));
+    }
+
+    /// <summary>
+    /// Signs the user out everywhere, then gives this session new tokens.
+    /// </summary>
+    private async Task<AuthController.AuthResponse> RestartSessions(User user)
+    {
+        await identityService.RevokeAllRefreshTokens(user.Id);
+        var (accessToken, refreshToken) = await identityService.GrantUserAccess(user);
+        return new AuthController.AuthResponse(accessToken, refreshToken);
     }
 
     [HttpGet]
@@ -195,9 +220,23 @@ public class UserController(DatabaseContext database, UserManager<User> userMana
         if (user == null)
             return NotFound();
 
-        var result = await userManager.DeleteAsync(user);
-        if (!result.Succeeded)
-            return BadRequest(result.Errors.First().Description);
+        try
+        {
+            var result = await userManager.DeleteAsync(user);
+            if (!result.Succeeded)
+                return BadRequest(result.Errors.First().Description);
+        }
+        catch (DbUpdateException ex)
+        {
+            // Orders, refunds, comments, and conversations are records that keep their user
+            logger.LogWarning(ex, "User {UserId} could not be deleted", userId);
+            return Conflict(
+                new
+                {
+                    message = "Accounts with orders, comments, or conversations cannot be deleted. Contact support for help.",
+                }
+            );
+        }
 
         return Ok();
     }

@@ -1,9 +1,11 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using PrintlyServer.Data;
 using PrintlyServer.Data.Entities;
+using PrintlyServer.Extensions;
 using PrintlyServer.Services;
 
 namespace PrintlyServer.Controllers;
@@ -32,6 +34,7 @@ public class ChatbotController(
     /// </summary>
     [Authorize]
     [HttpPost("message")]
+    [EnableRateLimiting(RateLimits.Text)]
     public async Task<IActionResult> SendMessage([FromBody] ChatbotRequest request)
     {
         // Get user ID from claims (same pattern as other controllers)
@@ -52,6 +55,11 @@ public class ChatbotController(
             ? configuration["OPENROUTER_MODEL"] ?? "openrouter/auto"
             : request.Model;
 
+        if (request.Message.Length > 1000)
+        {
+            return BadRequest(new { error = "Message is too long. Please keep it under 1000 characters." });
+        }
+
         // Save user message to database
         var userMessage = new ChatbotMessage
         {
@@ -70,10 +78,6 @@ public class ChatbotController(
 
         if (!response.Success)
         {
-            if (response.IsRateLimited)
-            {
-                return StatusCode(429, new { error = response.Error });
-            }
             return BadRequest(new { error = response.Error });
         }
 
@@ -162,7 +166,7 @@ public class ChatbotController(
         var messages = await Context
             .ChatbotMessages.Where(m => m.UserId == userId)
             .OrderByDescending(m => m.CreatedAt)
-            .Take(limit)
+            .Take(Math.Clamp(limit, 1, 100))
             .OrderBy(m => m.CreatedAt)
             .Select(m => new
             {

@@ -12,8 +12,8 @@ Run every command from the repository root. Each app in `apps/` has its own `Jus
 - `just compose`: Start PostgreSQL and the S3 mock with Docker Compose, unless `CI=true`.
 - `just decompose`: Stop the Compose services, unless `CI=true`.
 - `just build`: Build the app with Vite and a Release build of the server.
-- `just check`: Lint, format, and type check with Bun, format and build the server with `dotnet format` and `dotnet build`, and validate the Caddyfile.
-- `just test`: Run the app tests with Bun.
+- `just check`: Lint, format, and type check with Bun, format and build the server and its tests with `dotnet format` and `dotnet build`, and validate the Caddyfile.
+- `just test`: Start Compose, then run the app tests with Bun and the server tests with xUnit. The server tests create and drop their own database.
 - `just secure`: Scan for leaked secrets, vulnerable dependencies, unsafe workflows, and risky code. See [Security Checks](docs/guides/security-checks.md).
 - `just plan`: Preview what `just deploy` would create or change.
 - `just drift`: Check whether production differs from the stack, without repairing it. Exits 2 when it does.

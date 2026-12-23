@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { toast } from "sonner";
 
@@ -11,7 +11,6 @@ export const Route = createFileRoute("/auth/callback")({
 
 function AuthCallbackPage() {
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as Record<string, string | undefined>;
   const auth = useAuth();
 
   useEffect(() => {
@@ -20,8 +19,9 @@ function AuthCallbackPage() {
       return;
     }
 
-    const accessToken = search["accessToken"];
-    const refreshToken = search["refreshToken"];
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const accessToken = fragment.get("accessToken");
+    const refreshToken = fragment.get("refreshToken");
 
     if (accessToken && refreshToken) {
       auth.loginWithToken(accessToken, refreshToken);
@@ -31,7 +31,7 @@ function AuthCallbackPage() {
       toast.error("Failed to login with Google!");
       navigate({ to: "/auth" });
     }
-  }, [search, auth, navigate]);
+  }, [auth, navigate]);
 
   return (
     <div className={"h-dvh"}>

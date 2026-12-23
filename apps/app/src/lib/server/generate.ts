@@ -68,8 +68,8 @@ export default function initGenerateController(fetch: ServerFetch) {
 
       const assetId = response.headers.get("X-Asset-Id") || "";
       const promptRewritten = response.headers.get("X-Prompt-Rewritten") === "true";
-      const rewrittenPrompt = response.headers.get("X-Rewritten-Prompt") || undefined;
-      const rewriteExplanation = response.headers.get("X-Rewrite-Explanation") || undefined;
+      const rewrittenPrompt = decodeURIComponent(response.headers.get("X-Rewritten-Prompt") ?? "") || undefined;
+      const rewriteExplanation = decodeURIComponent(response.headers.get("X-Rewrite-Explanation") ?? "") || undefined;
       const blob = await response.blob();
 
       return { blob, assetId, promptRewritten, rewrittenPrompt, rewriteExplanation };

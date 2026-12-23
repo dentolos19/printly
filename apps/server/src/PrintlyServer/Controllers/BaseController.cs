@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using PrintlyServer.Data;
 
 namespace PrintlyServer.Controllers;
@@ -32,4 +34,32 @@ namespace PrintlyServer.Controllers;
 public class BaseController(DatabaseContext context) : ControllerBase
 {
     protected DatabaseContext Context { get; } = context;
+
+    /// <summary>
+    /// Whether the user uploaded or generated the asset, so they may attach it to something of theirs.
+    /// </summary>
+    protected Task<bool> OwnsAssetAsync(string userId, Guid assetId) =>
+        Context.Assets.AnyAsync(a => a.Id == assetId && a.UserId == userId && !a.IsDeleted);
+
+    /// <summary>
+    /// Holds the order's row until the transaction ends, so two requests cannot both act on the same status.
+    /// </summary>
+    protected Task LockOrderAsync(Guid orderId) =>
+        Context.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Orders" WHERE "Id" = {orderId} FOR UPDATE""");
+
+    /// <summary>
+    /// Whether a value fits a `jsonb` column.
+    /// </summary>
+    protected static bool IsJson(string value)
+    {
+        try
+        {
+            using var _ = JsonDocument.Parse(value);
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 }

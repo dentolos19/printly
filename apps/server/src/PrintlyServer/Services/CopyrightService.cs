@@ -1,33 +1,9 @@
-using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 
 namespace PrintlyServer.Services;
 
-public class CopyrightService : IDisposable
+public class CopyrightService(OpenRouterClient openRouter, ILogger<CopyrightService> logger)
 {
-    private readonly HttpClient _http;
-    private readonly string _model;
-
-    public CopyrightService(IConfiguration configuration)
-    {
-        var apiKey = configuration["OPENROUTER_API_KEY"]!;
-        var title = configuration["OPENROUTER_TITLE"] ?? "Printly";
-        var referer = configuration["OPENROUTER_REFERER"] ?? "https://dennise.me";
-        _model = configuration["OPENROUTER_MODEL"] ?? "openrouter/auto";
-
-        _http = new HttpClient();
-        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-        _http.DefaultRequestHeaders.Add("X-OpenRouter-Title", title);
-        _http.DefaultRequestHeaders.Add("HTTP-Referer", referer);
-    }
-
-    public void Dispose()
-    {
-        _http?.Dispose();
-        GC.SuppressFinalize(this);
-    }
-
     /// <summary>
     /// Checks an image URL for copyrighted material using Gemini vision analysis.
     /// </summary>
@@ -62,7 +38,7 @@ public class CopyrightService : IDisposable
 
         var requestBody = new
         {
-            model = _model,
+            model = openRouter.Model,
             messages = new object[]
             {
                 new { role = "system", content = systemInstruction },
@@ -79,37 +55,9 @@ public class CopyrightService : IDisposable
             max_tokens = 500,
         };
 
-        var response = await _http.PostAsync(
-            "https://openrouter.ai/api/v1/chat/completions",
-            new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json")
-        );
-
-        if (!response.IsSuccessStatusCode)
-        {
-            Console.WriteLine("[CopyrightService] Vision API call failed, allowing image through.");
-            return ImageCopyrightResult.Clean;
-        }
-
         try
         {
-            var responseBody = await response.Content.ReadAsStringAsync();
-            var responseJson = JsonSerializer.Deserialize<JsonElement>(responseBody);
-
-            var content =
-                responseJson.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString()
-                ?? "{}";
-
-            // Strip markdown code fences if the model wraps the JSON
-            content = content.Trim();
-            if (content.StartsWith("```", StringComparison.Ordinal))
-            {
-                var firstNewline = content.IndexOf('\n');
-                var lastFence = content.LastIndexOf("```", StringComparison.Ordinal);
-                if (firstNewline >= 0 && lastFence > firstNewline)
-                    content = content[(firstNewline + 1)..lastFence].Trim();
-            }
-
-            var result = JsonSerializer.Deserialize<JsonElement>(content);
+            var result = OpenRouterClient.ParseJson(await openRouter.CompleteTextAsync(requestBody));
 
             var isViolation = result.GetProperty("isViolation").GetBoolean();
             var confidence = result.TryGetProperty("confidence", out var conf) ? conf.GetString() ?? "low" : "low";
@@ -135,7 +83,7 @@ public class CopyrightService : IDisposable
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[CopyrightService] Failed to parse vision response: {ex.Message}");
+            logger.LogError(ex, "The copyright check failed for an image, so it was allowed");
             return ImageCopyrightResult.Clean;
         }
     }
@@ -188,7 +136,7 @@ public class CopyrightService : IDisposable
 
         var requestBody = new
         {
-            model = _model,
+            model = openRouter.Model,
             messages = new object[]
             {
                 new { role = "system", content = systemInstruction },
@@ -199,34 +147,7 @@ public class CopyrightService : IDisposable
 
         try
         {
-            var response = await _http.PostAsync(
-                "https://openrouter.ai/api/v1/chat/completions",
-                new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json")
-            );
-
-            if (!response.IsSuccessStatusCode)
-            {
-                Console.WriteLine("[CopyrightService] Prompt check API call failed, allowing prompt through.");
-                return PromptCopyrightResult.Clean(prompt);
-            }
-
-            var responseBody = await response.Content.ReadAsStringAsync();
-            var responseJson = JsonSerializer.Deserialize<JsonElement>(responseBody);
-
-            var content =
-                responseJson.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString()
-                ?? "{}";
-
-            content = content.Trim();
-            if (content.StartsWith("```", StringComparison.Ordinal))
-            {
-                var firstNewline = content.IndexOf('\n');
-                var lastFence = content.LastIndexOf("```", StringComparison.Ordinal);
-                if (firstNewline >= 0 && lastFence > firstNewline)
-                    content = content[(firstNewline + 1)..lastFence].Trim();
-            }
-
-            var result = JsonSerializer.Deserialize<JsonElement>(content);
+            var result = OpenRouterClient.ParseJson(await openRouter.CompleteTextAsync(requestBody));
             var hasViolation = result.GetProperty("hasViolation").GetBoolean();
 
             if (!hasViolation)
@@ -253,7 +174,7 @@ public class CopyrightService : IDisposable
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[CopyrightService] Prompt analysis failed: {ex.Message}");
+            logger.LogError(ex, "The copyright check failed for a prompt, so it was allowed");
             return PromptCopyrightResult.Clean(prompt);
         }
     }

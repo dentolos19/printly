@@ -7,10 +7,14 @@ dotenv_file := if environment == "" { ".env" } else { ".env." + environment }
 
 install:
     dotnet restore src/PrintlyServer
+    dotnet restore tests/PrintlyServer.Tests
     dotnet tool restore
 
 build:
     dotnet build src/PrintlyServer --configuration Release --no-restore
 
 check:
-    dotnet format src/PrintlyServer && dotnet build src/PrintlyServer --no-restore
+    dotnet format src/PrintlyServer && dotnet format tests/PrintlyServer.Tests && dotnet build tests/PrintlyServer.Tests --no-restore
+
+test:
+    dotnet test --project tests/PrintlyServer.Tests

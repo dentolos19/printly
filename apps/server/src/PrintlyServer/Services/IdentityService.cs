@@ -11,143 +11,204 @@ using PrintlyServer.Data.Entities;
 
 namespace PrintlyServer.Services;
 
-public class IdentityService
+public class IdentityService(IConfiguration configuration, DatabaseContext context, UserManager<User> userManager)
 {
-    private readonly IConfiguration _configuration;
-    private readonly DatabaseContext _context;
-    private readonly UserManager<User> _userManager;
+    /// <summary>
+    /// Ties an access token to the user's security stamp, so changing the password or email ends every session.
+    /// </summary>
+    public const string StampClaim = "stamp";
 
-    public IdentityService(IConfiguration configuration, DatabaseContext context, UserManager<User> userManager)
-    {
-        _configuration = configuration;
-        _context = context;
-        _userManager = userManager;
-    }
+    private const string TokenHashPrefix = "sha256:";
+
+    // Two tabs can refresh with the same token at almost the same time. Later reuse means the token leaked.
+    private static readonly TimeSpan RefreshReuseGrace = TimeSpan.FromMinutes(1);
+
+    public static SymmetricSecurityKey CreateSigningKey(string? secret) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes(secret ?? string.Empty)));
+
+    public static string HashStamp(string? securityStamp) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(securityStamp ?? string.Empty)))[..32];
+
+    private static string HashToken(string token) =>
+        TokenHashPrefix + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     private string GenerateAccessToken(User user)
     {
-        // Generate signing credentials
-        var keyData = SHA256.HashData(Encoding.UTF8.GetBytes(_configuration["SECRET_KEY"]!));
-        var key = new SymmetricSecurityKey(keyData);
-        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+        var credentials = new SigningCredentials(
+            CreateSigningKey(configuration["SECRET_KEY"]),
+            SecurityAlgorithms.HmacSha256
+        );
 
         // Define claims accessible for the frontend
         var claims = new List<Claim>
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id),
             new Claim(JwtRegisteredClaimNames.Email, user.Email!),
+            new Claim(
+                JwtRegisteredClaimNames.Iat,
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ClaimValueTypes.Integer64
+            ),
             new Claim(ClaimTypes.NameIdentifier, user.Id),
             new Claim(ClaimTypes.Email, user.Email!),
             new Claim(ClaimTypes.Role, user.Role),
+            new Claim(StampClaim, HashStamp(user.SecurityStamp)),
         };
 
-        // Create token descriptor
         var token = new JwtSecurityToken(
             claims: claims,
             expires: DateTime.UtcNow.AddDays(7),
             signingCredentials: credentials
         );
 
-        // Serialize and generate token
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    private async Task<RefreshToken> GenerateRefreshToken(User user)
+    private string AddRefreshToken(string userId)
     {
-        var token = new RefreshToken
-        {
-            Token = Utilities.GenerateSecureToken(),
-            ExpiresAt = DateTime.UtcNow.AddDays(30),
-            CreatedAt = DateTime.UtcNow,
-            UserId = user.Id,
-        };
-
-        _context.RefreshTokens.Add(token);
-        await _context.SaveChangesAsync();
-
+        var token = Utilities.GenerateSecureToken();
+        context.RefreshTokens!.Add(
+            new RefreshToken
+            {
+                Token = HashToken(token),
+                ExpiresAt = DateTime.UtcNow.AddDays(30),
+                UserId = userId,
+            }
+        );
         return token;
     }
 
-    private async Task<RefreshToken> RotateRefreshToken(RefreshToken refreshToken)
+    /// <summary>
+    /// Creates a user, or returns why Identity refused it.
+    /// </summary>
+    public async Task<(User? User, IdentityResult Result)> CreateUser(
+        string email,
+        string? password = null,
+        string? displayName = null
+    )
     {
-        var token = new RefreshToken
+        var user = new User
         {
-            Token = Utilities.GenerateSecureToken(),
-            ExpiresAt = DateTime.UtcNow.AddDays(30),
-            CreatedAt = DateTime.UtcNow,
-            UserId = refreshToken.UserId,
+            UserName = email,
+            Email = email,
+            DisplayName = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim(),
         };
-
-        refreshToken.RevokedAt = DateTime.UtcNow;
-        refreshToken.ReplacedByToken = token.Token;
-        _context.RefreshTokens.Add(token);
-        await _context.SaveChangesAsync();
-
-        return token;
-    }
-
-    public async Task<User> CreateUser(string email, string? password = null)
-    {
-        var user = new User { UserName = email, Email = email };
 
         var userResult = string.IsNullOrEmpty(password)
-            ? await _userManager.CreateAsync(user)
-            : await _userManager.CreateAsync(user, password);
+            ? await userManager.CreateAsync(user)
+            : await userManager.CreateAsync(user, password);
 
         if (!userResult.Succeeded)
-            throw new InvalidOperationException("Failed to create user.");
+            return (null, userResult);
 
-        var roleResult = await _userManager.AddToRoleAsync(user, Roles.User);
+        var roleResult = await userManager.AddToRoleAsync(user, Roles.User);
 
         if (!roleResult.Succeeded)
             throw new InvalidOperationException("Failed to assign role to user.");
 
-        return user;
+        return (user, userResult);
     }
 
     public async Task<User?> GetUser(string email)
     {
-        return await _userManager.FindByEmailAsync(email);
+        return await userManager.FindByEmailAsync(email);
     }
 
+    /// <summary>
+    /// Returns the user when the password is right. Repeated failures lock the account for a few minutes.
+    /// </summary>
     public async Task<User?> GetUserWithPassword(string email, string password)
     {
-        var user = await _userManager.FindByEmailAsync(email);
-        return user != null && await _userManager.CheckPasswordAsync(user, password) ? user : null;
+        var user = await userManager.FindByEmailAsync(email);
+        if (user == null || await userManager.IsLockedOutAsync(user))
+            return null;
+
+        if (!await userManager.CheckPasswordAsync(user, password))
+        {
+            await userManager.AccessFailedAsync(user);
+            return null;
+        }
+
+        await userManager.ResetAccessFailedCountAsync(user);
+        return user;
     }
 
-    public async Task<(string, string)> GrantUserAccess(User user)
+    public async Task<(string AccessToken, string RefreshToken)> GrantUserAccess(User user)
     {
-        // Reload user from database to ensure we have the latest role
-        var freshUser = await _userManager.FindByIdAsync(user.Id);
-        if (freshUser == null)
-            throw new InvalidOperationException("User not found.");
-
-        var accessToken = GenerateAccessToken(freshUser);
-        var refreshToken = await GenerateRefreshToken(freshUser);
-        return (accessToken, refreshToken.Token);
+        var refreshToken = AddRefreshToken(user.Id);
+        await context.SaveChangesAsync();
+        return (GenerateAccessToken(user), refreshToken);
     }
 
-    public async Task<(string, string)> ExtendUserAccess(User user, RefreshToken token)
+    /// <summary>
+    /// Exchanges a refresh token for a new pair. Each token works once, even when two requests arrive together.
+    /// </summary>
+    public async Task<(string AccessToken, string RefreshToken)?> RefreshUserAccess(string token)
     {
-        // Reload user from database to ensure we have the latest role
-        var freshUser = await _userManager.FindByIdAsync(user.Id);
-        if (freshUser == null)
-            throw new InvalidOperationException("User not found.");
+        var current = await FindRefreshToken(token);
+        if (current == null || current.IsExpired || current.User.IsBanned)
+            return null;
 
-        var accessToken = GenerateAccessToken(freshUser);
-        var refreshToken = await RotateRefreshToken(token);
-        return (accessToken, refreshToken.Token);
+        if (current.RevokedAt is { } revokedAt)
+        {
+            if (current.ReplacedByToken != null && DateTime.UtcNow - revokedAt > RefreshReuseGrace)
+                await RevokeAllRefreshTokens(current.UserId);
+            return null;
+        }
+
+        await using var transaction = await context.Database.BeginTransactionAsync();
+
+        var refreshToken = AddRefreshToken(current.UserId);
+        var now = DateTime.UtcNow;
+        var claimed = await context
+            .RefreshTokens!.Where(rt => rt.Id == current.Id && rt.RevokedAt == null)
+            .ExecuteUpdateAsync(set =>
+                set.SetProperty(rt => rt.RevokedAt, now)
+                    .SetProperty(rt => rt.ReplacedByToken, HashToken(refreshToken))
+                    .SetProperty(rt => rt.UpdatedAt, now)
+            );
+        if (claimed == 0)
+            return null;
+
+        await context.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return (GenerateAccessToken(current.User), refreshToken);
     }
 
-    public async Task<RefreshToken?> FindRefreshToken(string token)
+    /// <summary>
+    /// Revokes a refresh token. Returns false when it is unknown or no longer active.
+    /// </summary>
+    public async Task<bool> RevokeRefreshToken(string token)
     {
-        return await _context.RefreshTokens.Include(rt => rt.User).FirstOrDefaultAsync(rt => rt.Token == token);
+        var current = await FindRefreshToken(token);
+        if (current is not { IsActive: true })
+            return false;
+
+        current.RevokedAt = DateTime.UtcNow;
+        await context.SaveChangesAsync();
+        return true;
     }
 
-    public async Task RevokeRefreshToken(RefreshToken token)
+    public Task RevokeAllRefreshTokens(string userId)
     {
-        token.RevokedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync();
+        var now = DateTime.UtcNow;
+        return context
+            .RefreshTokens!.Where(rt => rt.UserId == userId && rt.RevokedAt == null)
+            .ExecuteUpdateAsync(set =>
+                set.SetProperty(rt => rt.RevokedAt, now).SetProperty(rt => rt.UpdatedAt, now)
+            );
+    }
+
+    private async Task<RefreshToken?> FindRefreshToken(string token)
+    {
+        // A stored hash is not a credential. Tokens issued before hashing are stored as they are until they expire.
+        if (string.IsNullOrEmpty(token) || token.StartsWith(TokenHashPrefix, StringComparison.Ordinal))
+            return null;
+
+        var hash = HashToken(token);
+        return await context
+            .RefreshTokens!.Include(rt => rt.User)
+            .FirstOrDefaultAsync(rt => rt.Token == hash || rt.Token == token);
     }
 }

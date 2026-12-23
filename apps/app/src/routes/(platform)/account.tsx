@@ -95,7 +95,7 @@ function ProfileSkeleton() {
 function Page() {
   const navigate = useNavigate();
   const { api } = useServer();
-  const { logout } = useAuth();
+  const { loginWithToken, logout } = useAuth();
   const [profile, setProfile] = useState<UserProfileResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -178,13 +178,14 @@ function Page() {
   const handleEmailSubmit = emailForm.handleSubmit(async (data) => {
     setIsChangingEmail(true);
     try {
-      await api.user.updateEmail({
+      const session = await api.user.updateEmail({
         newEmail: data.newEmail,
         password: data.password,
       });
-      toast.success("Email updated successfully. Please log in again.");
-      logout();
-      navigate({ to: "/auth" });
+      loginWithToken(session.accessToken, session.refreshToken);
+      toast.success("Email updated successfully");
+      emailForm.reset();
+      await fetchProfile();
     } catch {
       toast.error("Failed to update email. Check your password.");
     } finally {
@@ -195,10 +196,12 @@ function Page() {
   const handlePasswordSubmit = passwordForm.handleSubmit(async (data) => {
     setIsChangingPassword(true);
     try {
-      await api.user.updatePassword({
+      const session = await api.user.updatePassword({
         currentPassword: data.currentPassword,
         newPassword: data.newPassword,
       });
+      // Changing the password signs every other device out.
+      loginWithToken(session.accessToken, session.refreshToken);
       toast.success("Password updated successfully");
       passwordForm.reset();
     } catch {

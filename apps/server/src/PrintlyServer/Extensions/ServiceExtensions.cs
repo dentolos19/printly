@@ -1,15 +1,20 @@
-using System.Security.Cryptography;
-using System.Text;
+using System.Globalization;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using PrintlyServer.Controllers;
 using PrintlyServer.Data;
 using PrintlyServer.Data.Auth;
 using PrintlyServer.Data.Entities;
 using PrintlyServer.Providers;
+using PrintlyServer.Services;
 
 namespace PrintlyServer.Extensions;
 
@@ -41,15 +46,14 @@ public static class ServiceExtensions
         services.AddCors(options =>
         {
             options.AddPolicy(
-                "AllowAll",
+                AppExtensions.CorsPolicy,
                 policy =>
                 {
                     policy
-                        .WithOrigins(appUrl, "http://localhost:3000")
+                        .WithOrigins(appUrl)
                         .AllowAnyMethod()
                         .AllowAnyHeader()
-                        .AllowCredentials()
-                        .SetIsOriginAllowedToAllowWildcardSubdomains();
+                        .AllowCredentials();
                 }
             );
         });
@@ -60,12 +64,15 @@ public static class ServiceExtensions
     /// <summary>
     /// Setup SignalR for real-time communication with proper timeout configuration.
     /// </summary>
-    public static IServiceCollection SetupCommunications(this IServiceCollection services)
+    public static IServiceCollection SetupCommunications(
+        this IServiceCollection services,
+        IHostEnvironment environment
+    )
     {
         services.AddSignalR(options =>
         {
-            // Enable detailed errors in development for debugging
-            options.EnableDetailedErrors = true;
+            // Hub exceptions can hold internals, so only development sends them to the client
+            options.EnableDetailedErrors = environment.IsDevelopment();
 
             // Increase timeouts to prevent premature disconnections
             options.ClientTimeoutInterval = TimeSpan.FromSeconds(60);
@@ -85,12 +92,16 @@ public static class ServiceExtensions
     /// <summary>
     /// Setup authentication and authorization using JWT and Identity
     /// </summary>
-    public static IServiceCollection SetupAuth(this IServiceCollection services)
+    public static IServiceCollection SetupAuth(this IServiceCollection services, IHostEnvironment environment)
     {
         // Load environment variables
-        var secretKey = Environment.GetEnvironmentVariable("SECRET_KEY")!;
+        var secretKey = Environment.GetEnvironmentVariable("SECRET_KEY");
         var googleClientId = Environment.GetEnvironmentVariable("GOOGLE_CLIENT_ID")!;
         var googleClientSecret = Environment.GetEnvironmentVariable("GOOGLE_CLIENT_SECRET")!;
+
+        // Without a key, anyone could sign a token for any user
+        if (string.IsNullOrWhiteSpace(secretKey) && !environment.IsDevelopment())
+            throw new InvalidOperationException("SECRET_KEY is required.");
 
         services
             .AddAuthentication(options =>
@@ -107,6 +118,7 @@ public static class ServiceExtensions
                 options.SignInScheme = IdentityConstants.ExternalScheme;
                 options.CallbackPath = "/auth/google/callback";
                 options.CorrelationCookie.SameSite = SameSiteMode.Lax;
+                options.ClaimActions.MapJsonKey(AuthController.GoogleEmailVerifiedClaim, "email_verified");
             })
             .AddJwtBearer(options =>
             {
@@ -120,7 +132,8 @@ public static class ServiceExtensions
                     ValidateAudience = false,
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(SHA256.HashData(Encoding.UTF8.GetBytes(secretKey))),
+                    IssuerSigningKey = IdentityService.CreateSigningKey(secretKey),
+                    ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
                     NameClaimType = "sub", // Tell ASP.NET Core to use "sub" for user identity
                 };
 
@@ -137,6 +150,7 @@ public static class ServiceExtensions
                         }
                         return Task.CompletedTask;
                     },
+                    OnTokenValidated = ApplyCurrentUserAsync,
                 };
             });
 
@@ -152,6 +166,73 @@ public static class ServiceExtensions
             .AddDefaultTokenProviders();
 
         return services;
+    }
+
+    /// <summary>
+    /// A token lives for days, so bans, role changes, and new passwords have to apply from the database.
+    /// </summary>
+    private static async Task ApplyCurrentUserAsync(TokenValidatedContext context)
+    {
+        var userId = context.Principal?.GetUserId();
+        var database = context.HttpContext.RequestServices.GetRequiredService<DatabaseContext>();
+        var user = await database
+            .Users.Where(u => u.Id == userId)
+            .Select(u => new { u.IsBanned, u.Role, u.SecurityStamp })
+            .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
+        var stamp = context.Principal?.FindFirst(IdentityService.StampClaim)?.Value;
+
+        // Tokens issued before the stamp claim existed stay valid until they expire
+        if (user == null || user.IsBanned || (stamp != null && stamp != IdentityService.HashStamp(user.SecurityStamp)))
+        {
+            context.Fail("The session is no longer valid.");
+            return;
+        }
+
+        var identity = (ClaimsIdentity)context.Principal!.Identity!;
+        foreach (var claim in identity.FindAll(identity.RoleClaimType).ToList())
+            identity.RemoveClaim(claim);
+        identity.AddClaim(new Claim(identity.RoleClaimType, user.Role));
+    }
+
+    /// <summary>
+    /// Setup limits for sign-in and for the endpoints that cost money
+    /// </summary>
+    public static IServiceCollection SetupRateLimits(this IServiceCollection services)
+    {
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                    context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds)
+                        .ToString(CultureInfo.InvariantCulture);
+                const string message = "You are doing that too often. Please try again later.";
+                await context.HttpContext.Response.WriteAsJsonAsync(
+                    new { message, error = message },
+                    cancellationToken
+                );
+            };
+
+            foreach (var (policy, limit) in RateLimits.PerMinute)
+                options.AddPolicy(policy, context => Partition(context, policy, limit, TimeSpan.FromMinutes(1)));
+
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+            {
+                var policy = context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+                return policy != null && RateLimits.PerDay.TryGetValue(policy, out var limit)
+                    ? Partition(context, policy, limit, TimeSpan.FromDays(1))
+                    : RateLimitPartition.GetNoLimiter(string.Empty);
+            });
+        });
+
+        return services;
+
+        static RateLimitPartition<string> Partition(HttpContext context, string policy, int limit, TimeSpan window) =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                $"{policy}:{context.User.GetUserId() ?? context.Connection.RemoteIpAddress?.ToString()}",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = window }
+            );
     }
 
     /// <summary>

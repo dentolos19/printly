@@ -1,60 +1,22 @@
-using System.Net.Http.Headers;
-using System.Text;
-using System.Text.Json;
 using PrintlyServer.Data.Entities;
 
 namespace PrintlyServer.Services;
 
-public class GenerativeService : IDisposable
+public class GenerativeService(
+    OpenRouterClient openRouter,
+    StorageService storage,
+    ILogger<GenerativeService> logger
+)
 {
-    private readonly HttpClient _http;
-    private readonly StorageService _storage;
-    private readonly string _model;
-    private readonly string _imageModel;
-
-    public GenerativeService(IConfiguration configuration, StorageService storage)
-    {
-        _storage = storage;
-
-        // Load environment variables
-        var apiKey = configuration["OPENROUTER_API_KEY"]!;
-        var title = configuration["OPENROUTER_TITLE"] ?? "Printly";
-        var referer = configuration["OPENROUTER_REFERER"] ?? "https://dennise.me";
-        _model = configuration["OPENROUTER_MODEL"] ?? "openrouter/auto";
-        _imageModel = configuration["OPENROUTER_IMAGE_MODEL"] ?? "google/gemini-2.5-flash-image";
-
-        // Initialize HTTP client
-        _http = new HttpClient();
-        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-        _http.DefaultRequestHeaders.Add("X-OpenRouter-Title", title);
-        _http.DefaultRequestHeaders.Add("HTTP-Referer", referer);
-    }
-
-    public void Dispose()
-    {
-        _http?.Dispose();
-        GC.SuppressFinalize(this);
-    }
-
-    public async Task<string> GenerateTextAsync(string prompt)
-    {
-        var requestBody = new { model = _model, messages = new[] { new { role = "user", content = prompt } } };
-
-        var response = await _http.PostAsync(
-            "https://openrouter.ai/api/v1/chat/completions",
-            new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json")
+    public Task<string> GenerateTextAsync(string prompt) =>
+        openRouter.CompleteTextAsync(
+            new
+            {
+                model = openRouter.Model,
+                messages = new[] { new { role = "user", content = prompt } },
+                max_tokens = 2000,
+            }
         );
-
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException("Failed to generate text.");
-
-        var responseBody = await response.Content.ReadAsStringAsync();
-        var responseJson = JsonSerializer.Deserialize<JsonElement>(responseBody);
-
-        // Extract and return generated text
-        return responseJson.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString()
-            ?? string.Empty;
-    }
 
     public async Task<Asset> GenerateImageAsync(string prompt, string? style = null)
     {
@@ -62,33 +24,17 @@ public class GenerativeService : IDisposable
 
         var requestBody = new
         {
-            model = _imageModel,
+            model = openRouter.ImageModel,
             messages = new[] { new { role = "user", content = styledPrompt } },
             modalities = new[] { "image", "text" },
             stream = false,
         };
 
-        var response = await _http.PostAsync(
-            "https://openrouter.ai/api/v1/chat/completions",
-            new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json")
-        );
-
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException("Failed to generate text.");
-
-        var responseBody = await response.Content.ReadAsStringAsync();
-        var responseJson = JsonSerializer.Deserialize<JsonElement>(responseBody);
+        var message = await openRouter.CompleteAsync(requestBody);
 
         // Extract image URL from response
         var imageUrl =
-            responseJson
-                .GetProperty("choices")[0]
-                .GetProperty("message")
-                .GetProperty("images")[0]
-                .GetProperty("image_url")
-                .GetProperty("url")
-                .GetString()
-            ?? string.Empty;
+            message.GetProperty("images")[0].GetProperty("image_url").GetProperty("url").GetString() ?? string.Empty;
 
         // Convert base64 image to stream
         var imageText = imageUrl.Split(',')[1];
@@ -96,7 +42,7 @@ public class GenerativeService : IDisposable
         var imageStream = new MemoryStream(imageBytes);
 
         // Upload image to storage and return asset
-        var imageAsset = await _storage.UploadFileAsync(imageStream, prompt, AssetCategory.Generated);
+        var imageAsset = await storage.UploadFileAsync(imageStream, prompt, AssetCategory.Generated);
         return imageAsset;
     }
 
@@ -130,7 +76,7 @@ public class GenerativeService : IDisposable
 
         var requestBody = new
         {
-            model = _model,
+            model = openRouter.Model,
             messages = new object[]
             {
                 new { role = "system", content = systemInstruction },
@@ -147,22 +93,7 @@ public class GenerativeService : IDisposable
             max_tokens = 300,
         };
 
-        var response = await _http.PostAsync(
-            "https://openrouter.ai/api/v1/chat/completions",
-            new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json")
-        );
-
-        if (!response.IsSuccessStatusCode)
-        {
-            var errorContent = await response.Content.ReadAsStringAsync();
-            throw new InvalidOperationException($"Failed to generate caption: {errorContent}");
-        }
-
-        var responseBody = await response.Content.ReadAsStringAsync();
-        var responseJson = JsonSerializer.Deserialize<JsonElement>(responseBody);
-
-        return responseJson.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString()
-            ?? string.Empty;
+        return await openRouter.CompleteTextAsync(requestBody);
     }
 
     /// <summary>
@@ -182,7 +113,7 @@ public class GenerativeService : IDisposable
         catch (Exception ex)
         {
             // If conversion fails, try sending the original format
-            Console.WriteLine($"[GenerativeService] WAV conversion failed, trying original format: {ex.Message}");
+            logger.LogWarning(ex, "Converting a call recording to WAV failed, so its original format was sent");
             wavBytes = audioBytes;
         }
 
@@ -198,7 +129,7 @@ public class GenerativeService : IDisposable
         // Build the multimodal request with audio input for OpenRouter
         var requestBody = new
         {
-            model = _model,
+            model = openRouter.Model,
             messages = new object[]
             {
                 new
@@ -242,22 +173,7 @@ Format your response exactly like this:
             max_tokens = 4000,
         };
 
-        var response = await _http.PostAsync(
-            "https://openrouter.ai/api/v1/chat/completions",
-            new StringContent(System.Text.Json.JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json")
-        );
-
-        if (!response.IsSuccessStatusCode)
-        {
-            var errorBody = await response.Content.ReadAsStringAsync();
-            throw new InvalidOperationException($"Failed to generate call notes: {errorBody}");
-        }
-
-        var responseBody = await response.Content.ReadAsStringAsync();
-        var responseJson = System.Text.Json.JsonSerializer.Deserialize<JsonElement>(responseBody);
-        var fullResponse =
-            responseJson.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString()
-            ?? string.Empty;
+        var fullResponse = await openRouter.CompleteTextAsync(requestBody);
 
         // Parse the two sections from the response
         var transcript = "";

@@ -1,33 +1,71 @@
 import { jwtDecode } from "jwt-decode";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { API_URL } from "#/environment";
 import type { UserClaims } from "#/lib/types";
 
-const AuthContext = createContext<{
+type Tokens = {
+  accessToken: string;
+  refreshToken: string;
+};
+
+type AuthContextValue = {
   claims: UserClaims | null;
-  tokens: {
-    accessToken: string;
-    refreshToken: string;
-  } | null;
+  tokens: Tokens | null;
   isInitialized: boolean;
   login: (email: string, password: string) => Promise<void>;
   loginWithToken: (accessToken: string, refreshToken: string) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   refreshAccess: () => Promise<void>;
-  revokeAccess: () => Promise<void>;
-}>({
+};
+
+const AuthContext = createContext<AuthContextValue>({
   claims: null,
   tokens: null,
   isInitialized: false,
   login: async () => {},
   loginWithToken: () => {},
-  logout: () => {},
+  logout: async () => {},
   register: async () => {},
   refreshAccess: async () => {},
-  revokeAccess: async () => {},
 });
+
+const ROLE_CLAIM = "http://schemas.microsoft.com/ws/2008/06/identity/claims/role";
+const VALIDATION_INTERVAL = 5 * 60 * 1000;
+const REFRESH_AGE = 3.5 * 24 * 60 * 60; // Half of an access token's lifetime
+
+function decodeAccess(token: string): UserClaims & { exp: number; iat?: number } {
+  const data = jwtDecode<{ sub: string; email: string; exp: number; iat?: number; [ROLE_CLAIM]?: string }>(token);
+  return { id: data.sub, email: data.email, role: data[ROLE_CLAIM] ?? "User", exp: data.exp, iat: data.iat };
+}
+
+function isValid(token: string) {
+  try {
+    return decodeAccess(token).exp > Date.now() / 1000 + 10 * 60;
+  } catch {
+    return false;
+  }
+}
+
+function shouldRefresh(token: string) {
+  const { iat } = decodeAccess(token);
+  return iat !== undefined && Date.now() / 1000 - iat >= REFRESH_AGE;
+}
+
+function readStoredTokens(): Tokens | null {
+  const accessToken = localStorage.getItem("accessToken");
+  const refreshToken = localStorage.getItem("refreshToken");
+  return accessToken && refreshToken ? { accessToken, refreshToken } : null;
+}
+
+function post(endpoint: string, body: object) {
+  return fetch(`${API_URL}${endpoint}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
 
 export function useAuth() {
   return useContext(AuthContext);
@@ -44,316 +82,136 @@ export function LoggedOut({ children }: { children: React.ReactNode }) {
 }
 
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [refreshToken, setRefreshToken] = useState<string | null>(null);
-  const [claims, setClaims] = useState<UserClaims | null>(null);
+  const [tokens, setTokens] = useState<Tokens | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
 
-  const decodeAccess = (token: string): UserClaims => {
-    const data = jwtDecode<{
-      sub: string;
-      email: string;
-      role?: string;
-      "http://schemas.microsoft.com/ws/2008/06/identity/claims/role"?: string;
-      exp: number;
-    }>(token);
-    return {
-      id: data.sub,
-      email: data.email,
-      role: data.role || data["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"] || "user",
-    };
-  };
+  const claims = useMemo<UserClaims | null>(() => {
+    if (!tokens) return null;
+    const { id, email, role } = decodeAccess(tokens.accessToken);
+    return { id, email, role };
+  }, [tokens]);
 
-  const validateAccess = (token: string): boolean => {
-    try {
-      const decodedToken = jwtDecode<{ exp: number }>(token);
-      const currentTime = Math.floor(Date.now() / 1000);
-      return decodedToken.exp > currentTime + 60 * 10;
-    } catch {
-      return false;
-    }
-  };
-
-  const shouldRefresh = (token: string): boolean => {
-    try {
-      const decodedToken = jwtDecode<{ exp: number; iat: number }>(token);
-      const currentTime = Math.floor(Date.now() / 1000);
-      const tokenAge = currentTime - (decodedToken.iat || currentTime);
-
-      // Proactively refresh if access token is older than 3.5 days (halfway through 7-day lifetime)
-      return tokenAge >= 3.5 * 24 * 60 * 60;
-    } catch {
-      return false;
-    }
-  };
-
-  const login = async (email: string, password: string) => {
-    const response = await fetch(`${API_URL}/auth/login`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email, password }),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to login.");
-    }
-
-    const data = (await response.json()) as { accessToken: string; refreshToken: string };
-    const claims = decodeAccess(data.accessToken);
-
-    setAccessToken(data.accessToken);
-    setRefreshToken(data.refreshToken);
-    setClaims(claims);
-
-    localStorage.setItem("accessToken", data.accessToken);
-    localStorage.setItem("refreshToken", data.refreshToken);
-  };
-
-  const loginWithToken = (accessToken: string, refreshToken: string) => {
-    const claims = decodeAccess(accessToken);
-
-    setAccessToken(accessToken);
-    setRefreshToken(refreshToken);
-    setClaims(claims);
-
+  const startSession = useCallback(({ accessToken, refreshToken }: Tokens) => {
     localStorage.setItem("accessToken", accessToken);
     localStorage.setItem("refreshToken", refreshToken);
-  };
-
-  const logout = async () => {
-    if (refreshToken) {
-      try {
-        await fetch(`${API_URL}/auth/revoke`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ refreshToken: refreshToken }),
-        });
-      } catch {
-        console.error("Failed to revoke token.");
-      }
-    }
-
-    setAccessToken(null);
-    setRefreshToken(null);
-    setClaims(null);
-
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("refreshToken");
-  };
-
-  const register = async (name: string, email: string, password: string) => {
-    const response = await fetch(`${API_URL}/auth/register`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ name, email, password }),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to register.");
-    }
-  };
-
-  const refreshAccess = async () => {
-    if (!refreshToken) {
-      throw new Error("No refresh token available");
-    }
-
-    const response = await fetch(`${API_URL}/auth/refresh`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ refreshToken: refreshToken }),
-    });
-
-    if (!response.ok) {
-      logout();
-      throw new Error("Failed to refresh token.");
-    }
-
-    const data = (await response.json()) as { accessToken: string; refreshToken: string };
-    const claims = decodeAccess(data.accessToken);
-
-    setAccessToken(data.accessToken);
-    setRefreshToken(data.refreshToken);
-    setClaims(claims);
-
-    localStorage.setItem("accessToken", data.accessToken);
-    localStorage.setItem("refreshToken", data.refreshToken);
-  };
-
-  const revokeAccess = async () => {
-    if (!refreshToken) {
-      throw new Error("No refresh token available.");
-    }
-
-    const response = await fetch(`${API_URL}/auth/revoke`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ refreshToken: refreshToken }),
-    });
-
-    if (!response.ok) {
-      throw new Error("Token revocation failed");
-    }
-
-    setAccessToken(null);
-    setRefreshToken(null);
-    setClaims(null);
-
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("refreshToken");
-  };
-
-  useEffect(() => {
-    (async () => {
-      const storedToken = localStorage.getItem("accessToken");
-      const storedRefresh = localStorage.getItem("refreshToken");
-
-      if (storedToken && storedRefresh) {
-        // Check if access token is still valid
-        if (validateAccess(storedToken)) {
-          const claims = decodeAccess(storedToken);
-          setAccessToken(storedToken);
-          setRefreshToken(storedRefresh);
-          setClaims(claims);
-        } else {
-          // Try to refresh the access token
-          try {
-            const response = await fetch(`${API_URL}/auth/refresh`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({ refreshToken: storedRefresh }),
-            });
-
-            if (response.ok) {
-              const data = (await response.json()) as { accessToken: string; refreshToken: string };
-              const claims = decodeAccess(data.accessToken);
-
-              setAccessToken(data.accessToken);
-              setRefreshToken(data.refreshToken);
-              setClaims(claims);
-
-              localStorage.setItem("accessToken", data.accessToken);
-              localStorage.setItem("refreshToken", data.refreshToken);
-            } else {
-              // Logout if refresh fails
-              localStorage.removeItem("accessToken");
-              localStorage.removeItem("refreshToken");
-              setAccessToken(null);
-              setRefreshToken(null);
-              setClaims(null);
-            }
-          } catch {
-            console.error("Failed to refresh token.");
-
-            setAccessToken(null);
-            setRefreshToken(null);
-            setClaims(null);
-
-            localStorage.removeItem("accessToken");
-            localStorage.removeItem("refreshToken");
-          }
-        }
-      } else if (storedToken) {
-        if (validateAccess(storedToken)) {
-          const claims = decodeAccess(storedToken);
-          setAccessToken(storedToken);
-          setClaims(claims);
-        } else {
-          localStorage.removeItem("accessToken");
-        }
-      }
-
-      setIsInitialized(true);
-    })();
+    setTokens({ accessToken, refreshToken });
   }, []);
 
-  // Background validation timer - checks tokens every 5 minutes
-  useEffect(() => {
-    if (!accessToken || !refreshToken) {
-      return;
+  const endSession = useCallback(() => {
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("refreshToken");
+    setTokens(null);
+  }, []);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const response = await post("/auth/login", { email, password });
+      if (response.status === 429) {
+        throw new Error("Too many attempts. Please wait a minute and try again.");
+      }
+      if (!response.ok) {
+        throw new Error("Invalid email or password. Please try again.");
+      }
+      startSession(await response.json());
+    },
+    [startSession],
+  );
+
+  const loginWithToken = useCallback(
+    (accessToken: string, refreshToken: string) => startSession({ accessToken, refreshToken }),
+    [startSession],
+  );
+
+  const logout = useCallback(async () => {
+    const stored = readStoredTokens();
+    endSession();
+    if (stored) {
+      await post("/auth/revoke", { refreshToken: stored.refreshToken }).catch((error) => {
+        console.error("Failed to revoke the refresh token:", error);
+      });
     }
+  }, [endSession]);
 
-    let hasRunInitialValidation = false;
+  const register = useCallback(async (name: string, email: string, password: string) => {
+    const response = await post("/auth/register", { name, email, password });
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as { message?: string } | null;
+      throw new Error(body?.message ?? "Failed to create your account. Please try again.");
+    }
+  }, []);
 
-    const validateAndRefresh = () => {
-      (async () => {
-        try {
-          // Verify user still exists in database
-          const verifyResponse = await fetch(`${API_URL}/auth/verify`, {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${accessToken}`,
-            },
-          });
-
-          if (!verifyResponse.ok) {
-            console.error("User verification failed");
-            logout();
-            return;
-          }
-
-          // Check if access token should be proactively refreshed (older than 3.5 days)
-          if (shouldRefresh(accessToken)) {
-            console.log("Proactively refreshing tokens");
-            refreshAccess().catch((error) => {
-              console.error("Failed to refresh tokens:", error);
-              // Only logout if it's actually an auth error, not a network error
-              if (error.message?.includes("Failed to refresh")) {
-                logout();
-              }
-            });
-          }
-        } catch (error) {
-          console.error("Token validation error:", error);
-          // Don't logout on network errors, will retry in next interval
+  // A refresh token works once, so only one tab may use it. The others take the tokens that tab stored.
+  const refreshAccess = useCallback(
+    () =>
+      navigator.locks.request("printly-refresh", async () => {
+        const stored = readStoredTokens();
+        if (!stored) {
+          setTokens(null);
+          throw new Error("No refresh token available.");
         }
-      })();
+
+        if (tokens && stored.accessToken !== tokens.accessToken && isValid(stored.accessToken)) {
+          setTokens(stored);
+          return;
+        }
+
+        const response = await post("/auth/refresh", { refreshToken: stored.refreshToken });
+        if (response.status === 401) {
+          endSession();
+        }
+        if (!response.ok) {
+          throw new Error("Failed to refresh the session.");
+        }
+        startSession(await response.json());
+      }),
+    [tokens, startSession, endSession],
+  );
+
+  useEffect(() => {
+    const stored = readStoredTokens();
+    if (stored && isValid(stored.accessToken)) {
+      setTokens(stored);
+      setIsInitialized(true);
+    } else if (stored) {
+      refreshAccess()
+        .catch((error) => console.error("Failed to restore the session:", error))
+        .finally(() => setIsInitialized(true));
+    } else {
+      setIsInitialized(true);
+    }
+    // Restores the session once; later refreshes have their own triggers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Ends the session soon after the account is deleted or banned, and renews the tokens before they expire.
+  useEffect(() => {
+    if (!tokens) return;
+
+    const validate = async () => {
+      try {
+        const response = await fetch(`${API_URL}/auth/verify`, {
+          headers: { Authorization: `Bearer ${tokens.accessToken}` },
+        });
+        // Other failures mean the server is unreachable, so the next interval tries again.
+        if (response.status === 401 || (response.ok && shouldRefresh(tokens.accessToken))) {
+          await refreshAccess();
+        }
+      } catch (error) {
+        console.error("Failed to validate the session:", error);
+      }
     };
 
-    // Run validation immediately when user visits site (e.g., after page refresh)
-    // This ensures deleted users get logged out quickly
-    const immediateTimeout = setTimeout(() => {
-      if (!hasRunInitialValidation) {
-        hasRunInitialValidation = true;
-        validateAndRefresh();
-      }
-    }, 1000);
-
-    // Set up interval for periodic validation (every 5 minutes)
-    const interval = setInterval(validateAndRefresh, 5 * 60 * 1000);
-
+    const timeout = setTimeout(validate, 1000);
+    const interval = setInterval(validate, VALIDATION_INTERVAL);
     return () => {
-      clearTimeout(immediateTimeout);
+      clearTimeout(timeout);
       clearInterval(interval);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessToken, refreshToken]);
+  }, [tokens, refreshAccess]);
 
   return (
     <AuthContext.Provider
-      value={{
-        claims,
-        tokens: accessToken && refreshToken ? { accessToken: accessToken, refreshToken: refreshToken } : null,
-        isInitialized,
-        login,
-        loginWithToken,
-        logout,
-        register,
-        refreshAccess,
-        revokeAccess,
-      }}
+      value={{ claims, tokens, isInitialized, login, loginWithToken, logout, register, refreshAccess }}
     >
       {children}
     </AuthContext.Provider>

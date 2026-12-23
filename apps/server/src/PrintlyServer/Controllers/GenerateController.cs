@@ -1,10 +1,13 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using PrintlyServer.Controllers.Dtos;
 using PrintlyServer.Data;
 using PrintlyServer.Data.Auth;
+using PrintlyServer.Extensions;
 using PrintlyServer.Services;
 
 namespace PrintlyServer.Controllers;
@@ -15,14 +18,18 @@ public class GenerateController(
     DatabaseContext context,
     StorageService storageService,
     GenerativeService generativeService,
-    CopyrightService copyrightService
+    CopyrightService copyrightService,
+    ILogger<GenerateController> logger
 ) : BaseController(context)
 {
+    private const int MaxPromptLength = 4000;
+
     public record GeneratedImageResponse(Guid Id, string Prompt, string? Style, string Type, DateTime CreatedAt);
 
     [HttpGet]
     [Route("text")]
-    public async Task<IActionResult> GenerateText([FromQuery] string prompt)
+    [EnableRateLimiting(RateLimits.Text)]
+    public async Task<IActionResult> GenerateText([FromQuery][Required][StringLength(MaxPromptLength)] string prompt)
     {
         var text = await generativeService.GenerateTextAsync(prompt);
         return Ok(text);
@@ -30,7 +37,11 @@ public class GenerateController(
 
     [HttpGet]
     [Route("image")]
-    public async Task<IActionResult> GenerateImage([FromQuery] string prompt, [FromQuery] string? style = null)
+    [EnableRateLimiting(RateLimits.Image)]
+    public async Task<IActionResult> GenerateImage(
+        [FromQuery][Required][StringLength(MaxPromptLength)] string prompt,
+        [FromQuery][StringLength(100)] string? style = null
+    )
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
@@ -67,7 +78,7 @@ public class GenerateController(
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[GenerateController] Post-generation copyright check failed: {ex.Message}");
+            logger.LogError(ex, "The copyright check failed for generated asset {AssetId}", asset.Id);
         }
 
         Response.Headers.Append("X-Asset-Id", asset.Id.ToString());
@@ -79,10 +90,13 @@ public class GenerateController(
         if (promptCheck.HasViolation)
         {
             Response.Headers.Append("X-Prompt-Rewritten", "true");
-            Response.Headers.Append("X-Rewritten-Prompt", effectivePrompt);
+            // Headers only carry ASCII, and a prompt can hold anything
+            Response.Headers.Append("X-Rewritten-Prompt", Uri.EscapeDataString(effectivePrompt));
             Response.Headers.Append(
                 "X-Rewrite-Explanation",
-                promptCheck.Explanation ?? "Prompt was modified to avoid copyrighted material."
+                Uri.EscapeDataString(
+                    promptCheck.Explanation ?? "Prompt was modified to avoid copyrighted material."
+                )
             );
         }
 
@@ -92,6 +106,7 @@ public class GenerateController(
 
     [HttpPost]
     [Route("check-prompt")]
+    [EnableRateLimiting(RateLimits.Text)]
     public async Task<IActionResult> CheckPrompt([FromBody] CheckPromptRequest request)
     {
         var result = await copyrightService.CheckAndRewritePromptAsync(request.Prompt);
@@ -105,7 +120,7 @@ public class GenerateController(
         );
     }
 
-    public record CheckPromptRequest(string Prompt);
+    public record CheckPromptRequest([Required][StringLength(MaxPromptLength)] string Prompt);
 
     [HttpGet]
     [Route("images")]

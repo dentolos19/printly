@@ -68,11 +68,8 @@ function RegistrationPage() {
       await auth.register(data.name, data.email, data.password);
       toast.success("Account created successfully! Please log in.");
       navigate({ to: "/auth" });
-    } catch {
-      toast.error("Registration failed. Email may already be in use.");
-      form.setError("root", {
-        message: "Failed to create account",
-      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to create your account. Please try again.");
     } finally {
       setIsLoading(false);
     }

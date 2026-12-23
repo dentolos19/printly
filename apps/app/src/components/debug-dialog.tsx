@@ -23,8 +23,8 @@ export default function DebugDialog() {
   const [isTogglingRole, setIsTogglingRole] = useState(false);
   const [isRefreshingToken, setIsRefreshingToken] = useState(false);
 
-  // Visible to anyone in development; in production, restricted to admins.
-  if (process.env.NODE_ENV === "production" && claims?.role?.toLowerCase() !== "admin") {
+  // The server only switches roles in development.
+  if (!import.meta.env.DEV) {
     return null;
   }
 
@@ -159,8 +159,7 @@ export default function DebugDialog() {
 
           <div className="rounded-md border border-yellow-200 bg-yellow-50 p-3 dark:border-yellow-900 dark:bg-yellow-950/20">
             <p className="text-xs text-yellow-800 dark:text-yellow-200">
-              <strong>Note:</strong> These tools are available to everyone in development. In production, they are
-              restricted to admin accounts.
+              <strong>Note:</strong> These tools are only available in development.
             </p>
           </div>
         </div>

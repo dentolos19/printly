@@ -42,11 +42,8 @@ function LoginPage() {
       await auth.login(data.email, data.password);
       toast.success("Welcome back! Logging you in...");
       navigate({ to: "/dashboard" });
-    } catch {
-      toast.error("Invalid email or password. Please try again.");
-      form.setError("root", {
-        message: "Invalid credentials",
-      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to sign in. Please try again.");
     } finally {
       setIsLoading(false);
     }

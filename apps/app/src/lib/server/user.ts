@@ -1,5 +1,7 @@
 import type { ServerFetch } from "#/lib/types";
 
+import type { AuthResponse } from "./auth";
+
 export type UserProfileResponse = {
   id: string;
   email: string;
@@ -82,7 +84,7 @@ export default function initUserController(fetch: ServerFetch) {
       return response.json();
     },
 
-    updateEmail: async (body: UpdateEmailDto): Promise<void> => {
+    updateEmail: async (body: UpdateEmailDto): Promise<AuthResponse> => {
       const response = await fetch("/user/email", {
         method: "PUT",
         headers: {
@@ -94,9 +96,11 @@ export default function initUserController(fetch: ServerFetch) {
       if (!response.ok) {
         throw new Error("Failed to update email");
       }
+
+      return response.json();
     },
 
-    updatePassword: async (body: UpdatePasswordDto): Promise<void> => {
+    updatePassword: async (body: UpdatePasswordDto): Promise<AuthResponse> => {
       const response = await fetch("/user/password", {
         method: "PUT",
         headers: {
@@ -108,6 +112,8 @@ export default function initUserController(fetch: ServerFetch) {
       if (!response.ok) {
         throw new Error("Failed to update password");
       }
+
+      return response.json();
     },
 
     getPublicProfile: async (userId: string): Promise<PublicUserProfileResponse> => {

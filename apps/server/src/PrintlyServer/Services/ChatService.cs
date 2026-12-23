@@ -1,6 +1,3 @@
-using System.Collections.Concurrent;
-using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PrintlyServer.Data;
@@ -8,35 +5,26 @@ using PrintlyServer.Data.Entities;
 
 namespace PrintlyServer.Services;
 
-public class ChatService : IDisposable
+public class ChatService(
+    OpenRouterClient openRouter,
+    ILogger<ChatService> logger,
+    DatabaseContext context,
+    INotificationService notificationService
+)
 {
-    private readonly HttpClient _http;
-    private readonly ILogger<ChatService> _logger;
-    private readonly DatabaseContext _context;
-    private readonly INotificationService _notificationService;
-
-    // Rate limiting: Track last request time per user
-    private static readonly ConcurrentDictionary<string, DateTime> _lastRequestTime = new();
-    private static readonly ConcurrentDictionary<string, int> _requestCountPerMinute = new();
-    private static readonly ConcurrentDictionary<string, DateTime> _minuteWindowStart = new();
-
-    // Configuration constants - SAFETY MEASURES
-    private const int MaxRequestsPerMinute = 10; // Max 10 requests per minute per user
-    private const int CooldownSeconds = 3; // Minimum 3 seconds between requests
     private const int MaxConversationHistory = 10; // Max messages to keep in context
+    private const int MaxHistoryLength = 4000; // Max characters to keep of each message in context
     private const int MaxTokens = 1500; // Max tokens per response (increased for tool calling)
-    private const int RequestTimeoutSeconds = 30; // Request timeout
     private const int MaxToolCallRoundTrips = 3; // Max tool call round trips to prevent infinite loops
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
 
-    // supported ai models - users can choose from these options
+    // Models that users can choose besides the configured default
     private static readonly HashSet<string> SupportedModels =
     [
         "google/gemini-2.5-flash", // Fast and efficient
         "openai/gpt-4o", // Advanced reasoning
         "meta-llama/llama-3.1-70b-instruct", // Open source option
     ];
-
-    private readonly string _defaultModel;
 
     // system prompt that defines the chatbot's behavior
     private static readonly string SystemPrompt = """
@@ -167,41 +155,6 @@ public class ChatService : IDisposable
         The message should feel like it was written by the user themselves, not a robotic summary. Write it in first person from the user's perspective since it will appear as their message in the support chat. Keep it between 3-6 sentences, enough to give the support team full context.
         """;
 
-    public ChatService(
-        IConfiguration configuration,
-        ILogger<ChatService> logger,
-        DatabaseContext context,
-        INotificationService notificationService
-    )
-    {
-        _logger = logger;
-        _context = context;
-        _notificationService = notificationService;
-
-        var apiKey = configuration["OPENROUTER_API_KEY"];
-        var title = configuration["OPENROUTER_TITLE"] ?? "Printly";
-        var referer = configuration["OPENROUTER_REFERER"] ?? "https://dennise.me";
-        var modelFromConfig = configuration["OPENROUTER_MODEL"];
-
-        if (string.IsNullOrEmpty(apiKey))
-        {
-            throw new InvalidOperationException("OPENROUTER_API_KEY is not configured");
-        }
-
-        _defaultModel = modelFromConfig ?? "openrouter/auto";
-
-        // If OPENROUTER_MODEL is set and not already in the supported set, add it
-        if (modelFromConfig != null && !SupportedModels.Contains(modelFromConfig))
-        {
-            SupportedModels.Add(modelFromConfig);
-        }
-
-        _http = new HttpClient { Timeout = TimeSpan.FromSeconds(RequestTimeoutSeconds) };
-        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-        _http.DefaultRequestHeaders.Add("X-OpenRouter-Title", title);
-        _http.DefaultRequestHeaders.Add("HTTP-Referer", referer);
-    }
-
     /// <summary>
     /// Get tool definitions for OpenRouter function calling (OpenAI format)
     /// </summary>
@@ -303,7 +256,7 @@ public class ChatService : IDisposable
                 case "list_recent_orders":
                     return await ExecuteListRecentOrdersAsync(args, userId);
                 default:
-                    _logger.LogWarning("Unknown tool called: {ToolName}", toolName);
+                    logger.LogWarning("Unknown tool called: {ToolName}", toolName);
                     return (
                         JsonSerializer.Serialize(new { success = false, error = $"Unknown tool: {toolName}" }),
                         null
@@ -312,7 +265,7 @@ public class ChatService : IDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error executing tool {ToolName} for user {UserId}", toolName, userId);
+            logger.LogError(ex, "Error executing tool {ToolName} for user {UserId}", toolName, userId);
             return (
                 JsonSerializer.Serialize(
                     new { success = false, error = "An error occurred while executing the action." }
@@ -342,7 +295,7 @@ public class ChatService : IDisposable
             _ => ConversationPriority.Normal,
         };
 
-        var user = await _context.Users.FindAsync(userId);
+        var user = await context.Users.FindAsync(userId);
         if (user is null)
         {
             return (JsonSerializer.Serialize(new { success = false, error = "User not found." }), null);
@@ -357,7 +310,7 @@ public class ChatService : IDisposable
             Status = ConversationStatus.Pending,
             Priority = priority,
         };
-        _context.Conversations.Add(conversation);
+        context.Conversations.Add(conversation);
 
         // Add the customer as participant
         var customerParticipant = new ConversationParticipant
@@ -366,9 +319,9 @@ public class ChatService : IDisposable
             UserId = userId,
             Role = ConversationParticipantRole.Member,
         };
-        _context.ConversationParticipants.Add(customerParticipant);
+        context.ConversationParticipants.Add(customerParticipant);
 
-        await _context.SaveChangesAsync();
+        await context.SaveChangesAsync();
 
         // Add the initial message
         if (!string.IsNullOrWhiteSpace(messageContent))
@@ -380,14 +333,14 @@ public class ChatService : IDisposable
                 Content = messageContent.Trim(),
                 IsRead = false,
             };
-            _context.ConversationMessages.Add(message);
+            context.ConversationMessages.Add(message);
             conversation.LastMessageAt = DateTime.UtcNow;
             conversation.UnreadCount = 1;
-            await _context.SaveChangesAsync();
+            await context.SaveChangesAsync();
         }
 
         // Notify admins
-        await _notificationService.NotifyAdminsAsync(
+        await notificationService.NotifyAdminsAsync(
             NotificationType.ConversationCreated,
             "New Support Conversation",
             $"{user.UserName ?? user.Email} started a conversation: {subject}",
@@ -400,7 +353,7 @@ public class ChatService : IDisposable
             }
         );
 
-        _logger.LogInformation(
+        logger.LogInformation(
             "Support ticket created via AI tool for user {UserId}: {ConversationId}",
             userId,
             conversation.Id
@@ -441,7 +394,7 @@ public class ChatService : IDisposable
             return (JsonSerializer.Serialize(new { success = false, error = "Invalid order ID format." }), null);
         }
 
-        var order = await _context
+        var order = await context
             .Orders.Include(o => o.Items)
             .FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == userId);
 
@@ -484,7 +437,7 @@ public class ChatService : IDisposable
         var count = args.TryGetProperty("count", out var c) ? c.GetInt32() : 5;
         count = Math.Clamp(count, 1, 10);
 
-        var orders = await _context
+        var orders = await context
             .Orders.Where(o => o.UserId == userId)
             .Include(o => o.Items)
             .OrderByDescending(o => o.CreatedAt)
@@ -525,79 +478,6 @@ public class ChatService : IDisposable
     }
 
     /// <summary>
-    /// Check if user is rate limited
-    /// </summary>
-    private static (bool isLimited, string reason) CheckRateLimit(string userId)
-    {
-        var now = DateTime.UtcNow;
-
-        // Check cooldown between requests
-        if (_lastRequestTime.TryGetValue(userId, out var lastTime))
-        {
-            var secondsSinceLastRequest = (now - lastTime).TotalSeconds;
-            if (secondsSinceLastRequest < CooldownSeconds)
-            {
-                return (
-                    true,
-                    $"Please wait {CooldownSeconds - (int)secondsSinceLastRequest} seconds before sending another message."
-                );
-            }
-        }
-
-        // Check requests per minute
-        if (_minuteWindowStart.TryGetValue(userId, out var windowStart))
-        {
-            if ((now - windowStart).TotalMinutes >= 1)
-            {
-                // Reset window
-                _minuteWindowStart[userId] = now;
-                _requestCountPerMinute[userId] = 0;
-            }
-            else if (_requestCountPerMinute.TryGetValue(userId, out var count) && count >= MaxRequestsPerMinute)
-            {
-                return (true, $"Rate limit reached. Please wait before sending more messages.");
-            }
-        }
-        else
-        {
-            _minuteWindowStart[userId] = now;
-            _requestCountPerMinute[userId] = 0;
-        }
-
-        return (false, string.Empty);
-    }
-
-    /// <summary>
-    /// Update rate limit tracking after successful request
-    /// </summary>
-    private static void UpdateRateLimit(string userId)
-    {
-        var now = DateTime.UtcNow;
-        _lastRequestTime[userId] = now;
-        _requestCountPerMinute.AddOrUpdate(userId, 1, (_, count) => count + 1);
-    }
-
-    /// <summary>
-    /// Make a request to the OpenRouter API and return the parsed response
-    /// </summary>
-    internal async Task<JsonElement> CallOpenRouterAsync(object requestBody)
-    {
-        var response = await _http.PostAsync(
-            "https://openrouter.ai/api/v1/chat/completions",
-            new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json")
-        );
-
-        if (!response.IsSuccessStatusCode)
-        {
-            var errorBody = await response.Content.ReadAsStringAsync();
-            throw new HttpRequestException($"OpenRouter API error: {response.StatusCode} - {errorBody}");
-        }
-
-        var responseBody = await response.Content.ReadAsStringAsync();
-        return JsonSerializer.Deserialize<JsonElement>(responseBody);
-    }
-
-    /// <summary>
     /// Send a message to the chatbot and get a response, with tool calling support
     /// </summary>
     public async Task<ChatbotResponse> SendMessageAsync(
@@ -623,25 +503,7 @@ public class ChatService : IDisposable
         }
 
         // Validate and set model
-        var selectedModel = string.IsNullOrWhiteSpace(model) ? _defaultModel : model;
-
-        if (!SupportedModels.Contains(selectedModel))
-        {
-            _logger.LogWarning("Invalid model requested: {Model}. Using default.", selectedModel);
-            selectedModel = _defaultModel;
-        }
-
-        // Check rate limit
-        var (isLimited, reason) = CheckRateLimit(userId);
-        if (isLimited)
-        {
-            return new ChatbotResponse
-            {
-                Success = false,
-                Error = reason,
-                IsRateLimited = true,
-            };
-        }
+        var selectedModel = model != null && SupportedModels.Contains(model) ? model : openRouter.Model;
 
         try
         {
@@ -651,11 +513,15 @@ public class ChatService : IDisposable
             // Add conversation history (limited to prevent token overflow)
             if (conversationHistory != null)
             {
-                var recentHistory = conversationHistory.TakeLast(MaxConversationHistory).ToList();
+                // The browser sends the history, so it may only speak as the user or the assistant
+                var recentHistory = conversationHistory
+                    .Where(msg => msg.Role is "user" or "assistant")
+                    .TakeLast(MaxConversationHistory);
 
                 foreach (var msg in recentHistory)
                 {
-                    messages.Add(new { role = msg.Role, content = msg.Content });
+                    var content = msg.Content[..Math.Min(msg.Content.Length, MaxHistoryLength)];
+                    messages.Add(new { role = msg.Role, content });
                 }
             }
 
@@ -677,17 +543,14 @@ public class ChatService : IDisposable
                     tools,
                 };
 
-                _logger.LogInformation(
+                logger.LogInformation(
                     "Sending chatbot request for user {UserId} with model {Model} (round {Round})",
                     userId,
                     selectedModel,
                     round
                 );
 
-                var responseJson = await CallOpenRouterAsync(requestBody);
-
-                var choice = responseJson.GetProperty("choices")[0];
-                var assistantMsg = choice.GetProperty("message");
+                var assistantMsg = await openRouter.CompleteAsync(requestBody, RequestTimeout);
 
                 // Check if the model wants to call tools
                 var hasToolCalls =
@@ -702,8 +565,7 @@ public class ChatService : IDisposable
                         ? contentEl.GetString() ?? string.Empty
                         : string.Empty;
 
-                    UpdateRateLimit(userId);
-                    _logger.LogInformation("Chatbot response sent for user {UserId}", userId);
+                    logger.LogInformation("Chatbot response sent for user {UserId}", userId);
 
                     return new ChatbotResponse
                     {
@@ -757,7 +619,7 @@ public class ChatService : IDisposable
                     var functionName = toolCall.GetProperty("function").GetProperty("name").GetString()!;
                     var functionArgs = toolCall.GetProperty("function").GetProperty("arguments").GetString()!;
 
-                    _logger.LogInformation("Executing tool {ToolName} for user {UserId}", functionName, userId);
+                    logger.LogInformation("Executing tool {ToolName} for user {UserId}", functionName, userId);
 
                     var (toolResult, action) = await ExecuteToolAsync(functionName, functionArgs, userId);
 
@@ -781,13 +643,11 @@ public class ChatService : IDisposable
             }
 
             // If we exhausted all rounds, extract whatever content we have
-            _logger.LogWarning(
+            logger.LogWarning(
                 "Tool call loop exhausted {MaxRounds} rounds for user {UserId}",
                 MaxToolCallRoundTrips,
                 userId
             );
-
-            UpdateRateLimit(userId);
 
             return new ChatbotResponse
             {
@@ -798,12 +658,12 @@ public class ChatService : IDisposable
         }
         catch (TaskCanceledException)
         {
-            _logger.LogWarning("Chatbot request timed out for user {UserId}", userId);
+            logger.LogWarning("Chatbot request timed out for user {UserId}", userId);
             return new ChatbotResponse { Success = false, Error = "Request timed out. Please try again." };
         }
         catch (HttpRequestException ex)
         {
-            _logger.LogError(ex, "Chatbot HTTP error for user {UserId}", userId);
+            logger.LogError(ex, "Chatbot HTTP error for user {UserId}", userId);
             return new ChatbotResponse
             {
                 Success = false,
@@ -812,7 +672,7 @@ public class ChatService : IDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Chatbot unexpected error for user {UserId}", userId);
+            logger.LogError(ex, "Chatbot unexpected error for user {UserId}", userId);
             return new ChatbotResponse
             {
                 Success = false,
@@ -882,7 +742,7 @@ public class ChatService : IDisposable
 
         var requestBody = new
         {
-            model = _defaultModel,
+            model = openRouter.Model,
             messages = new[]
             {
                 new { role = "system", content = systemPrompt },
@@ -892,24 +752,11 @@ public class ChatService : IDisposable
             temperature = 0.3,
         };
 
-        var responseJson = await CallOpenRouterAsync(requestBody);
-
-        var content =
-            responseJson.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "{}";
-
-        // Clean potential markdown fences from the response
-        content = content.Trim();
-        if (content.StartsWith("```json", StringComparison.Ordinal))
-            content = content[7..];
-        if (content.StartsWith("```", StringComparison.Ordinal))
-            content = content[3..];
-        if (content.EndsWith("```", StringComparison.Ordinal))
-            content = content[..^3];
-        content = content.Trim();
+        var content = await openRouter.CompleteTextAsync(requestBody, RequestTimeout);
 
         try
         {
-            var parsed = JsonSerializer.Deserialize<JsonElement>(content);
+            var parsed = OpenRouterClient.ParseJson(content);
             return new ConversationSummaryResult
             {
                 Summary = parsed.TryGetProperty("summary", out var s) ? s.GetString() ?? "" : "",
@@ -941,12 +788,6 @@ public class ChatService : IDisposable
             };
         }
     }
-
-    public void Dispose()
-    {
-        _http?.Dispose();
-        GC.SuppressFinalize(this);
-    }
 }
 
 public class SummaryMessage
@@ -976,7 +817,6 @@ public class ChatbotResponse
     public bool Success { get; set; }
     public string? Message { get; set; }
     public string? Error { get; set; }
-    public bool IsRateLimited { get; set; }
     public List<ToolAction>? Actions { get; set; }
 }
 

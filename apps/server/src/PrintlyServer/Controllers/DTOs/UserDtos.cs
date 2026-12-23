@@ -39,12 +39,12 @@ public record UpdateProfileDto(
     [StringLength(500)] string? Bio,
     Guid? AvatarId,
     [StringLength(100)] string? Location,
-    [Url] string? Website,
+    [Url][StringLength(200)] string? Website,
     DateOnly? DateOfBirth,
     bool? IsPrivate
 );
 
-public record UpdateEmailDto([Required][EmailAddress] string NewEmail, [Required] string Password);
+public record UpdateEmailDto([Required][EmailAddress][StringLength(256)] string NewEmail, [Required] string Password);
 
 public record UpdatePasswordDto(
     [Required] string CurrentPassword,

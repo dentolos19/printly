@@ -11,6 +11,8 @@ namespace PrintlyServer.Extensions;
 
 public static class AppExtensions
 {
+    public const string CorsPolicy = "App";
+
     /// <summary>
     /// Map SignalR hubs for real-time communication
     /// </summary>
@@ -52,7 +54,7 @@ public static class AppExtensions
     /// </summary>
     public static WebApplication SetupCors(this WebApplication app)
     {
-        app.UseCors("AllowAll");
+        app.UseCors(CorsPolicy);
         return app;
     }
 
@@ -62,15 +64,19 @@ public static class AppExtensions
     public static WebApplication SetupAuth(this WebApplication app)
     {
         app.UseAuthentication();
+        app.UseRateLimiter();
         app.UseAuthorization();
         return app;
     }
 
     /// <summary>
-    /// Setup Swagger documentation for the API
+    /// Setup Swagger documentation for the API, in development only
     /// </summary>
     public static WebApplication SetupDocumentation(this WebApplication app)
     {
+        if (!app.Environment.IsDevelopment())
+            return app;
+
         app.UseSwagger();
         app.UseSwaggerUI();
         return app;
@@ -83,6 +89,9 @@ public static class AppExtensions
     {
         if (!app.Environment.IsProduction())
             return app;
+
+        if (app.Configuration["SECRET_KEY"]!.Length < 32)
+            app.Logger.LogWarning("SECRET_KEY is shorter than 32 characters, which makes tokens easier to forge.");
 
         using var scope = app.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<DatabaseContext>().Database.MigrateAsync();

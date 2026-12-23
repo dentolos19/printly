@@ -6,12 +6,14 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.SetupProxy();
 builder.Services.SetupCors();
-builder.Services.SetupCommunications();
-builder.Services.SetupAuth();
+builder.Services.SetupCommunications(builder.Environment);
+builder.Services.SetupAuth(builder.Environment);
+builder.Services.SetupRateLimits();
 builder.Services.SetupDatabase();
 builder.Services.SetupRouting();
 builder.Services.SetupDocumentation();
 
+builder.Services.AddHttpClient<OpenRouterClient>(OpenRouterClient.Configure);
 builder.Services.AddScoped<IdentityService>();
 builder.Services.AddScoped<StorageService>();
 builder.Services.AddScoped<ModelDetectionService>();
