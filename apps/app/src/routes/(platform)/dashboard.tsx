@@ -23,6 +23,7 @@ import { Button } from "#/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
+import { formatCurrency } from "#/lib/currency";
 import { useServer } from "#/lib/providers/server";
 import type { Design } from "#/lib/server/design";
 import type { OrderSummaryResponse, UserOrderStatsResponse } from "#/lib/server/order";
@@ -134,13 +135,6 @@ function DashboardPage() {
     if (diffDays === 1) return "Yesterday";
     if (diffDays < 7) return `${diffDays} days ago`;
     return date.toLocaleDateString();
-  };
-
-  const formatCurrency = (amount: number): string => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(amount);
   };
 
   return (

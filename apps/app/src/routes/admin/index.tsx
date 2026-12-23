@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 
 import { Page, PageHeader } from "#/components/page";
@@ -32,6 +32,7 @@ import {
 import { ScrollArea } from "#/components/ui/scroll-area";
 import { Skeleton } from "#/components/ui/skeleton";
 import { Spinner } from "#/components/ui/spinner";
+import { formatCurrency } from "#/lib/currency";
 import { useServer } from "#/lib/providers/server";
 import type { AiSalesAnalysisResponse } from "#/lib/server/analysis";
 import type { AdminOrderStatsResponse, MonthlyRevenueData, OrderStatusData } from "#/lib/server/order";
@@ -58,14 +59,6 @@ const tooltip = {
   },
   itemStyle: { color: "var(--popover-foreground)" },
 };
-
-const formatCurrency = (value: number, digits = 2) =>
-  value.toLocaleString("en-US", {
-    currency: "USD",
-    maximumFractionDigits: digits,
-    minimumFractionDigits: digits,
-    style: "currency",
-  });
 
 const labelMonths = (data: MonthlyRevenueData[]) =>
   data.map((d) => ({
@@ -129,21 +122,20 @@ function OrdersChart({ data, loading }: { data: MonthlyRevenueData[]; loading: b
   return (
     <ChartCard description="Last 6 months" loading={loading} title="Monthly Orders">
       <ResponsiveContainer height={256} width="100%">
-        <LineChart data={labelMonths(data)} margin={{ bottom: 0, left: 0, right: 8, top: 8 }}>
+        <BarChart data={labelMonths(data)} margin={{ bottom: 0, left: 0, right: 8, top: 8 }}>
           <CartesianGrid stroke="var(--border)" vertical={false} />
           <XAxis dataKey="monthLabel" {...axis} />
           <YAxis allowDecimals={false} width={32} {...axis} />
-          <Tooltip {...tooltip} />
-          <Line
+          <Tooltip {...tooltip} cursor={{ fill: "var(--muted)" }} formatter={(value) => [Number(value), "Orders"]} />
+          <Bar
             dataKey="orderCount"
-            dot={{ fill: "var(--primary)" }}
+            fill="var(--primary)"
             isAnimationActive={false}
+            maxBarSize={48}
             name="Orders"
-            stroke="var(--primary)"
-            strokeWidth={2}
-            type="monotone"
+            radius={[4, 4, 0, 0]}
           />
-        </LineChart>
+        </BarChart>
       </ResponsiveContainer>
     </ChartCard>
   );
@@ -378,7 +370,8 @@ function AdminDashboardPage() {
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Orders</h2>
-        <StatGroup loading={loadingOrders} stats={orders} />
+        <StatGroup loading={loadingOrders} stats={orders.slice(0, 4)} />
+        <StatGroup loading={loadingOrders} stats={orders.slice(4)} />
       </section>
 
       <section className="flex flex-col gap-3">
