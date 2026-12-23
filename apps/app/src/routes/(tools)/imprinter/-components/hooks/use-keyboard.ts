@@ -30,38 +30,40 @@ export function useKeyboardShortcuts() {
       const isCtrlOrMeta = e.ctrlKey || e.metaKey;
       const isShift = e.shiftKey;
       const isAlt = e.altKey;
+      // Shift makes letters uppercase, and Option types symbols on a Mac
+      const key = isAlt && e.code.startsWith("Key") ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
 
       // Tool shortcuts with Alt modifier
       // Select: Alt+V
-      if (isAlt && e.key === "v") {
+      if (isAlt && key === "v") {
         e.preventDefault();
         setActiveTool("select");
         return;
       }
 
       // Move: Alt+M
-      if (isAlt && e.key === "m") {
+      if (isAlt && key === "m") {
         e.preventDefault();
         setActiveTool("move");
         return;
       }
 
       // Rotate: Alt+R
-      if (isAlt && e.key === "r") {
+      if (isAlt && key === "r") {
         e.preventDefault();
         setActiveTool("rotate");
         return;
       }
 
       // Scale: Alt+S
-      if (isAlt && e.key === "s") {
+      if (isAlt && key === "s") {
         e.preventDefault();
         setActiveTool("scale");
         return;
       }
 
       // Color Picker: Alt+C
-      if (isAlt && e.key === "c") {
+      if (isAlt && key === "c") {
         e.preventDefault();
         setActiveTool("color-picker");
         return;
@@ -69,28 +71,28 @@ export function useKeyboardShortcuts() {
 
       // Panel shortcuts with Alt modifier
       // Designs Panel: Alt+D
-      if (isAlt && e.key === "d") {
+      if (isAlt && key === "d") {
         e.preventDefault();
         setLeftPanelView("designs");
         return;
       }
 
       // Assets Panel: Alt+A
-      if (isAlt && e.key === "a") {
+      if (isAlt && key === "a") {
         e.preventDefault();
         setLeftPanelView("assets");
         return;
       }
 
       // Templates Panel: Alt+T
-      if (isAlt && e.key === "t") {
+      if (isAlt && key === "t") {
         e.preventDefault();
         setLeftPanelView("templates");
         return;
       }
 
       // Toggle Right Panel: Alt+P
-      if (isAlt && e.key === "p") {
+      if (isAlt && key === "p") {
         e.preventDefault();
         setRightPanelOpen(!rightPanelOpen);
         return;
@@ -126,21 +128,21 @@ export function useKeyboardShortcuts() {
       }
 
       // Save: Ctrl+S
-      if (isCtrlOrMeta && e.key === "s") {
+      if (isCtrlOrMeta && key === "s") {
         e.preventDefault();
         saveImprint();
         return;
       }
 
       // Undo: Ctrl+Z
-      if (isCtrlOrMeta && !isShift && e.key === "z") {
+      if (isCtrlOrMeta && !isShift && key === "z") {
         e.preventDefault();
         undo();
         return;
       }
 
       // Redo: Ctrl+Y or Ctrl+Shift+Z
-      if (isCtrlOrMeta && (e.key === "y" || (isShift && e.key === "z") || (isShift && e.key === "Z"))) {
+      if (isCtrlOrMeta && (key === "y" || (isShift && key === "z") || (isShift && e.key === "Z"))) {
         e.preventDefault();
         redo();
         return;
@@ -170,7 +172,7 @@ export function useKeyboardShortcuts() {
       }
 
       // Toggle Left Panel: Ctrl+B
-      if (isCtrlOrMeta && e.key === "b") {
+      if (isCtrlOrMeta && key === "b") {
         e.preventDefault();
         setLeftPanelView(leftPanelView ? null : "designs");
         return;

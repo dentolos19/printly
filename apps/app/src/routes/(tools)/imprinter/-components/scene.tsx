@@ -1,33 +1,12 @@
 import { Decal, Environment, OrbitControls, PerspectiveCamera, useGLTF, useTexture } from "@react-three/drei";
 import { Canvas, createPortal, useFrame, useThree } from "@react-three/fiber";
 import type { ErrorInfo, ReactNode } from "react";
-import {
-  Component,
-  createContext,
-  Suspense,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 import type { AppliedDesign, PrintAreaConfig } from "#/routes/(tools)/imprinter/-types";
 
 import { useImprinter } from "./hooks/use-imprinter";
-
-// Screenshot capture context
-type ScreenshotContextValue = {
-  captureScreenshot: () => Promise<Blob | null>;
-};
-
-const ScreenshotContext = createContext<ScreenshotContextValue | null>(null);
-
-export function useScreenshot() {
-  return useContext(ScreenshotContext);
-}
 
 // ============================================================================
 // Math & Transform Logic
@@ -489,7 +468,7 @@ function CanvasModel() {
 }
 
 // Screenshot capture component that registers the GL context
-function ScreenshotCapture({ onRegister }: { onRegister: (capture: () => Promise<Blob | null>) => void }) {
+function ScreenshotCapture() {
   const { gl, scene, camera } = useThree();
   const { registerCaptureFunction, registerHighResCaptureFunction } = useImprinter();
 
@@ -507,9 +486,8 @@ function ScreenshotCapture({ onRegister }: { onRegister: (capture: () => Promise
       });
     };
 
-    onRegister(captureFunction);
     registerCaptureFunction(captureFunction);
-  }, [gl, scene, camera, onRegister, registerCaptureFunction]);
+  }, [gl, scene, camera, registerCaptureFunction]);
 
   useEffect(() => {
     const highResCapture = async (width: number, height: number): Promise<Blob | null> => {
@@ -537,22 +515,8 @@ function ScreenshotCapture({ onRegister }: { onRegister: (capture: () => Promise
 }
 
 export function ImprinterScene() {
-  const captureRef = useRef<(() => Promise<Blob | null>) | null>(null);
   const { addImageToProduct, activePrintArea, activeTool } = useImprinter();
   const [isDragging, setIsDragging] = useState(false);
-
-  const handleRegisterCapture = useCallback((capture: () => Promise<Blob | null>) => {
-    captureRef.current = capture;
-  }, []);
-
-  const captureScreenshot = useCallback(async (): Promise<Blob | null> => {
-    if (captureRef.current) {
-      return captureRef.current();
-    }
-    return null;
-  }, []);
-
-  const contextValue = useMemo(() => ({ captureScreenshot }), [captureScreenshot]);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -583,44 +547,42 @@ export function ImprinterScene() {
   );
 
   return (
-    <ScreenshotContext.Provider value={contextValue}>
-      <div
-        className="relative h-full w-full"
-        onDragLeave={handleDragLeave}
-        onDragOver={handleDragOver}
-        onDrop={handleDrop}
-      >
-        {isDragging && (
-          <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/10">
-            <p className="text-lg font-medium text-primary">Drop image to apply as decal</p>
-          </div>
-        )}
-        {activeTool === "place" && (
-          <div className="pointer-events-none absolute top-3 left-1/2 z-40 -translate-x-1/2 rounded-md bg-black/70 px-3 py-1.5 text-sm text-white">
-            Click on the model to place a decal
-          </div>
-        )}
-        <Canvas gl={{ antialias: true, preserveDrawingBuffer: true }} shadows>
-          <ScreenshotCapture onRegister={handleRegisterCapture} />
-          <PerspectiveCamera fov={50} makeDefault position={[0, 0, 5]} />
-          <ambientLight intensity={0.6} />
-          <spotLight angle={0.3} castShadow intensity={1} penumbra={1} position={[5, 5, 5]} />
-          <spotLight angle={0.3} intensity={0.5} penumbra={1} position={[-5, 5, 5]} />
-          <directionalLight intensity={0.3} position={[0, 5, 0]} />
-          <Environment preset="studio" />
-          <Suspense fallback={null}>
-            <CanvasModel />
-          </Suspense>
-          <OrbitControls
-            enablePan={true}
-            enableRotate={true}
-            enableZoom={true}
-            maxDistance={50}
-            minDistance={0.5}
-            target={[0, 0, 0]}
-          />
-        </Canvas>
-      </div>
-    </ScreenshotContext.Provider>
+    <div
+      className="relative h-full w-full"
+      onDragLeave={handleDragLeave}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
+      {isDragging && (
+        <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/10">
+          <p className="text-lg font-medium text-primary">Drop image to apply as decal</p>
+        </div>
+      )}
+      {activeTool === "place" && (
+        <div className="pointer-events-none absolute top-3 left-1/2 z-40 -translate-x-1/2 rounded-md bg-black/70 px-3 py-1.5 text-sm text-white">
+          Click on the model to place a decal
+        </div>
+      )}
+      <Canvas gl={{ antialias: true, preserveDrawingBuffer: true }} shadows>
+        <ScreenshotCapture />
+        <PerspectiveCamera fov={50} makeDefault position={[0, 0, 5]} />
+        <ambientLight intensity={0.6} />
+        <spotLight angle={0.3} castShadow intensity={1} penumbra={1} position={[5, 5, 5]} />
+        <spotLight angle={0.3} intensity={0.5} penumbra={1} position={[-5, 5, 5]} />
+        <directionalLight intensity={0.3} position={[0, 5, 0]} />
+        <Environment preset="studio" />
+        <Suspense fallback={null}>
+          <CanvasModel />
+        </Suspense>
+        <OrbitControls
+          enablePan={true}
+          enableRotate={true}
+          enableZoom={true}
+          maxDistance={50}
+          minDistance={0.5}
+          target={[0, 0, 0]}
+        />
+      </Canvas>
+    </div>
   );
 }

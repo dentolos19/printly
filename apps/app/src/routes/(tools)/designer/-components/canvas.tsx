@@ -1,5 +1,5 @@
 import { Canvas } from "fabric";
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { cn } from "#/lib/utils";
 
@@ -24,24 +24,14 @@ export function DesignerCanvas({ className }: DesignerCanvasProps) {
     snappingEnabled,
     setSelectedObjects,
     saveHistory,
-    setLayers,
+    updateLayers,
   } = useDesigner();
 
-  const updateLayers = useCallback(() => {
-    if (!fabricRef.current) return;
-
-    const objects = fabricRef.current.getObjects();
-    const newLayers = objects.map((obj, index) => ({
-      id: (obj as typeof obj & { id?: string }).id || `layer-${index}`,
-      name: (obj as typeof obj & { name?: string }).name || `${obj.type} ${index + 1}`,
-      type: obj.type || "object",
-      visible: obj.visible !== false,
-      locked: !obj.selectable,
-      object: obj,
-    }));
-
-    setLayers(newLayers.reverse());
-  }, [setLayers]);
+  // The canvas listeners below are added once, so they reach the current callbacks through this
+  const callbacksRef = useRef({ saveHistory, updateLayers });
+  useEffect(() => {
+    callbacksRef.current = { saveHistory, updateLayers };
+  }, [saveHistory, updateLayers]);
 
   // Initialize canvas
   useEffect(() => {
@@ -73,25 +63,20 @@ export function DesignerCanvas({ className }: DesignerCanvasProps) {
 
     // Object modification events
     canvas.on("object:modified", () => {
-      saveHistory();
-      updateLayers();
+      callbacksRef.current.saveHistory();
     });
 
     canvas.on("object:added", () => {
-      updateLayers();
+      callbacksRef.current.updateLayers();
     });
 
     canvas.on("object:removed", () => {
-      updateLayers();
+      callbacksRef.current.updateLayers();
     });
 
     canvas.on("path:created", () => {
-      saveHistory();
-      updateLayers();
+      callbacksRef.current.saveHistory();
     });
-
-    // Initial history save
-    saveHistory();
 
     return () => {
       canvas.dispose();
@@ -173,8 +158,8 @@ export function DesignerCanvas({ className }: DesignerCanvasProps) {
         targetBounds.top + targetBounds.height,
       ];
 
-      const snapAnchorsX = [0, canvas.getWidth() / 2, canvas.getWidth()];
-      const snapAnchorsY = [0, canvas.getHeight() / 2, canvas.getHeight()];
+      const snapAnchorsX = [0, canvasSize.width / 2, canvasSize.width];
+      const snapAnchorsY = [0, canvasSize.height / 2, canvasSize.height];
 
       for (const other of canvas.getObjects()) {
         if (other === obj || other.visible === false) continue;
@@ -227,7 +212,7 @@ export function DesignerCanvas({ className }: DesignerCanvasProps) {
     return () => {
       canvas.off("object:moving", handleObjectMoving);
     };
-  }, [gridEnabled, gridSize, snappingEnabled]);
+  }, [canvasSize, gridEnabled, gridSize, snappingEnabled]);
 
   const gridBackground = gridEnabled
     ? {
@@ -241,13 +226,9 @@ export function DesignerCanvas({ className }: DesignerCanvasProps) {
 
   return (
     <CanvasContextMenu>
-      <div
-        className={cn("flex flex-1 items-center justify-center overflow-auto bg-muted/50", className)}
-        data-canvas-container
-        ref={containerRef}
-      >
+      <div className={cn("flex flex-1 overflow-auto bg-muted/50", className)} data-canvas-container ref={containerRef}>
         {/* Canvas container with drop shadow effect like in Mockly */}
-        <div className={"relative"}>
+        <div className={"relative m-auto shrink-0"}>
           {/* Shadow/reflection effect */}
           <div
             className={"absolute -bottom-4 left-1/2 -translate-x-1/2 transform"}

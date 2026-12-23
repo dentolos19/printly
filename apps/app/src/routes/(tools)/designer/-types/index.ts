@@ -98,13 +98,6 @@ export const BLEND_MODES: { value: BlendMode; label: string }[] = [
 // Design Persistence Types
 // ============================================================================
 
-export type DesignData = {
-  version: string;
-  canvasSize: CanvasSize;
-  backgroundColor: string;
-  objects: object[];
-};
-
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 export type SaveDesignOptions = {
@@ -160,7 +153,7 @@ export type DesignerContextValue = {
   selectedObjects: FabricObject[];
   setSelectedObjects: (objects: FabricObject[]) => void;
   layers: LayerItem[];
-  setLayers: (layers: LayerItem[]) => void;
+  updateLayers: () => void;
   renameLayer: (layerId: string, name: string) => void;
   activeTool: ToolType;
   setActiveTool: (tool: ToolType) => void;
@@ -192,7 +185,6 @@ export type DesignerContextValue = {
   lastSavedAt: Date | null;
   isDirty: boolean;
   saveDesign: (options?: SaveDesignOptions) => Promise<string | null>;
-  loadDesign: (id: string) => Promise<void>;
   triggerAutoSave: () => void;
 
   // Object actions

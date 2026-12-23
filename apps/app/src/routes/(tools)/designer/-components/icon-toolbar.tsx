@@ -97,6 +97,8 @@ export function IconToolbar({ className }: IconToolbarProps) {
       <Tooltip key={tool.id}>
         <TooltipTrigger asChild>
           <Button
+            aria-label={tool.label}
+            aria-pressed={isActive}
             className={cn("h-10 w-10", isActive && "bg-accent")}
             onClick={() => handleToolClick(tool.id)}
             size={"icon"}

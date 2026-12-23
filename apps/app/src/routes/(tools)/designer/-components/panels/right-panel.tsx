@@ -1,4 +1,4 @@
-import type { FabricObject } from "fabric";
+import { FabricImage, type FabricObject, FabricText, filters as imageFilters, Rect } from "fabric";
 import {
   AlertTriangle,
   AlignCenter,
@@ -257,7 +257,7 @@ export function RightPanel({ className }: RightPanelProps) {
 // ============================================================================
 
 function LayersSection() {
-  const { canvas, layers, selectedObjects, saveHistory, setLayers, renameLayer, deleteSelected } = useDesigner();
+  const { canvas, layers, selectedObjects, saveHistory, renameLayer, deleteSelected } = useDesigner();
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [editingLayerId, setEditingLayerId] = useState<string | null>(null);
@@ -389,11 +389,6 @@ function LayersSection() {
     const insertIndex = Math.min(toCanvasIndex, objectsAfterRemoval.length);
     canvas.insertAt(insertIndex, draggedObject);
     canvas.renderAll();
-
-    const newLayers = [...layers];
-    const [movedLayer] = newLayers.splice(draggedIndex, 1);
-    newLayers.splice(dropIndex, 0, movedLayer);
-    setLayers(newLayers);
 
     saveHistory();
     handleDragEnd();
@@ -636,18 +631,17 @@ function PropertiesSection() {
     };
 
     // Add text-specific properties
-    if (obj.type === "text" || obj.type === "i-text" || obj.type === "textbox") {
-      const textObj = obj as unknown as Record<string, unknown>;
+    if (obj instanceof FabricText) {
       baseProps.fill = (obj.fill as string) || "#000000";
-      baseProps.fontFamily = (textObj.fontFamily as string) || "Inter";
-      baseProps.fontSize = (textObj.fontSize as number) || 48;
-      baseProps.fontWeight = (textObj.fontWeight as string | number) || "400";
-      baseProps.textAlign = (textObj.textAlign as string) || "left";
-      baseProps.lineHeight = (textObj.lineHeight as number) || 1.16;
-      baseProps.charSpacing = (textObj.charSpacing as number) || 0;
-      baseProps.fontStyle = (textObj.fontStyle as string) || "normal";
-      baseProps.underline = (textObj.underline as boolean) || false;
-      baseProps.linethrough = (textObj.linethrough as boolean) || false;
+      baseProps.fontFamily = obj.fontFamily || "Inter";
+      baseProps.fontSize = obj.fontSize || 48;
+      baseProps.fontWeight = obj.fontWeight || "400";
+      baseProps.textAlign = obj.textAlign || "left";
+      baseProps.lineHeight = obj.lineHeight || 1.16;
+      baseProps.charSpacing = obj.charSpacing || 0;
+      baseProps.fontStyle = obj.fontStyle || "normal";
+      baseProps.underline = obj.underline || false;
+      baseProps.linethrough = obj.linethrough || false;
     }
 
     // Add shape-specific properties
@@ -656,10 +650,9 @@ function PropertiesSection() {
       baseProps.stroke = (obj.stroke as string) || "#1d4ed8";
       baseProps.strokeWidth = (obj.strokeWidth as number) || 2;
       baseProps.strokeDashArray = (obj.strokeDashArray as number[]) || [];
-      if (obj.type === "rect") {
-        const rectObj = obj as unknown as Record<string, unknown>;
-        baseProps.rx = (rectObj.rx as number) || 0;
-        baseProps.ry = (rectObj.ry as number) || 0;
+      if (obj instanceof Rect) {
+        baseProps.rx = obj.rx || 0;
+        baseProps.ry = obj.ry || 0;
       }
     }
 
@@ -1221,112 +1214,56 @@ function PropertiesSection() {
 // Adjustments Section
 // ============================================================================
 
-type ImageFilters = {
-  brightness: number;
-  contrast: number;
-  saturation: number;
-  blur: number;
-  hue: number;
-  grayscale: boolean;
-};
+const NO_ADJUSTMENTS = { brightness: 0, contrast: 0, saturation: 0, blur: 0, hue: 0, grayscale: false };
+
+type ImageAdjustments = typeof NO_ADJUSTMENTS;
+
+function toFilters(adjustments: ImageAdjustments) {
+  const { brightness, contrast, saturation, blur, hue, grayscale } = adjustments;
+  return [
+    brightness !== 0 && new imageFilters.Brightness({ brightness: brightness / 100 }),
+    contrast !== 0 && new imageFilters.Contrast({ contrast: contrast / 100 }),
+    saturation !== 0 && new imageFilters.Saturation({ saturation: saturation / 100 }),
+    blur !== 0 && new imageFilters.Blur({ blur }),
+    // Fabric counts half turns
+    hue !== 0 && new imageFilters.HueRotation({ rotation: hue / 180 }),
+    grayscale && new imageFilters.Grayscale(),
+  ].filter((filter) => filter !== false);
+}
+
+function toAdjustments(image: FabricImage): ImageAdjustments {
+  const adjustments = { ...NO_ADJUSTMENTS };
+  for (const filter of image.filters) {
+    if (filter instanceof imageFilters.Brightness) adjustments.brightness = Math.round(filter.brightness * 100);
+    else if (filter instanceof imageFilters.Contrast) adjustments.contrast = Math.round(filter.contrast * 100);
+    else if (filter instanceof imageFilters.Saturation) adjustments.saturation = Math.round(filter.saturation * 100);
+    else if (filter instanceof imageFilters.Blur) adjustments.blur = filter.blur;
+    else if (filter instanceof imageFilters.HueRotation) adjustments.hue = Math.round(filter.rotation * 180);
+    else if (filter instanceof imageFilters.Grayscale) adjustments.grayscale = true;
+  }
+  return adjustments;
+}
 
 function AdjustmentsSection() {
   const { canvas, selectedObjects, saveHistory } = useDesigner();
   const selectedObject = selectedObjects[0] as FabricObject | undefined;
-  const [filters, setFilters] = useState<ImageFilters>({
-    brightness: 0,
-    contrast: 0,
-    saturation: 0,
-    blur: 0,
-    hue: 0,
-    grayscale: false,
-  });
+  const [filters, setFilters] = useState(NO_ADJUSTMENTS);
 
   useEffect(() => {
-    if (!selectedObject || selectedObject.type !== "image") {
-      return;
-    }
+    if (selectedObject instanceof FabricImage) setFilters(toAdjustments(selectedObject));
+  }, [selectedObject]);
 
-    // Read current filters from the image object
-    const imageObj = selectedObject as unknown as Record<string, unknown>;
-    const imageFilters = (imageObj.filters as unknown[]) || [];
-    const newFilters = { ...filters };
+  function applyAdjustments(adjustments: ImageAdjustments) {
+    if (!(selectedObject instanceof FabricImage)) return;
 
-    imageFilters.forEach((filter: unknown) => {
-      if (!filter || typeof filter !== "object") return;
-      const filterObj = filter as {
-        type?: string;
-        brightness?: number;
-        contrast?: number;
-        saturation?: number;
-        blur?: number;
-        rotation?: number;
-      };
-
-      if (filterObj.type === "Brightness" && filterObj.brightness !== undefined) {
-        newFilters.brightness = Math.round(filterObj.brightness * 100);
-      } else if (filterObj.type === "Contrast" && filterObj.contrast !== undefined) {
-        newFilters.contrast = Math.round(filterObj.contrast * 100);
-      } else if (filterObj.type === "Saturation" && filterObj.saturation !== undefined) {
-        newFilters.saturation = Math.round(filterObj.saturation * 100);
-      } else if (filterObj.type === "Blur" && filterObj.blur !== undefined) {
-        newFilters.blur = filterObj.blur;
-      } else if (filterObj.type === "HueRotation" && filterObj.rotation !== undefined) {
-        newFilters.hue = Math.round(filterObj.rotation * (180 / Math.PI));
-      } else if (filterObj.type === "Grayscale") {
-        newFilters.grayscale = true;
-      }
-    });
-
-    setFilters(newFilters);
-  }, [selectedObject, filters]);
-
-  function applyFilter(filterType: string, value: unknown) {
-    if (!canvas || !selectedObject || selectedObject.type !== "image") return;
-
-    const { filters: Filters } = require("fabric");
-    const imgObj = selectedObject as unknown as Record<string, unknown>;
-    const currentFilters = (imgObj.filters as unknown[]) || [];
-
-    // Remove existing filter of this type
-    const otherFilters = currentFilters.filter((f: unknown) => {
-      if (!f || typeof f !== "object") return true;
-      return (f as { type?: string }).type !== filterType;
-    });
-
-    // Add new filter if value is not default
-    if (filterType === "Brightness" && value !== 0) {
-      otherFilters.push(new Filters.Brightness({ brightness: (value as number) / 100 }));
-    } else if (filterType === "Contrast" && value !== 0) {
-      otherFilters.push(new Filters.Contrast({ contrast: (value as number) / 100 }));
-    } else if (filterType === "Saturation" && value !== 0) {
-      otherFilters.push(new Filters.Saturation({ saturation: (value as number) / 100 }));
-    } else if (filterType === "Blur" && value !== 0) {
-      otherFilters.push(new Filters.Blur({ blur: value as number }));
-    } else if (filterType === "HueRotation" && value !== 0) {
-      otherFilters.push(new Filters.HueRotation({ rotation: ((value as number) * Math.PI) / 180 }));
-    } else if (filterType === "Grayscale" && value === true) {
-      otherFilters.push(new Filters.Grayscale());
-    }
-
-    imgObj.filters = otherFilters as unknown[];
-    (imgObj.applyFilters as (() => void) | undefined)?.();
-    canvas.renderAll();
+    setFilters(adjustments);
+    selectedObject.filters = toFilters(adjustments);
+    selectedObject.applyFilters();
+    canvas?.renderAll();
   }
 
-  function handleFilterChange(key: keyof ImageFilters, value: number | boolean) {
-    setFilters((prev) => ({ ...prev, [key]: value }));
-
-    const filterTypeMap: { [key: string]: string } = {
-      brightness: "Brightness",
-      contrast: "Contrast",
-      saturation: "Saturation",
-      blur: "Blur",
-      hue: "HueRotation",
-      grayscale: "Grayscale",
-    };
-
-    applyFilter(filterTypeMap[key], value);
+  function handleFilterChange(key: keyof ImageAdjustments, value: number | boolean) {
+    applyAdjustments({ ...filters, [key]: value });
   }
 
   function handleFilterBlur() {
@@ -1344,19 +1281,7 @@ function AdjustmentsSection() {
   }
 
   function handleResetFilters() {
-    if (!selectedObject || selectedObject.type !== "image") return;
-    const imgObj = selectedObject as unknown as Record<string, unknown>;
-    imgObj.filters = [];
-    (imgObj.applyFilters as (() => void) | undefined)?.();
-    canvas?.renderAll();
-    setFilters({
-      brightness: 0,
-      contrast: 0,
-      saturation: 0,
-      blur: 0,
-      hue: 0,
-      grayscale: false,
-    });
+    applyAdjustments(NO_ADJUSTMENTS);
     saveHistory();
   }
 

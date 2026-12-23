@@ -17,15 +17,6 @@ export type PrintAreaConfig = {
   isAutoDetected?: boolean;
 };
 
-// Auto-detected print area from GLB model
-export type DetectedPrintArea = {
-  areaId: string;
-  name: string;
-  meshName: string;
-  rayDirection: [number, number, number];
-  meshNormal: [number, number, number];
-};
-
 // Model configuration
 export type ModelConfig = {
   id: string;

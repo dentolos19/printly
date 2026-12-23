@@ -43,17 +43,19 @@ export function useKeyboardShortcuts() {
       const isCtrlOrMeta = e.ctrlKey || e.metaKey;
       const isShift = e.shiftKey;
       const isAlt = e.altKey;
+      // Shift makes letters uppercase, and Option types symbols on a Mac
+      const key = isAlt && e.code.startsWith("Key") ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
 
       // Tool shortcuts with Alt modifier
       // Select: Alt+V
-      if (isAlt && e.key === "v") {
+      if (isAlt && key === "v") {
         e.preventDefault();
         setActiveTool("select");
         return;
       }
 
       // Rectangle: Alt+R
-      if (isAlt && e.key === "r") {
+      if (isAlt && key === "r") {
         e.preventDefault();
         addRectangle();
         setActiveTool("select");
@@ -61,7 +63,7 @@ export function useKeyboardShortcuts() {
       }
 
       // Circle: Alt+C
-      if (isAlt && e.key === "c") {
+      if (isAlt && key === "c") {
         e.preventDefault();
         addCircle();
         setActiveTool("select");
@@ -69,7 +71,7 @@ export function useKeyboardShortcuts() {
       }
 
       // Triangle: Alt+T
-      if (isAlt && e.key === "t") {
+      if (isAlt && key === "t") {
         e.preventDefault();
         addTriangle();
         setActiveTool("select");
@@ -77,7 +79,7 @@ export function useKeyboardShortcuts() {
       }
 
       // Line: Alt+L
-      if (isAlt && e.key === "l") {
+      if (isAlt && key === "l") {
         e.preventDefault();
         addLine();
         setActiveTool("select");
@@ -85,7 +87,7 @@ export function useKeyboardShortcuts() {
       }
 
       // Text: Alt+T (conflicts with triangle, so using Alt+X for text)
-      if (isAlt && e.key === "x") {
+      if (isAlt && key === "x") {
         e.preventDefault();
         addText();
         setActiveTool("select");
@@ -93,7 +95,7 @@ export function useKeyboardShortcuts() {
       }
 
       // Draw: Alt+P
-      if (isAlt && e.key === "p") {
+      if (isAlt && key === "p") {
         e.preventDefault();
         setActiveTool("draw");
         setDrawingMode(true);
@@ -101,70 +103,70 @@ export function useKeyboardShortcuts() {
       }
 
       // Shapes: Alt+S
-      if (isAlt && e.key === "s") {
+      if (isAlt && key === "s") {
         e.preventDefault();
         setActiveTool("shapes");
         return;
       }
 
       // Stickers: Alt+K
-      if (isAlt && e.key === "k") {
+      if (isAlt && key === "k") {
         e.preventDefault();
         setActiveTool("stickers");
         return;
       }
 
       // Assets: Alt+I
-      if (isAlt && e.key === "i") {
+      if (isAlt && key === "i") {
         e.preventDefault();
         setActiveTool("assets");
         return;
       }
 
       // AI Generator: Alt+A
-      if (isAlt && e.key === "a") {
+      if (isAlt && key === "a") {
         e.preventDefault();
         setActiveTool("ai-generator");
         return;
       }
 
       // Undo: Ctrl+Z
-      if (isCtrlOrMeta && !isShift && e.key === "z") {
+      if (isCtrlOrMeta && !isShift && key === "z") {
         e.preventDefault();
         if (canUndo) undo();
         return;
       }
 
       // Redo: Ctrl+Shift+Z or Ctrl+Y
-      if (isCtrlOrMeta && ((isShift && e.key === "z") || e.key === "y")) {
+      if (isCtrlOrMeta && ((isShift && key === "z") || key === "y")) {
         e.preventDefault();
         if (canRedo) redo();
         return;
       }
 
       // Save: Ctrl+S
-      if (isCtrlOrMeta && e.key === "s") {
+      if (isCtrlOrMeta && key === "s") {
         e.preventDefault();
         saveDesign();
         return;
       }
 
       // Copy: Ctrl+C
-      if (isCtrlOrMeta && e.key === "c") {
+      if (isCtrlOrMeta && key === "c") {
         e.preventDefault();
         copySelected();
         return;
       }
 
       // Cut: Ctrl+X
-      if (isCtrlOrMeta && e.key === "x") {
+      if (isCtrlOrMeta && key === "x") {
         e.preventDefault();
         cutSelected();
         return;
       }
 
       // Paste: Ctrl+V
-      if (isCtrlOrMeta && e.key === "v") {
+      if (isCtrlOrMeta && key === "v") {
         e.preventDefault();
         paste();
         return;
@@ -178,21 +180,21 @@ export function useKeyboardShortcuts() {
       }
 
       // Duplicate: Ctrl+D
-      if (isCtrlOrMeta && e.key === "d") {
+      if (isCtrlOrMeta && key === "d") {
         e.preventDefault();
         duplicateSelected();
         return;
       }
 
       // Group: Ctrl+G
-      if (isCtrlOrMeta && !isShift && e.key === "g") {
+      if (isCtrlOrMeta && !isShift && key === "g") {
         e.preventDefault();
         groupSelected();
         return;
       }
 
       // Ungroup: Ctrl+Shift+G
-      if (isCtrlOrMeta && isShift && e.key === "g") {
+      if (isCtrlOrMeta && isShift && key === "g") {
         e.preventDefault();
         ungroupSelected();
         return;
@@ -227,7 +229,7 @@ export function useKeyboardShortcuts() {
       }
 
       // Select All: Ctrl+A
-      if (isCtrlOrMeta && e.key === "a") {
+      if (isCtrlOrMeta && key === "a") {
         e.preventDefault();
         selectAll();
         return;

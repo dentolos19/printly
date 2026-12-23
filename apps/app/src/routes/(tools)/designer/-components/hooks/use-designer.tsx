@@ -1,9 +1,9 @@
-import type { FabricObject } from "fabric";
 import {
   ActiveSelection,
   type Canvas,
   Circle,
   FabricImage,
+  type FabricObject,
   Group,
   Line,
   PencilBrush,
@@ -14,7 +14,7 @@ import {
 import type { ReactNode } from "react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-import { useAutoSave } from "#/routes/(tools)/-shared/hooks/use-auto-save";
+import { type SaveNowOptions, useAutoSave } from "#/routes/(tools)/-shared/hooks/use-auto-save";
 import type {
   AlignmentType,
   ArtStyle,
@@ -28,6 +28,7 @@ import type {
   ToolType,
 } from "#/routes/(tools)/designer/-types";
 import { DEFAULT_CANVAS_SIZE, DESIGN_DATA_VERSION } from "#/routes/(tools)/designer/-types";
+import { anchorTopLeft, restoreCanvas } from "#/routes/(tools)/designer/-utils/fabric";
 
 const DesignerContext = createContext<DesignerContextValue | null>(null);
 
@@ -38,7 +39,7 @@ type DesignerProviderProps = {
   initialDesignId?: string | null;
   initialDesignName?: string;
   initialGeneratedImages?: GeneratedImage[];
-  onSave?: (data: { name: string; data: string; cover?: string }) => Promise<{ id: string }>;
+  onSave?: (data: { name: string; data: string; cover?: string; currentId: string | null }) => Promise<{ id: string }>;
   onLoad?: (id: string) => Promise<{ name: string; data: string }>;
   onGenerateImage?: (
     prompt: string,
@@ -91,28 +92,27 @@ export function DesignerProvider({
   const canRedo = historyIndex < history.length - 1;
 
   // Throttle cover generation to reduce autosave payload size.
-  // Cover is only regenerated every 15 seconds at most, or on explicit save.
-  const lastCoverRef = useRef<{ data: string; time: number } | null>(null);
+  // Cover is only regenerated every 15 seconds at most, or on explicit save. The imprinter prints it,
+  // so an edit that misses its turn saves again once the time is up.
+  const lastCoverTimeRef = useRef(0);
+  const coverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const triggerAutoSaveRef = useRef<() => void>(() => {});
   const COVER_THROTTLE_MS = 15_000;
-
-  const toJSONWithCustomProps = useCallback((targetCanvas: Canvas) => {
-    const serializer = targetCanvas as unknown as {
-      toJSON: (propertiesToInclude?: string[]) => { objects: object[] };
-    };
-    return serializer.toJSON(["id", "name"]);
-  }, []);
 
   // Serialize function for auto-save
   const serializeDesign = useCallback(() => {
     if (!canvas) return {};
 
-    const serializedCanvas = toJSONWithCustomProps(canvas);
-
     const now = Date.now();
     let cover: string | undefined;
-    if (!lastCoverRef.current || now - lastCoverRef.current.time >= COVER_THROTTLE_MS) {
-      cover = canvas.toDataURL({ format: "png", multiplier: 2 });
-      lastCoverRef.current = { data: cover, time: now };
+    const wait = lastCoverTimeRef.current + COVER_THROTTLE_MS - now;
+    if (coverTimeoutRef.current) clearTimeout(coverTimeoutRef.current);
+    if (wait <= 0) {
+      // Half the design's size, whatever the zoom
+      cover = canvas.toDataURL({ format: "png", multiplier: 0.5 / canvas.getZoom() });
+      lastCoverTimeRef.current = now;
+    } else {
+      coverTimeoutRef.current = setTimeout(() => triggerAutoSaveRef.current(), wait);
     }
 
     return {
@@ -120,9 +120,9 @@ export function DesignerProvider({
       version: DESIGN_DATA_VERSION,
       canvasSize,
       backgroundColor: canvas.backgroundColor,
-      objects: serializedCanvas.objects,
+      objects: canvas.toJSON().objects,
     };
-  }, [canvas, canvasSize, toJSONWithCustomProps]);
+  }, [canvas, canvasSize]);
 
   // Use shared auto-save hook
   const {
@@ -147,10 +147,26 @@ export function DesignerProvider({
   // History management
   // ============================================================================
 
-  const saveHistory = useCallback(() => {
-    if (!canvas || isHistoryAction.current) return;
+  const updateLayers = useCallback(() => {
+    if (!canvas) return;
 
-    const json = JSON.stringify(toJSONWithCustomProps(canvas));
+    const objects = canvas.getObjects();
+    const newLayers: LayerItem[] = objects.map((obj, index) => ({
+      id: obj.id || `layer-${index}`,
+      name: obj.name || `${obj.type} ${index + 1}`,
+      type: obj.type || "object",
+      visible: obj.visible !== false,
+      locked: !obj.selectable,
+      object: obj,
+    }));
+
+    setLayers(newLayers.reverse());
+  }, [canvas]);
+
+  const recordHistory = useCallback(() => {
+    if (!canvas) return;
+
+    const json = JSON.stringify(canvas);
     const newState: HistoryState = {
       json,
       timestamp: Date.now(),
@@ -164,8 +180,15 @@ export function DesignerProvider({
     });
 
     setHistoryIndex((prev) => Math.min(prev + 1, MAX_HISTORY_SIZE - 1));
+  }, [canvas, historyIndex]);
+
+  const saveHistory = useCallback(() => {
+    if (isHistoryAction.current) return;
+
+    updateLayers();
+    recordHistory();
     triggerAutoSave();
-  }, [canvas, historyIndex, toJSONWithCustomProps, triggerAutoSave]);
+  }, [recordHistory, triggerAutoSave, updateLayers]);
 
   const undo = useCallback(() => {
     if (!canvas || !canUndo) return;
@@ -173,8 +196,7 @@ export function DesignerProvider({
     isHistoryAction.current = true;
     const prevState = history[historyIndex - 1];
 
-    canvas.loadFromJSON(prevState.json).then(() => {
-      canvas.renderAll();
+    restoreCanvas(canvas, prevState.json).then(() => {
       setHistoryIndex((prev) => prev - 1);
       isHistoryAction.current = false;
       triggerAutoSave();
@@ -187,8 +209,7 @@ export function DesignerProvider({
     isHistoryAction.current = true;
     const nextState = history[historyIndex + 1];
 
-    canvas.loadFromJSON(nextState.json).then(() => {
-      canvas.renderAll();
+    restoreCanvas(canvas, nextState.json).then(() => {
       setHistoryIndex((prev) => prev + 1);
       isHistoryAction.current = false;
       triggerAutoSave();
@@ -199,60 +220,27 @@ export function DesignerProvider({
   // Design persistence
   // ============================================================================
 
-  const saveDesign = saveNow;
-
-  const loadDesign = useCallback(
-    (id: string) => {
-      return new Promise<void>((resolve, reject) => {
-        if (!onLoad || !canvas) {
-          resolve();
-          return;
-        }
-
-        onLoad(id)
-          .then((result) => {
-            setDesignId(id);
-            setDesignName(result.name);
-
-            const data = JSON.parse(result.data);
-            if (data.canvasSize) {
-              setCanvasSize(data.canvasSize);
-            }
-            if (data.backgroundColor) {
-              canvas.backgroundColor = data.backgroundColor;
-            }
-
-            return canvas.loadFromJSON({ objects: data.objects });
-          })
-          .then(() => {
-            canvas.renderAll();
-            resolve();
-          })
-          .catch(reject);
-      });
+  const saveDesign = useCallback(
+    (options?: SaveNowOptions) => {
+      lastCoverTimeRef.current = 0;
+      return saveNow(options);
     },
-    [canvas, onLoad],
+    [saveNow],
   );
+
+  useEffect(() => {
+    triggerAutoSaveRef.current = triggerAutoSave;
+  }, [triggerAutoSave]);
+
+  useEffect(() => {
+    return () => {
+      if (coverTimeoutRef.current) clearTimeout(coverTimeoutRef.current);
+    };
+  }, []);
 
   // ============================================================================
   // Layer management
   // ============================================================================
-
-  const updateLayers = useCallback(() => {
-    if (!canvas) return;
-
-    const objects = canvas.getObjects();
-    const newLayers: LayerItem[] = objects.map((obj, index) => ({
-      id: (obj as FabricObject & { id?: string }).id || `layer-${index}`,
-      name: (obj as FabricObject & { name?: string }).name || `${obj.type} ${index + 1}`,
-      type: obj.type || "object",
-      visible: obj.visible !== false,
-      locked: !obj.selectable,
-      object: obj,
-    }));
-
-    setLayers(newLayers.reverse());
-  }, [canvas]);
 
   const renameLayer = useCallback(
     (layerId: string, name: string) => {
@@ -264,7 +252,7 @@ export function DesignerProvider({
       const targetLayer = layers.find((layer) => layer.id === layerId);
       if (!targetLayer) return;
 
-      (targetLayer.object as FabricObject & { name?: string }).name = trimmedName;
+      targetLayer.object.name = trimmedName;
 
       setLayers((prev) => prev.map((layer) => (layer.id === layerId ? { ...layer, name: trimmedName } : layer)));
       canvas.renderAll();
@@ -291,16 +279,15 @@ export function DesignerProvider({
         textAlign: "center",
       });
 
-      (textbox as unknown as { id: string }).id = `text-${Date.now()}`;
-      (textbox as unknown as { name: string }).name = "Text Layer";
+      textbox.id = `text-${Date.now()}`;
+      textbox.name = "Text Layer";
 
       canvas.add(textbox);
       canvas.setActiveObject(textbox);
       canvas.renderAll();
-      updateLayers();
       saveHistory();
     },
-    [canvas, canvasSize, updateLayers, saveHistory],
+    [canvas, canvasSize, saveHistory],
   );
 
   const addRectangle = useCallback(() => {
@@ -318,15 +305,14 @@ export function DesignerProvider({
       ry: 8,
     });
 
-    (rect as unknown as { id: string }).id = `rect-${Date.now()}`;
-    (rect as unknown as { name: string }).name = "Rectangle";
+    rect.id = `rect-${Date.now()}`;
+    rect.name = "Rectangle";
 
     canvas.add(rect);
     canvas.setActiveObject(rect);
     canvas.renderAll();
-    updateLayers();
     saveHistory();
-  }, [canvas, canvasSize, updateLayers, saveHistory]);
+  }, [canvas, canvasSize, saveHistory]);
 
   const addCircle = useCallback(() => {
     if (!canvas) return;
@@ -340,15 +326,14 @@ export function DesignerProvider({
       strokeWidth: 2,
     });
 
-    (circle as unknown as { id: string }).id = `circle-${Date.now()}`;
-    (circle as unknown as { name: string }).name = "Circle";
+    circle.id = `circle-${Date.now()}`;
+    circle.name = "Circle";
 
     canvas.add(circle);
     canvas.setActiveObject(circle);
     canvas.renderAll();
-    updateLayers();
     saveHistory();
-  }, [canvas, canvasSize, updateLayers, saveHistory]);
+  }, [canvas, canvasSize, saveHistory]);
 
   const addTriangle = useCallback(() => {
     if (!canvas) return;
@@ -363,15 +348,14 @@ export function DesignerProvider({
       strokeWidth: 2,
     });
 
-    (triangle as unknown as { id: string }).id = `triangle-${Date.now()}`;
-    (triangle as unknown as { name: string }).name = "Triangle";
+    triangle.id = `triangle-${Date.now()}`;
+    triangle.name = "Triangle";
 
     canvas.add(triangle);
     canvas.setActiveObject(triangle);
     canvas.renderAll();
-    updateLayers();
     saveHistory();
-  }, [canvas, canvasSize, updateLayers, saveHistory]);
+  }, [canvas, canvasSize, saveHistory]);
 
   const addLine = useCallback(() => {
     if (!canvas) return;
@@ -384,15 +368,14 @@ export function DesignerProvider({
       },
     );
 
-    (line as unknown as { id: string }).id = `line-${Date.now()}`;
-    (line as unknown as { name: string }).name = "Line";
+    line.id = `line-${Date.now()}`;
+    line.name = "Line";
 
     canvas.add(line);
     canvas.setActiveObject(line);
     canvas.renderAll();
-    updateLayers();
     saveHistory();
-  }, [canvas, canvasSize, updateLayers, saveHistory]);
+  }, [canvas, canvasSize, saveHistory]);
 
   const addImage = useCallback(
     (url: string) => {
@@ -411,20 +394,19 @@ export function DesignerProvider({
             scaleY: scale,
           });
 
-          (img as unknown as { id: string }).id = `image-${Date.now()}`;
-          (img as unknown as { name: string }).name = "Image";
+          img.id = `image-${Date.now()}`;
+          img.name = "Image";
 
           canvas.add(img);
           canvas.setActiveObject(img);
           canvas.renderAll();
-          updateLayers();
           saveHistory();
         })
         .catch((error) => {
           console.error("Failed to load image into canvas:", error);
         });
     },
-    [canvas, canvasSize, updateLayers, saveHistory],
+    [canvas, canvasSize, saveHistory],
   );
 
   const setDrawingMode = useCallback(
@@ -458,9 +440,8 @@ export function DesignerProvider({
       canvas.remove(obj);
     }
     canvas.renderAll();
-    updateLayers();
     saveHistory();
-  }, [canvas, updateLayers, saveHistory]);
+  }, [canvas, saveHistory]);
 
   const duplicateSelected = useCallback(() => {
     if (!canvas) return;
@@ -473,12 +454,12 @@ export function DesignerProvider({
     const clonePromises = activeObjects.map((obj) => obj.clone());
 
     Promise.all(clonePromises).then((clones) => {
-      for (const clone of clones) {
+      for (const [index, clone] of clones.entries()) {
         clone.set({
           left: (clone.left || 0) + 20,
           top: (clone.top || 0) + 20,
         });
-        (clone as FabricObject & { id: string }).id = `clone-${Date.now()}`;
+        clone.id = `clone-${Date.now()}-${index}`;
         canvas.add(clone);
       }
 
@@ -490,57 +471,50 @@ export function DesignerProvider({
       }
 
       canvas.renderAll();
-      updateLayers();
       saveHistory();
     });
-  }, [canvas, updateLayers, saveHistory]);
+  }, [canvas, saveHistory]);
 
   const groupSelected = useCallback(() => {
     if (!canvas) return;
 
     const activeObject = canvas.getActiveObject();
-    if (!activeObject || activeObject.type !== "activeselection") return;
+    if (!(activeObject instanceof ActiveSelection)) return;
 
-    const selection = activeObject as ActiveSelection;
-    const group = new Group(selection.getObjects());
-
+    const objects = activeObject.removeAll();
     canvas.discardActiveObject();
-    for (const obj of selection.getObjects()) {
-      canvas.remove(obj);
-    }
+    canvas.remove(...objects);
+    const group = new Group(objects);
 
-    (group as unknown as { id: string }).id = `group-${Date.now()}`;
-    (group as unknown as { name: string }).name = "Group";
+    group.id = `group-${Date.now()}`;
+    group.name = "Group";
 
     canvas.add(group);
     canvas.setActiveObject(group);
     canvas.renderAll();
-    updateLayers();
     saveHistory();
-  }, [canvas, updateLayers, saveHistory]);
+  }, [canvas, saveHistory]);
 
   const ungroupSelected = useCallback(() => {
     if (!canvas) return;
 
     const activeObject = canvas.getActiveObject();
-    if (!activeObject || activeObject.type !== "group") return;
+    if (!(activeObject instanceof Group) || activeObject instanceof ActiveSelection) return;
 
-    const group = activeObject as Group;
-    const objects = group.getObjects();
-
+    const objects = activeObject.removeAll();
     canvas.discardActiveObject();
-    canvas.remove(group);
+    canvas.remove(activeObject);
 
     for (const obj of objects) {
+      anchorTopLeft(obj);
       canvas.add(obj);
     }
 
     const selection = new ActiveSelection(objects, { canvas });
     canvas.setActiveObject(selection);
     canvas.renderAll();
-    updateLayers();
     saveHistory();
-  }, [canvas, updateLayers, saveHistory]);
+  }, [canvas, saveHistory]);
 
   // ============================================================================
   // Clipboard operations
@@ -572,10 +546,9 @@ export function DesignerProvider({
         canvas.remove(obj);
       }
       canvas.renderAll();
-      updateLayers();
       saveHistory();
     });
-  }, [canvas, updateLayers, saveHistory]);
+  }, [canvas, saveHistory]);
 
   const paste = useCallback(() => {
     if (!canvas || clipboard.length === 0) return;
@@ -589,7 +562,7 @@ export function DesignerProvider({
           left: (clone.left || 0) + 20,
           top: (clone.top || 0) + 20,
         });
-        (clone as FabricObject & { id: string }).id = `paste-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+        clone.id = `paste-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
         canvas.add(clone);
       }
 
@@ -607,10 +580,9 @@ export function DesignerProvider({
       });
 
       canvas.renderAll();
-      updateLayers();
       saveHistory();
     });
-  }, [canvas, clipboard, updateLayers, saveHistory]);
+  }, [canvas, clipboard, saveHistory]);
 
   // ============================================================================
   // Selection helpers
@@ -745,9 +717,8 @@ export function DesignerProvider({
 
     canvas.bringObjectForward(activeObject);
     canvas.renderAll();
-    updateLayers();
     saveHistory();
-  }, [canvas, updateLayers, saveHistory]);
+  }, [canvas, saveHistory]);
 
   const sendBackward = useCallback(() => {
     if (!canvas) return;
@@ -757,9 +728,8 @@ export function DesignerProvider({
 
     canvas.sendObjectBackwards(activeObject);
     canvas.renderAll();
-    updateLayers();
     saveHistory();
-  }, [canvas, updateLayers, saveHistory]);
+  }, [canvas, saveHistory]);
 
   const bringToFront = useCallback(() => {
     if (!canvas) return;
@@ -769,9 +739,8 @@ export function DesignerProvider({
 
     canvas.bringObjectToFront(activeObject);
     canvas.renderAll();
-    updateLayers();
     saveHistory();
-  }, [canvas, updateLayers, saveHistory]);
+  }, [canvas, saveHistory]);
 
   const sendToBack = useCallback(() => {
     if (!canvas) return;
@@ -781,9 +750,8 @@ export function DesignerProvider({
 
     canvas.sendObjectToBack(activeObject);
     canvas.renderAll();
-    updateLayers();
     saveHistory();
-  }, [canvas, updateLayers, saveHistory]);
+  }, [canvas, saveHistory]);
 
   // ============================================================================
   // Export
@@ -798,14 +766,14 @@ export function DesignerProvider({
 
       switch (format) {
         case "png":
-          data = canvas.toDataURL({ format: "png", multiplier: 2 });
+          data = canvas.toDataURL({ format: "png", multiplier: 1 / canvas.getZoom() });
           filename = `${designName}-${Date.now()}.png`;
           break;
         case "jpg":
           data = canvas.toDataURL({
             format: "jpeg",
             quality: 0.9,
-            multiplier: 2,
+            multiplier: 1 / canvas.getZoom(),
           });
           filename = `${designName}-${Date.now()}.jpg`;
           break;
@@ -814,9 +782,7 @@ export function DesignerProvider({
           filename = `${designName}-${Date.now()}.svg`;
           break;
         case "json":
-          data = `data:application/json;charset=utf-8,${encodeURIComponent(
-            JSON.stringify(toJSONWithCustomProps(canvas), null, 2),
-          )}`;
+          data = `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(canvas, null, 2))}`;
           filename = `${designName}-${Date.now()}.json`;
           break;
       }
@@ -828,7 +794,7 @@ export function DesignerProvider({
       link.click();
       document.body.removeChild(link);
     },
-    [canvas, designName, toJSONWithCustomProps],
+    [canvas, designName],
   );
 
   const clearCanvas = useCallback(() => {
@@ -837,9 +803,8 @@ export function DesignerProvider({
     canvas.clear();
     canvas.backgroundColor = "#ffffff";
     canvas.renderAll();
-    updateLayers();
     saveHistory();
-  }, [canvas, updateLayers, saveHistory]);
+  }, [canvas, saveHistory]);
 
   // ============================================================================
   // Zoom controls
@@ -950,7 +915,14 @@ export function DesignerProvider({
   // Initial design loading
   // ============================================================================
 
-  const hasLoadedInitialDesign = useRef(false);
+  // A new design gets its ID from the first save, and must not be loaded over later edits
+  const startedEmpty = useRef(!initialDesignId);
+  const hasLoadedInitialDesign = useRef(startedEmpty.current);
+
+  // The first undo returns to the empty canvas
+  useEffect(() => {
+    if (canvas && startedEmpty.current && historyIndex === -1) recordHistory();
+  }, [canvas, historyIndex, recordHistory]);
 
   useEffect(() => {
     // Load the design when canvas is ready and we have an initial design ID
@@ -970,23 +942,18 @@ export function DesignerProvider({
               height: data.canvasSize.height,
             });
           }
-          if (data.backgroundColor) {
-            canvas.backgroundColor = data.backgroundColor;
-          }
 
-          // Load objects onto the canvas
-          return canvas.loadFromJSON({ objects: data.objects || [] });
+          return restoreCanvas(canvas, {
+            objects: data.objects || [],
+            background: data.backgroundColor || "#ffffff",
+          });
         })
-        .then(() => {
-          canvas.renderAll();
-          // Save initial state to history
-          saveHistory();
-        })
+        .then(recordHistory)
         .catch((error) => {
           console.error("Failed to load design:", error);
         });
     }
-  }, [canvas, initialDesignId, onLoad, saveHistory]);
+  }, [canvas, initialDesignId, onLoad, recordHistory]);
 
   // ============================================================================
   // Context value
@@ -999,7 +966,7 @@ export function DesignerProvider({
       selectedObjects,
       setSelectedObjects,
       layers,
-      setLayers,
+      updateLayers,
       renameLayer,
       activeTool,
       setActiveTool,
@@ -1027,7 +994,6 @@ export function DesignerProvider({
       lastSavedAt,
       isDirty,
       saveDesign,
-      loadDesign,
       triggerAutoSave,
       addText,
       addRectangle,
@@ -1066,6 +1032,7 @@ export function DesignerProvider({
       canvas,
       selectedObjects,
       layers,
+      updateLayers,
       renameLayer,
       activeTool,
       canvasSize,
@@ -1086,7 +1053,6 @@ export function DesignerProvider({
       lastSavedAt,
       isDirty,
       saveDesign,
-      loadDesign,
       triggerAutoSave,
       addText,
       addRectangle,

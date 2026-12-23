@@ -108,12 +108,14 @@ function Page() {
 
   // Save handler
   const handleSave = useCallback(
-    (data: { name: string; data: string; cover?: string }) => {
+    (data: { name: string; data: string; cover?: string; currentId: string | null }) => {
+      const savedId = data.currentId ?? initialDesignId;
+
       return new Promise<{ id: string }>((resolve, reject) => {
-        if (initialDesignId) {
+        if (savedId) {
           // Update existing design
           api.design
-            .updateDesign(initialDesignId, {
+            .updateDesign(savedId, {
               name: data.name,
               data: data.data,
               cover: data.cover,
