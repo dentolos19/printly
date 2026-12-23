@@ -1,119 +1,76 @@
-import { Calculator, Check, Mail, Users } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "#/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
+
+const benefits = [
+  "Products, sizes, and colors mixed in one order",
+  "Your own print on every item",
+  "One payment for the whole order",
+  "Progress from payment to delivery",
+];
 
 export function BulkOrderSection() {
   return (
-    <section className="container mx-auto px-6 py-24 lg:px-12" id="bulk">
-      <div className="relative overflow-hidden rounded-[2.5rem] bg-slate-950 text-white shadow-2xl">
-        {/* Decorative Background Elements */}
-        <div className="absolute -top-24 -right-24 size-96 rounded-full bg-primary/20 blur-3xl" />
-        <div className="absolute -bottom-24 -left-24 size-96 rounded-full bg-blue-500/10 blur-3xl" />
-
-        <div className="relative flex flex-col items-stretch justify-between gap-12 p-8 md:flex-row md:p-16 lg:p-20">
-          <div className="flex-1 space-y-8">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1 text-sm font-medium backdrop-blur-sm">
-              <Users className="size-4" />
-              <span>For Teams & Big Events</span>
-            </div>
-
-            <h2 className="text-4xl font-bold tracking-tight lg:text-5xl">
-              Scale Your Brand with <br />
-              <span className="text-primary italic">Bulk Discounts.</span>
-            </h2>
-
-            <p className="max-w-lg text-lg leading-relaxed text-slate-400">
-              Ordering for a large team or a high-profile event? Save up to 40% with our exclusive volume pricing and
-              dedicated support.
-            </p>
-
-            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {[
-                "Volume discounts up to 40%",
-                "Free professional sample kit",
-                "Priority production track",
-                "Dedicated Account Manager",
-                "Free design assistance",
-                "Global shipping logistics",
-              ].map((item, idx) => (
-                <li className="flex items-center gap-3 text-slate-300" key={idx}>
-                  <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary">
-                    <Check className="size-4" />
-                  </div>
-                  <span className="text-sm font-medium">{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="max-w-md flex-1">
-            <div className="rounded-3xl border border-white/10 bg-white/5 p-8 backdrop-blur-md">
-              <div className="mb-6 flex items-center gap-3">
-                <Calculator className="size-6 text-primary" />
-                <h3 className="text-xl font-bold italic">Get an Instant Quote</h3>
-              </div>
-
-              <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  toast.info("🚧 Demo Preview", {
-                    description: "This is a demo website — not an official store. No orders will be fulfilled.",
-                  });
-                }}
-              >
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold tracking-wider text-slate-500 uppercase">First Name</label>
-                    <Input
-                      className="h-12 border-white/10 bg-white/5 text-white placeholder:text-slate-600 focus:ring-primary/50"
-                      placeholder="John"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold tracking-wider text-slate-500 uppercase">Last Name</label>
-                    <Input
-                      className="h-12 border-white/10 bg-white/5 text-white placeholder:text-slate-600"
-                      placeholder="Doe"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold tracking-wider text-slate-500 uppercase">Work Email</label>
-                  <div className="relative">
-                    <Mail className="absolute top-1/2 left-4 size-4 -translate-y-1/2 text-slate-500" />
-                    <Input
-                      className="h-12 border-white/10 bg-white/5 pl-11 text-white placeholder:text-slate-600"
-                      placeholder="john@company.com"
-                      type="email"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                    Estimated Quantity
-                  </label>
-                  <Input
-                    className="h-12 border-white/10 bg-white/5 text-white placeholder:text-slate-600"
-                    placeholder="100"
-                    type="number"
-                  />
-                </div>
-
-                <Button className="h-14 w-full text-lg font-bold shadow-xl shadow-primary/20 transition-all hover:scale-[1.02] active:scale-95">
-                  Get My Quote
-                </Button>
-                <p className="pt-2 text-center text-xs text-slate-500">
-                  No commitment required. We'll reach out within 2 hours.
-                </p>
-              </form>
-            </div>
-          </div>
+    <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 md:py-24 lg:px-8" id="bulk">
+      {/* The panel keeps its dark colors in both themes. */}
+      <div className="dark grid gap-10 rounded-2xl bg-card p-6 text-card-foreground ring-1 ring-border sm:p-10 lg:grid-cols-2 lg:gap-16 lg:p-14">
+        <div className="flex flex-col gap-6">
+          <h2 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">
+            Scale Your Brand With Bulk Orders
+          </h2>
+          <p className="text-lg leading-relaxed text-pretty text-muted-foreground">
+            Order for a whole team or a large event at once.
+          </p>
+          <ul className="flex flex-col gap-3">
+            {benefits.map((benefit) => (
+              <li className="flex items-center gap-2.5" key={benefit}>
+                <CheckIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                {benefit}
+              </li>
+            ))}
+          </ul>
         </div>
+
+        <form
+          className="flex flex-col gap-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            toast.info("Quote Not Sent", {
+              description: "Printly is a concept app, so nothing was sent and no order will be fulfilled.",
+            });
+          }}
+        >
+          <h3 className="text-xl font-semibold">Get a Quote</h3>
+          <FieldGroup className="gap-5">
+            <div className="grid grid-cols-2 gap-4">
+              <Field>
+                <FieldLabel htmlFor="quote-first-name">First Name</FieldLabel>
+                <Input autoComplete="given-name" id="quote-first-name" required />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="quote-last-name">Last Name</FieldLabel>
+                <Input autoComplete="family-name" id="quote-last-name" required />
+              </Field>
+            </div>
+            <Field>
+              <FieldLabel htmlFor="quote-email">Work Email</FieldLabel>
+              <Input autoComplete="email" id="quote-email" placeholder="you@company.com" required type="email" />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="quote-quantity">Estimated Quantity</FieldLabel>
+              <Input id="quote-quantity" inputMode="numeric" min={1} placeholder="100" required type="number" />
+            </Field>
+            <Field>
+              <Button className="h-11" type="submit">
+                Get My Quote
+              </Button>
+              <FieldDescription>This form is a preview. Nothing you enter is sent.</FieldDescription>
+            </Field>
+          </FieldGroup>
+        </form>
       </div>
     </section>
   );

@@ -1,9 +1,9 @@
 import { Package } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 
 import { ProductModal } from "#/components/product-modal";
 import { Button } from "#/components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { useServer } from "#/lib/providers/server";
 import type { ProductResponse } from "#/lib/server/product";
 
@@ -14,6 +14,7 @@ export function ProductsSection() {
   const server = useServer();
   const [products, setProducts] = useState<ProductResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<ProductResponse | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -26,9 +27,7 @@ export function ProductsSection() {
         setProducts(data);
       } catch (error) {
         console.error("Failed to fetch products:", error);
-        toast.error("Failed to load products", {
-          description: "Please try refreshing the page.",
-        });
+        setFailed(true);
       } finally {
         setLoading(false);
       }
@@ -49,29 +48,35 @@ export function ProductsSection() {
       {loading ? (
         <ProductsSkeleton />
       ) : products.length === 0 ? (
-        <div className="py-12 text-center text-muted-foreground">
-          <Package className="mx-auto mb-4 h-12 w-12" />
-          <p className="text-lg">No products available at the moment.</p>
-          <p className="text-sm">Check back soon!</p>
-        </div>
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Package />
+            </EmptyMedia>
+            <EmptyTitle>{failed ? "Products Did Not Load" : "No Products Yet"}</EmptyTitle>
+            <EmptyDescription>
+              {failed ? "Check your connection, then reload the page." : "There is nothing in the catalog right now."}
+            </EmptyDescription>
+          </EmptyHeader>
+          {failed && (
+            <EmptyContent>
+              <Button onClick={() => window.location.reload()} variant="outline">
+                Reload Page
+              </Button>
+            </EmptyContent>
+          )}
+        </Empty>
       ) : (
         <>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">
             {displayedProducts.map((product) => (
               <ProductCard key={product.id} onClick={() => handleProductClick(product)} product={product} />
             ))}
           </div>
-          {products.length > 4 && !showAll && (
-            <div className="mt-8 flex justify-center">
-              <Button onClick={() => setShowAll(true)} size="lg" variant="outline">
-                Show All Products ({products.length})
-              </Button>
-            </div>
-          )}
-          {showAll && products.length > 4 && (
-            <div className="mt-8 flex justify-center">
-              <Button onClick={() => setShowAll(false)} size="lg" variant="outline">
-                Show Less
+          {products.length > 4 && (
+            <div className="mt-10 flex justify-center">
+              <Button className="px-4" onClick={() => setShowAll(!showAll)} size="lg" variant="outline">
+                {showAll ? "Show Less" : `Show All Products (${products.length})`}
               </Button>
             </div>
           )}

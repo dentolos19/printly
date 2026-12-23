@@ -1,50 +1,35 @@
-import { Palette, ShieldCheck, Zap } from "lucide-react";
+import { BoxIcon, PaletteIcon, TruckIcon } from "lucide-react";
 
 const features = [
   {
-    icon: Palette,
-    title: "Infinite Creativity",
-    description: "Upload your own masterpiece or build from scratch in our pro-grade studio.",
-    color: "bg-blue-500/10 text-blue-500",
+    icon: PaletteIcon,
+    title: "Design",
+    description: "Draw on a canvas with layers, shapes, and text, or upload artwork you already have.",
   },
   {
-    icon: ShieldCheck,
-    title: "Premium Standards",
-    description: "Hand-picked fabrics and state-of-the-art printing that won't fade or crack.",
-    color: "bg-purple-500/10 text-purple-500",
+    icon: BoxIcon,
+    title: "Preview in 3D",
+    description: "Place the design on a product model and turn it around to check every side.",
   },
   {
-    icon: Zap,
-    title: "Express Delivery",
-    description: "Lightning-fast production and worldwide shipping to meet your tightest deadlines.",
-    color: "bg-amber-500/10 text-amber-500",
+    icon: TruckIcon,
+    title: "Order Prints",
+    description: "Pick a size and color, check out, and follow the order until it is delivered.",
   },
 ];
 
 export function FeaturesSection() {
   return (
-    <section className="container mx-auto px-6 py-24 lg:px-12">
-      <div className="mx-auto mb-16 max-w-2xl space-y-4 text-center">
-        <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">Why Brands Choose Printly</h2>
-        <p className="text-lg text-muted-foreground">
-          We've redefined custom printing with a focus on quality, speed, and effortless design.
-        </p>
-      </div>
-
-      <div className="grid gap-8 md:grid-cols-3">
-        {features.map((feature, idx) => (
-          <div
-            className="group relative rounded-3xl border border-border bg-card p-8 transition-all hover:-translate-y-1 hover:shadow-2xl hover:shadow-primary/5"
-            key={idx}
-          >
-            <div
-              className={`mb-6 inline-flex rounded-2xl p-4 transition-transform group-hover:scale-110 ${feature.color}`}
-            >
-              <feature.icon className="size-8" />
+    <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 md:py-24 lg:px-8">
+      <h2 className="text-3xl font-bold tracking-tight md:text-4xl">From Idea to Print</h2>
+      <div className="mt-10 grid gap-8 md:grid-cols-3 md:gap-12">
+        {features.map((feature) => (
+          <div className="flex gap-4 md:flex-col" key={feature.title}>
+            <feature.icon aria-hidden className="size-7 shrink-0" strokeWidth={1.5} />
+            <div className="flex flex-col gap-1.5">
+              <h3 className="text-lg font-semibold">{feature.title}</h3>
+              <p className="leading-relaxed text-pretty text-muted-foreground">{feature.description}</p>
             </div>
-            <h3 className="mb-3 text-xl font-bold">{feature.title}</h3>
-            <p className="leading-relaxed text-muted-foreground">{feature.description}</p>
-            <div className="absolute inset-x-0 bottom-0 h-1 bg-linear-to-r from-transparent via-primary/20 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
           </div>
         ))}
       </div>

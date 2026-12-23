@@ -1,6 +1,8 @@
-import { Minus, Package, Plus, ShoppingCart, Stamp } from "lucide-react";
+import { Minus, PackageX, Plus, ShoppingCart, Stamp } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { ProductImage } from "#/components/product-image";
+import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
@@ -10,8 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog";
-import { Label } from "#/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
+import { Field, FieldGroup, FieldTitle } from "#/components/ui/field";
+import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { useCart } from "#/lib/providers/cart";
 import {
   type ProductResponse,
@@ -112,115 +114,113 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
         <DialogHeader>
           <DialogTitle>{product.name}</DialogTitle>
           <DialogDescription>
-            Select your preferred size and color to add to cart or create a custom design.
+            Choose a size and color, then add it to your cart or put your own print on it.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-4">
-          {/* Product Image */}
-          <div className="relative mx-auto aspect-square w-full max-w-[280px] overflow-hidden rounded-lg border bg-muted">
-            {displayImage ? (
-              <img
-                alt={product.name}
-                className="absolute inset-0 size-full object-cover transition-opacity duration-200"
-                src={displayImage}
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                <Package className="h-16 w-16" />
-              </div>
-            )}
+        <div className="flex flex-col gap-5">
+          <div className="flex items-center gap-4 sm:items-stretch sm:gap-5">
+            <ProductImage className="w-28 rounded-lg sm:w-48" name={product.name} src={displayImage} />
+            <div className="flex min-w-0 flex-col justify-center gap-1">
+              <p className="text-2xl font-semibold tracking-tight tabular-nums">${product.basePrice.toFixed(2)}</p>
+              <p className="text-sm text-muted-foreground">
+                {selectedVariant
+                  ? isInStock
+                    ? `${stock} in stock`
+                    : "Out of stock"
+                  : "Choose a size and color to see what is in stock."}
+              </p>
+            </div>
           </div>
 
-          {/* Price Display */}
-          <div className="text-center">
-            <span className="text-3xl font-bold">${product.basePrice.toFixed(2)}</span>
-          </div>
-
-          {/* Size Selection */}
-          <div className="space-y-2">
-            <Label>Size</Label>
-            <Select
-              onValueChange={(value) => setSelectedSize(Number(value) as ProductSize)}
-              value={selectedSize !== null ? String(selectedSize) : ""}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select size" />
-              </SelectTrigger>
-              <SelectContent>
+          <FieldGroup className="gap-5">
+            <Field>
+              <FieldTitle id="product-size">Size</FieldTitle>
+              <ToggleGroup
+                aria-labelledby="product-size"
+                className="w-full flex-wrap"
+                onValueChange={(value) => setSelectedSize(value ? (Number(value) as ProductSize) : null)}
+                spacing={2}
+                type="single"
+                value={selectedSize !== null ? String(selectedSize) : ""}
+                variant="outline"
+              >
                 {availableSizes.map((size) => (
-                  <SelectItem key={size} value={String(size)}>
+                  <ToggleGroupItem className="px-4" key={size} value={String(size)}>
                     {ProductSizeLabels[size]}
-                  </SelectItem>
+                  </ToggleGroupItem>
                 ))}
-              </SelectContent>
-            </Select>
-          </div>
+              </ToggleGroup>
+            </Field>
 
-          {/* Color Selection */}
-          <div className="space-y-2">
-            <Label>Color</Label>
-            <Select onValueChange={(value) => setSelectedColor(value)} value={selectedColor ?? ""}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select color" />
-              </SelectTrigger>
-              <SelectContent>
+            <Field>
+              <FieldTitle id="product-color">Color</FieldTitle>
+              <ToggleGroup
+                aria-labelledby="product-color"
+                className="w-full flex-wrap"
+                onValueChange={(value) => setSelectedColor(value || null)}
+                spacing={2}
+                type="single"
+                value={selectedColor ?? ""}
+                variant="outline"
+              >
                 {availableColors.map((color) => (
-                  <SelectItem key={color} value={color}>
+                  <ToggleGroupItem className="px-4" key={color} value={color}>
                     {color}
-                  </SelectItem>
+                  </ToggleGroupItem>
                 ))}
-              </SelectContent>
-            </Select>
-          </div>
+              </ToggleGroup>
+            </Field>
 
-          {/* Quantity Selection */}
-          {selectedVariant && isInStock && (
-            <div className="space-y-2">
-              <Label>Quantity</Label>
-              <div className="flex items-center gap-2">
-                <Button
-                  aria-label="Decrease Quantity"
-                  disabled={quantity <= 1}
-                  onClick={decrementQuantity}
-                  size="icon"
-                  variant="outline"
-                >
-                  <Minus className="h-4 w-4" />
-                </Button>
-                <span className="w-12 text-center font-medium">{quantity}</span>
-                <Button
-                  aria-label="Increase Quantity"
-                  disabled={quantity >= stock}
-                  onClick={incrementQuantity}
-                  size="icon"
-                  variant="outline"
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-                <span className="text-sm text-muted-foreground">({stock} available)</span>
-              </div>
-            </div>
-          )}
+            {selectedVariant && isInStock && (
+              <Field>
+                <FieldTitle>Quantity</FieldTitle>
+                <div className="flex items-center">
+                  <Button
+                    aria-label="Decrease Quantity"
+                    disabled={quantity <= 1}
+                    onClick={decrementQuantity}
+                    size="icon"
+                    variant="outline"
+                  >
+                    <Minus />
+                  </Button>
+                  <span aria-live="polite" className="w-12 text-center font-medium tabular-nums">
+                    {quantity}
+                  </span>
+                  <Button
+                    aria-label="Increase Quantity"
+                    disabled={quantity >= stock}
+                    onClick={incrementQuantity}
+                    size="icon"
+                    variant="outline"
+                  >
+                    <Plus />
+                  </Button>
+                </div>
+              </Field>
+            )}
+          </FieldGroup>
 
-          {/* Stock Status */}
           {selectedVariant && !isInStock && (
-            <div className="rounded-md bg-red-50 p-3 text-center text-red-600 dark:bg-red-950 dark:text-red-400">
-              This variant is currently out of stock.
-            </div>
+            <Alert>
+              <PackageX />
+              <AlertDescription>
+                This size and color is out of stock. You can still design a print for it.
+              </AlertDescription>
+            </Alert>
           )}
 
-          {/* Variant not found warning */}
           {selectedSize !== null && selectedColor !== null && !selectedVariant && (
-            <div className="rounded-md bg-yellow-50 p-3 text-center text-yellow-600 dark:bg-yellow-950 dark:text-yellow-400">
-              This size and color combination is not available.
-            </div>
+            <Alert>
+              <PackageX />
+              <AlertDescription>This product does not come in that size and color.</AlertDescription>
+            </Alert>
           )}
         </div>
 
         <DialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
           <Button
-            className="gap-2"
             disabled={!selectedVariant}
             onClick={() => {
               if (selectedVariant) {
@@ -230,11 +230,11 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
             }}
             variant="outline"
           >
-            <Stamp className="h-4 w-4" />
+            <Stamp data-icon="inline-start" />
             Create Imprint
           </Button>
-          <Button className="gap-2" disabled={!selectedVariant || !isInStock} onClick={handleAddToCart}>
-            <ShoppingCart className="h-4 w-4" />
+          <Button disabled={!selectedVariant || !isInStock} onClick={handleAddToCart}>
+            <ShoppingCart data-icon="inline-start" />
             Add to Cart
           </Button>
         </DialogFooter>

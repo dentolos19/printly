@@ -1,73 +1,42 @@
-import { ArrowUpRight, Package } from "lucide-react";
-
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
+import { ProductImage } from "#/components/product-image";
+import { Badge } from "#/components/ui/badge";
 import type { ProductResponse } from "#/lib/server/product";
 
+const count = (amount: number, noun: string) => `${amount} ${noun}${amount === 1 ? "" : "s"}`;
+
 export function ProductCard({ product, onClick }: { product: ProductResponse; onClick: () => void }) {
-  const totalStock = product.variants.reduce((sum, v) => sum + (v.inventory?.quantity ?? 0), 0);
-
-  // Get unique sizes and colors for description
-  const uniqueSizes = [...new Set(product.variants.map((v) => v.size))];
-  const uniqueColors = [...new Set(product.variants.map((v) => v.color))];
-
-  // Get the first variant with an image for display
-  const displayImage = product.variants.find((v) => v.imageUrl)?.imageUrl ?? null;
+  const isInStock = product.variants.some((variant) => (variant.inventory?.quantity ?? 0) > 0);
+  const sizes = new Set(product.variants.map((variant) => variant.size)).size;
+  const colors = new Set(product.variants.map((variant) => variant.color)).size;
+  const image = product.variants.find((variant) => variant.imageUrl)?.imageUrl ?? product.imageUrl;
 
   return (
-    <Card
-      className="group cursor-pointer overflow-hidden border-border bg-card transition-all hover:border-primary/50 hover:shadow-2xl hover:shadow-primary/5"
-      onClick={onClick}
-    >
-      <div className="relative aspect-square overflow-hidden bg-muted">
-        {displayImage ? (
-          <img
-            alt={product.name}
-            className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-110"
-            src={displayImage}
-          />
-        ) : (
-          <div className="flex size-full items-center justify-center bg-slate-100">
-            <Package className="size-16 text-slate-400" />
-          </div>
-        )}
-
-        {/* Hover Overlay */}
-        <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-          <div className="scale-50 rounded-full bg-white p-3 text-black transition-transform duration-300 group-hover:scale-100">
-            <ArrowUpRight className="size-6" />
-          </div>
+    <article className="group relative flex flex-col gap-3">
+      <ProductImage
+        className="rounded-xl transition-colors group-hover:bg-foreground/10"
+        name={product.name}
+        src={image}
+      />
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <h3 className="font-semibold">
+            <button
+              className="text-left outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring"
+              onClick={onClick}
+              type="button"
+            >
+              {product.name}
+            </button>
+          </h3>
+          <p className="tabular-nums">From ${product.basePrice.toFixed(2)}</p>
         </div>
+        <p className="text-sm text-muted-foreground">
+          {count(sizes, "size")}, {count(colors, "color")}
+        </p>
+        <Badge className="mt-1" variant={isInStock ? "secondary" : "outline"}>
+          {isInStock ? "In Stock" : "Out of Stock"}
+        </Badge>
       </div>
-
-      <CardHeader className="space-y-1">
-        <CardTitle className="text-xl font-bold transition-colors group-hover:text-primary">{product.name}</CardTitle>
-        <CardDescription className="text-sm">
-          {uniqueSizes.length} sizes available • {uniqueColors.length} unique colors
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent className="flex items-center justify-between pt-0 pb-6">
-        <div className="flex flex-col">
-          <span className="text-xs font-semibold text-muted-foreground uppercase">Starting from</span>
-          <span className="text-2xl font-black text-foreground">${product.basePrice.toFixed(2)}</span>
-        </div>
-
-        <div className="text-right">
-          {totalStock > 0 ? (
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-600 ring-1 ring-emerald-500/20 ring-inset">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
-              </span>
-              In Stock
-            </div>
-          ) : (
-            <span className="inline-flex items-center rounded-full bg-red-500/10 px-2.5 py-1 text-xs font-bold text-red-600 ring-1 ring-red-500/20 ring-inset">
-              Out of Stock
-            </span>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+    </article>
   );
 }

@@ -1,64 +1,62 @@
 import { Link } from "@tanstack/react-router";
-import { Image } from "@unpic/react";
+
+const groups = [
+  {
+    title: "Products",
+    links: [
+      { label: "Catalog", to: "/", hash: "products" },
+      { label: "Bulk Orders", to: "/", hash: "bulk" },
+      { label: "Design Studio", to: "/designer/new" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { label: "Community", to: "/community" },
+      { label: "Contact", to: "/", hash: "contact" },
+    ],
+  },
+];
+
+const linkStyle =
+  "inline-flex min-h-6 items-center text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline pointer-coarse:min-h-11";
 
 export function Footer() {
   return (
-    <footer className="border-t border-border bg-muted/50 pt-20 pb-10">
-      <div className="container mx-auto px-6 lg:px-12">
-        <div className="mb-16 grid grid-cols-1 gap-12 sm:grid-cols-3 lg:gap-8">
-          <div className="space-y-6">
+    <footer className="border-t bg-muted/50">
+      <div className="mx-auto max-w-7xl px-4 pt-12 pb-8 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-2 gap-10 sm:grid-cols-[2fr_1fr_1fr]">
+          <div className="col-span-2 flex flex-col gap-3 sm:col-span-1">
             <div className="flex items-center gap-2">
-              <Image alt="Printly Logo" height={32} src={"/icon.png"} width={32} />
-              <h2 className="text-2xl font-bold tracking-tighter">Printly</h2>
+              <img alt="" className="size-7" height={28} src="/icon.png" width={28} />
+              <span className="text-xl font-extrabold tracking-tight">Printly</span>
             </div>
             <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-              Empowering brands through high-quality custom apparel.
+              Custom apparel and merchandise, printed with your own designs.
             </p>
           </div>
-
-          {[
-            {
-              title: "Products",
-              links: [
-                { label: "Catalog", to: "/", hash: "products" },
-                { label: "Bulk Orders", to: "/", hash: "bulk" },
-                { label: "Design Studio", to: "/designer/new" },
-              ],
-            },
-            {
-              title: "Company",
-              links: [
-                { label: "Community", to: "/community" },
-                { label: "Contact", to: "/", hash: "contact" },
-              ],
-            },
-          ].map((group) => (
-            <div className="space-y-6 md:pl-10 lg:pl-0" key={group.title}>
-              <h3 className="text-xs font-bold tracking-widest text-foreground uppercase">{group.title}</h3>
-              <ul className="space-y-4">
+          {groups.map((group) => (
+            <nav aria-label={group.title} className="flex flex-col gap-3" key={group.title}>
+              <h2 className="text-sm font-semibold">{group.title}</h2>
+              <ul className="flex flex-col gap-2 pointer-coarse:gap-0">
                 {group.links.map((link) => (
                   <li key={link.label}>
-                    <Link
-                      className="text-sm text-muted-foreground transition-colors hover:text-primary"
-                      hash={link.hash}
-                      to={link.to}
-                    >
+                    <Link className={linkStyle} hash={link.hash} to={link.to}>
                       {link.label}
                     </Link>
                   </li>
                 ))}
               </ul>
-            </div>
+            </nav>
           ))}
         </div>
-
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-border pt-8 text-sm text-muted-foreground md:flex-row">
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-t pt-6 text-sm text-muted-foreground">
           <p>&copy; {new Date().getFullYear()} Dennise Catolos</p>
-          <div className="flex gap-8">
-            <a className="transition-colors hover:text-primary" href="https://dennise.me/privacy">
+          <div className="flex gap-6">
+            <a className={linkStyle} href="https://dennise.me/privacy">
               Privacy Policy
             </a>
-            <a className="transition-colors hover:text-primary" href="https://dennise.me/terms">
+            <a className={linkStyle} href="https://dennise.me/terms">
               Terms of Service
             </a>
           </div>

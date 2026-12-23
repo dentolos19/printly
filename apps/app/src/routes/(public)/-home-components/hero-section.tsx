@@ -1,69 +1,42 @@
 import { Link } from "@tanstack/react-router";
-import { Image } from "@unpic/react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRightIcon } from "lucide-react";
 
 import { Button } from "#/components/ui/button";
 
 export function HeroSection() {
   return (
-    <section className="relative flex min-h-[90dvh] items-center overflow-hidden pt-28 pb-12">
-      {/* Background Image with Overlay */}
-      <div className="absolute inset-0 z-0">
-        <Image
-          alt="Apparel Studio"
-          className="h-full! w-full scale-105 object-cover"
-          fetchpriority="high"
-          height={1080}
-          layout="fullWidth"
-          loading="eager"
-          src="/assets/hero.png"
-        />
-        <div className="absolute inset-0 bg-linear-to-r from-background via-background/90 to-background/60 sm:to-transparent" />
-        <div className="absolute inset-0 bg-linear-to-t from-background via-transparent to-transparent" />
-      </div>
-
-      <div className="relative z-10 container mx-auto px-6 lg:px-12">
-        <div className="max-w-2xl animate-in space-y-8 duration-1000 fade-in slide-in-from-left">
-          <h1 className="text-5xl font-extrabold tracking-tight lg:text-7xl">
-            Your Brand, <br />
-            <span className="text-primary italic">Perfectly</span> Printed.
+    <section className="relative">
+      <div className="mx-auto flex max-w-7xl flex-col justify-center gap-6 px-4 py-14 sm:px-6 md:py-20 lg:min-h-[min(42rem,calc(100dvh-4rem-var(--concept-notice-height)))] lg:px-8">
+        <div className="flex max-w-xl flex-col gap-6 lg:max-w-[calc(50%-3rem)]">
+          <h1 className="text-5xl font-extrabold tracking-tight text-balance sm:text-6xl xl:text-7xl">
+            Your Brand, <em>Perfectly</em> Printed.
           </h1>
-
-          <p className="text-xl leading-relaxed text-muted-foreground md:text-2xl">
-            Elevate your team's look with premium custom apparel. High-quality prints, sustainable fabrics, and expert
-            craftsmanship.
+          <p className="text-lg leading-relaxed text-pretty text-muted-foreground md:text-xl">
+            Create your artwork, place it on a 3D model of a shirt, hoodie, or mug, and order the print.
           </p>
-
-          <div className="flex flex-wrap gap-4">
-            <Button asChild className="h-14 rounded-full px-8 text-lg" size="lg">
+          <div className="flex flex-wrap gap-3">
+            <Button asChild className="h-12 rounded-full px-6 text-base has-data-[icon=inline-end]:pr-5">
               <Link to="/auth">
                 Start Designing
-                <ArrowRight className="ml-2 size-5" />
+                <ArrowRightIcon data-icon="inline-end" />
               </Link>
             </Button>
-            <Button asChild className="h-14 rounded-full px-8 text-lg backdrop-blur-sm" size="lg" variant="outline">
-              <a href="#products">Explore Catalog</a>
+            <Button asChild className="h-12 rounded-full px-6 text-base" variant="outline">
+              <Link hash="products" to="/">
+                Explore Catalog
+              </Link>
             </Button>
-          </div>
-
-          <div className="flex items-center gap-8 border-t border-border/50 pt-8">
-            <div>
-              <p className="text-2xl font-bold">5k+</p>
-              <p className="text-sm font-medium text-muted-foreground">Happy Brands</p>
-            </div>
-            <div className="h-8 w-px bg-border/50" />
-            <div>
-              <p className="text-2xl font-bold">48h</p>
-              <p className="text-sm font-medium text-muted-foreground">Fast Turnaround</p>
-            </div>
-            <div className="h-8 w-px bg-border/50" />
-            <div>
-              <p className="text-2xl font-bold">100%</p>
-              <p className="text-sm font-medium text-muted-foreground">Quality Guaranteed</p>
-            </div>
           </div>
         </div>
       </div>
+      <img
+        alt="A print studio with folded shirts on a workbench beside a heat press."
+        className="aspect-4/3 w-full object-cover sm:aspect-video lg:absolute lg:inset-y-0 lg:right-0 lg:aspect-auto lg:h-full lg:w-1/2"
+        fetchPriority="high"
+        height={1024}
+        src="/assets/hero.png"
+        width={1024}
+      />
     </section>
   );
 }

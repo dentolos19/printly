@@ -1,14 +1,16 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Image } from "@unpic/react";
-import { ArrowLeft, Minus, Package, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { ArrowLeft, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { CartButton } from "#/components/cart-button";
+import { ProductImage } from "#/components/product-image";
+import { SiteHeader } from "#/components/site-header";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "#/components/ui/card";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { Separator } from "#/components/ui/separator";
-import { LoggedIn, LoggedOut, useAuth } from "#/lib/providers/auth";
+import { Spinner } from "#/components/ui/spinner";
+import { useAuth } from "#/lib/providers/auth";
 import { type CartItem, useCart } from "#/lib/providers/cart";
 import { useServer } from "#/lib/providers/server";
 import { ProductSizeLabels } from "#/lib/server/product";
@@ -25,73 +27,80 @@ function CartItemRow({
   const itemPrice = item.unitPrice + (item.customizationPrice ?? 0);
 
   return (
-    <div className="flex items-center gap-4 py-4">
-      <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-muted">
-        <Package className="h-8 w-8 text-muted-foreground" />
-      </div>
-      <div className="flex-1 space-y-1">
-        <h3 className="font-medium">{item.productName}</h3>
-        <p className="text-sm text-muted-foreground">
-          {ProductSizeLabels[item.size as keyof typeof ProductSizeLabels]} • {item.color}
-        </p>
-        {item.imprintName && <p className="text-sm font-medium text-primary">+ Customization: {item.imprintName}</p>}
-        <div className="flex items-center gap-2">
-          <p className="font-medium">${item.unitPrice.toFixed(2)}</p>
-          {item.customizationPrice && item.customizationPrice > 0 && (
-            <span className="text-sm text-primary">+ ${item.customizationPrice.toFixed(2)}</span>
-          )}
+    <li className="flex gap-4 py-5 first:pt-0 last:pb-0">
+      <ProductImage className="size-16 rounded-lg sm:size-20" name={item.productName} />
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h3 className="font-semibold">{item.productName}</h3>
+            <p className="text-muted-foreground">
+              {ProductSizeLabels[item.size as keyof typeof ProductSizeLabels]}, {item.color}
+            </p>
+            {item.imprintName && <p className="text-muted-foreground">Print: {item.imprintName}</p>}
+            <p className="text-muted-foreground tabular-nums">
+              ${item.unitPrice.toFixed(2)} each
+              {!!item.customizationPrice && ` + $${item.customizationPrice.toFixed(2)} print`}
+            </p>
+          </div>
+          <p className="font-semibold tabular-nums">${(itemPrice * item.quantity).toFixed(2)}</p>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center">
+            <Button
+              aria-label={`Decrease Quantity of ${item.productName}`}
+              disabled={item.quantity <= 1}
+              onClick={() => onUpdateQuantity(item.quantity - 1)}
+              size="icon-sm"
+              variant="outline"
+            >
+              <Minus />
+            </Button>
+            <span
+              aria-label="Quantity"
+              aria-live="polite"
+              className="w-10 text-center font-medium tabular-nums"
+              role="status"
+            >
+              {item.quantity}
+            </span>
+            <Button
+              aria-label={`Increase Quantity of ${item.productName}`}
+              disabled={item.quantity >= item.maxStock}
+              onClick={() => onUpdateQuantity(item.quantity + 1)}
+              size="icon-sm"
+              variant="outline"
+            >
+              <Plus />
+            </Button>
+          </div>
+          <Button aria-label={`Remove ${item.productName}`} onClick={onRemove} size="sm" variant="ghost">
+            <Trash2 data-icon="inline-start" />
+            <span className="max-[22rem]:sr-only">Remove</span>
+          </Button>
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        <Button
-          aria-label="Decrease Quantity"
-          className="h-8 w-8"
-          disabled={item.quantity <= 1}
-          onClick={() => onUpdateQuantity(item.quantity - 1)}
-          size="icon"
-          variant="outline"
-        >
-          <Minus className="h-4 w-4" />
-        </Button>
-        <span className="w-8 text-center font-medium">{item.quantity}</span>
-        <Button
-          aria-label="Increase Quantity"
-          className="h-8 w-8"
-          disabled={item.quantity >= item.maxStock}
-          onClick={() => onUpdateQuantity(item.quantity + 1)}
-          size="icon"
-          variant="outline"
-        >
-          <Plus className="h-4 w-4" />
-        </Button>
-      </div>
-      <div className="w-24 text-right font-medium">${(itemPrice * item.quantity).toFixed(2)}</div>
-      <Button
-        aria-label="Remove Item"
-        className="text-destructive hover:text-destructive"
-        onClick={onRemove}
-        size="icon"
-        variant="ghost"
-      >
-        <Trash2 className="h-4 w-4" />
-      </Button>
-    </div>
+    </li>
   );
 }
 
 function EmptyCart() {
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <ShoppingCart className="mb-4 h-16 w-16 text-muted-foreground" />
-      <h2 className="mb-2 text-2xl font-bold">Your cart is empty</h2>
-      <p className="mb-6 text-muted-foreground">Browse our products and add items to your cart to get started.</p>
-      <Button asChild>
-        <a href="/#products">
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Continue Shopping
-        </a>
-      </Button>
-    </div>
+    <Empty className="border py-20">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <ShoppingCart />
+        </EmptyMedia>
+        <EmptyTitle>Your Cart Is Empty</EmptyTitle>
+        <EmptyDescription>Pick a product to start with, then add your own print to it.</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button asChild>
+          <Link hash="products" to="/">
+            Browse Products
+          </Link>
+        </Button>
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -160,65 +169,46 @@ function CartPage() {
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <div className="min-h-dvh">
-      {/* Header */}
-      <header className="fixed inset-x-0 top-0 z-50 flex h-16 items-center justify-between border-b bg-background/95 px-4 backdrop-blur supports-backdrop-filter:bg-background/60 lg:px-8">
-        <div className="flex items-center gap-2">
-          <Link className="flex items-center gap-2" to="/">
-            <Image alt="Printly Logo" className="size-6" height={24} src={"/icon.png"} width={24} />
-            <span className="font-mono text-xl font-bold">Printly</span>
-          </Link>
-        </div>
-        <div className="flex items-center gap-2">
-          <CartButton />
-          <LoggedIn>
-            <Button asChild variant="default">
-              <Link to="/dashboard">Dashboard</Link>
-            </Button>
-          </LoggedIn>
-          <LoggedOut>
-            <Button asChild variant="default">
-              <Link to="/auth">Sign In</Link>
-            </Button>
-          </LoggedOut>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="container mx-auto px-4 pt-24 pb-16 lg:px-8">
-        <div className="mb-6">
-          <Button asChild className="mb-4" variant="ghost">
-            <a href="/#products">
-              <ArrowLeft className="mr-2 h-4 w-4" />
+    <>
+      <SiteHeader />
+      <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pt-6 pb-16 sm:px-6 md:pt-10 lg:px-8">
+        <div className="flex flex-col items-start gap-1">
+          <Button asChild className="mb-2 -ml-2" size="sm" variant="ghost">
+            <Link hash="products" to="/">
+              <ArrowLeft data-icon="inline-start" />
               Continue Shopping
-            </a>
+            </Link>
           </Button>
-          <h1 className="text-3xl font-bold">Shopping Cart</h1>
-          <p className="text-muted-foreground">
-            {itemCount === 0 ? "No items in cart" : `${itemCount} ${itemCount === 1 ? "item" : "items"} in your cart`}
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Shopping Cart</h1>
+          {itemCount > 0 && (
+            <p className="text-muted-foreground">
+              {itemCount} {itemCount === 1 ? "item" : "items"}
+            </p>
+          )}
         </div>
 
         {items.length === 0 && !isRedirecting ? (
           <EmptyCart />
         ) : isRedirecting ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="mb-4 h-16 w-16 animate-spin rounded-full border-4 border-current border-t-transparent text-primary" />
-            <h2 className="mb-2 text-xl font-bold">Redirecting to your orders...</h2>
+          <div className="flex items-center justify-center gap-3 py-20 text-muted-foreground">
+            <Spinner className="size-5" />
+            <p>Opening your orders…</p>
           </div>
         ) : (
-          <div className="grid gap-8 lg:grid-cols-3">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3 lg:gap-8">
             {/* Cart Items */}
             <div className="lg:col-span-2">
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle>Cart Items</CardTitle>
+                  <CardTitle>
+                    <h2>Items</h2>
+                  </CardTitle>
                   <Button onClick={clearCart} size="sm" variant="ghost">
                     Clear All
                   </Button>
                 </CardHeader>
                 <CardContent>
-                  <div className="divide-y">
+                  <ul className="divide-y">
                     {items.map((item) => (
                       <CartItemRow
                         item={item}
@@ -227,25 +217,27 @@ function CartPage() {
                         onUpdateQuantity={(qty) => updateQuantity(item.variantId, qty, item.imprintId)}
                       />
                     ))}
-                  </div>
+                  </ul>
                 </CardContent>
               </Card>
             </div>
 
             {/* Order Summary */}
-            <div>
-              <Card className="sticky top-24">
+            <div className="lg:sticky lg:top-24">
+              <Card>
                 <CardHeader>
-                  <CardTitle>Order Summary</CardTitle>
+                  <CardTitle>
+                    <h2>Order Summary</h2>
+                  </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="flex flex-col gap-4 tabular-nums">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Subtotal</span>
                     <span>${total.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Shipping</span>
-                    <span className="text-green-600">Free</span>
+                    <span>Free</span>
                   </div>
                   <Separator />
                   <div className="flex justify-between text-lg font-bold">
@@ -255,28 +247,28 @@ function CartPage() {
                 </CardContent>
                 <CardFooter>
                   <Button
-                    className="w-full"
+                    className="h-11 w-full"
                     disabled={isCheckingOut || items.length === 0}
                     onClick={handleCheckout}
-                    size="lg"
                   >
-                    {isCheckingOut ? "Processing..." : "Complete Order"}
+                    {isCheckingOut && <Spinner data-icon="inline-start" />}
+                    {isCheckingOut ? "Placing Order…" : "Complete Order"}
                   </Button>
                 </CardFooter>
               </Card>
 
               {!claims && (
                 <p className="mt-4 text-center text-sm text-muted-foreground">
-                  <Link className="text-primary underline" to="/auth">
+                  <Link className="font-medium text-foreground underline underline-offset-4" to="/auth">
                     Sign in
                   </Link>{" "}
-                  to complete your purchase
+                  to complete your order.
                 </p>
               )}
             </div>
           </div>
         )}
       </main>
-    </div>
+    </>
   );
 }

@@ -1,76 +1,47 @@
-import { HelpCircle, Mail, MessageCircle, Phone } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { BookOpenIcon, MailIcon, MessageCircleIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "#/components/ui/button";
 
 export function ContactSection() {
   return (
-    <section className="container mx-auto px-6 py-24 lg:px-12" id="contact">
-      <div className="relative overflow-hidden rounded-[3rem] bg-muted/50 p-8 text-center md:p-16 lg:p-20">
-        <div className="pointer-events-none absolute top-0 right-0 p-12 opacity-5">
-          <HelpCircle className="size-64" />
-        </div>
-
-        <div className="relative z-10 mx-auto max-w-2xl space-y-8">
-          <div className="mb-4 inline-flex size-16 items-center justify-center rounded-2xl bg-primary text-white shadow-xl shadow-primary/20">
-            <MessageCircle className="size-8" />
-          </div>
-
-          <h2 className="text-4xl font-bold tracking-tight">Need a Hand?</h2>
-          <p className="text-xl leading-relaxed text-muted-foreground">
-            Whether you're stuck on a design or tracking a massive order, our dedicated support team is ready to help
-            you shine.
-          </p>
-
-          <div className="flex flex-wrap justify-center gap-6 pt-4">
-            <Button
-              className="h-16 rounded-2xl px-10 font-bold shadow-lg transition-all hover:shadow-primary/20"
-              onClick={() =>
-                toast.info("🚧 Demo Preview", {
-                  description: "This is a demo website — not an official store. No orders will be fulfilled.",
-                })
-              }
-              size="lg"
-            >
-              Chat With Support
-            </Button>
-            <Button
-              className="h-16 rounded-2xl bg-background px-10 font-bold transition-all"
-              onClick={() =>
-                toast.info("🚧 Demo Preview", {
-                  description: "This is a demo website — not an official store. No orders will be fulfilled.",
-                })
-              }
-              size="lg"
-              variant="outline"
-            >
-              View Knowledge Base
-            </Button>
-          </div>
-
-          <div className="mt-12 grid grid-cols-2 gap-8 border-t border-border pt-12 md:grid-cols-4">
-            <div className="space-y-1">
-              <Mail className="mx-auto mb-2 size-5 text-primary" />
-              <p className="text-sm font-bold">Email Us</p>
-              <p className="text-xs text-muted-foreground">apps@dennise.me</p>
-            </div>
-            <div className="space-y-1">
-              <Phone className="mx-auto mb-2 size-5 text-primary" />
-              <p className="text-sm font-bold">Call Us</p>
-              <p className="text-xs text-muted-foreground">1-800-PRINTLY</p>
-            </div>
-            <div className="space-y-1 text-center">
-              <div className="text-2xl leading-none font-bold text-primary">24/7</div>
-              <p className="text-sm font-bold">Availability</p>
-              <p className="text-xs text-muted-foreground">Always here</p>
-            </div>
-            <div className="space-y-1 text-center">
-              <div className="text-2xl leading-none font-bold text-primary">&lt;2h</div>
-              <p className="text-sm font-bold">Response Time</p>
-              <p className="text-xs text-muted-foreground">Average wait</p>
-            </div>
-          </div>
-        </div>
+    <section
+      className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 pt-4 pb-20 sm:px-6 md:pb-28 lg:flex-row lg:items-end lg:justify-between lg:px-8"
+      id="contact"
+    >
+      <div className="flex max-w-xl flex-col gap-3">
+        <h2 className="text-3xl font-bold tracking-tight md:text-4xl">Need a Hand?</h2>
+        <p className="text-lg leading-relaxed text-pretty text-muted-foreground">
+          Stuck on a design, or have a question about an order? Message the support team.
+        </p>
+        <a
+          className="flex w-fit items-center gap-2 py-1 font-medium underline-offset-4 hover:underline"
+          href="mailto:apps@dennise.me"
+        >
+          <MailIcon aria-hidden className="size-4" />
+          apps@dennise.me
+        </a>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Button asChild className="h-11 px-5 has-data-[icon=inline-start]:pl-4">
+          <Link to="/chat">
+            <MessageCircleIcon data-icon="inline-start" />
+            Chat With Support
+          </Link>
+        </Button>
+        <Button
+          className="h-11 px-5 has-data-[icon=inline-start]:pl-4"
+          onClick={() =>
+            toast.info("No Knowledge Base Yet", {
+              description: "Printly is a concept app, so there are no help articles.",
+            })
+          }
+          variant="outline"
+        >
+          <BookOpenIcon data-icon="inline-start" />
+          View Knowledge Base
+        </Button>
       </div>
     </section>
   );

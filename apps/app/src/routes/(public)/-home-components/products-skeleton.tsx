@@ -1,20 +1,15 @@
-import { Card, CardContent, CardHeader } from "#/components/ui/card";
 import { Skeleton } from "#/components/ui/skeleton";
 
 export function ProductsSkeleton() {
   return (
-    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-      {[1, 2, 3, 4].map((i) => (
-        <Card key={i}>
-          <Skeleton className="aspect-square rounded-t-xl" />
-          <CardHeader>
-            <Skeleton className="h-6 w-3/4" />
-            <Skeleton className="h-4 w-1/2" />
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-6 w-16" />
-          </CardContent>
-        </Card>
+    <div aria-busy className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">
+      {Array.from({ length: 4 }, (_, index) => (
+        <div className="flex flex-col gap-3" key={index}>
+          <Skeleton className="aspect-square rounded-xl" />
+          <Skeleton className="h-5 w-3/4" />
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-5 w-16 rounded-full" />
+        </div>
       ))}
     </div>
   );

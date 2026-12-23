@@ -63,7 +63,7 @@ function CheckoutPage() {
   if (isLoading) {
     return (
       <main className="flex min-h-dvh items-center justify-center">
-        <Spinner className="size-6" />
+        <Spinner aria-label="Loading Checkout" className="size-6" />
       </main>
     );
   }
@@ -72,11 +72,11 @@ function CheckoutPage() {
     return (
       <main className="flex min-h-dvh items-center justify-center p-6">
         <Alert className="max-w-md" variant="destructive">
-          <AlertTitle>Checkout unavailable</AlertTitle>
+          <AlertTitle>Checkout Unavailable</AlertTitle>
           <AlertDescription className="flex flex-col gap-4">
             {error ?? "This payment could not be found."}
             <Button asChild variant="outline">
-              <Link to="/orders">Return to orders</Link>
+              <Link to="/orders">Return to Orders</Link>
             </Button>
           </AlertDescription>
         </Alert>
@@ -90,23 +90,23 @@ function CheckoutPage() {
   }).format(payment.amount);
 
   return (
-    <main className="min-h-dvh bg-muted/30">
+    <main className="min-h-dvh bg-muted/30 pb-10">
       <header className="border-b bg-background">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-6">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <Link className="flex items-center gap-2 font-semibold" to="/">
-            <img alt="Printly" className="size-7" height={28} src="/icon.png" width={28} />
-            Printly checkout
+            <img alt="" className="size-7" height={28} src="/icon.png" width={28} />
+            Printly Checkout
           </Link>
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <LockKeyhole className="size-4" aria-hidden="true" />
-            Private checkout
+            Private Checkout
           </div>
         </div>
       </header>
 
-      <div className="mx-auto grid max-w-5xl gap-10 px-6 py-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(26rem,1fr)] lg:py-16">
-        <section className="flex flex-col gap-8 lg:pt-6">
-          <Button asChild className="w-fit" size="sm" variant="ghost">
+      <div className="mx-auto grid max-w-5xl gap-8 px-4 py-6 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(26rem,1fr)] lg:py-16">
+        <section className="flex flex-col gap-6 lg:pt-6">
+          <Button asChild className="-ml-2 w-fit" size="sm" variant="ghost">
             <Link search={{ order_id: payment.orderId }} to="/checkout/cancel">
               <ArrowLeft data-icon="inline-start" />
               Back
@@ -114,18 +114,18 @@ function CheckoutPage() {
           </Button>
 
           <div className="flex flex-col gap-2">
-            <p className="text-sm text-muted-foreground">Order {payment.orderId.slice(0, 8)}</p>
-            <p className="text-4xl font-semibold tracking-tight">{total}</p>
+            <h1 className="text-muted-foreground">Pay for Order #{payment.orderId.slice(0, 8)}</h1>
+            <p className="text-4xl font-semibold tracking-tight tabular-nums">{total}</p>
           </div>
 
-          <div className="flex flex-col gap-4 text-sm">
+          <div className="flex flex-col gap-4 text-sm tabular-nums">
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Printly order</span>
+              <span className="text-muted-foreground">Printly Order</span>
               <span>{total}</span>
             </div>
             <Separator />
             <div className="flex items-center justify-between font-medium">
-              <span>Total due</span>
+              <span>Total Due</span>
               <span>{total}</span>
             </div>
           </div>
@@ -133,7 +133,9 @@ function CheckoutPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl">Pay securely</CardTitle>
+            <CardTitle className="text-xl">
+              <h2>Pay Securely</h2>
+            </CardTitle>
             <CardDescription>Complete your order without leaving Printly.</CardDescription>
           </CardHeader>
           <CardContent>
@@ -141,7 +143,7 @@ function CheckoutPage() {
               <FieldGroup>
                 <Alert>
                   <ShieldCheck aria-hidden="true" />
-                  <AlertTitle>Test payment</AlertTitle>
+                  <AlertTitle>Test Payment</AlertTitle>
                   <AlertDescription>
                     Use any validly formatted details. Card details are validated in your browser and discarded.
                   </AlertDescription>
@@ -153,10 +155,10 @@ function CheckoutPage() {
                 </Field>
 
                 <FieldSet>
-                  <FieldLegend>Card information</FieldLegend>
+                  <FieldLegend>Card Information</FieldLegend>
                   <FieldGroup>
                     <Field>
-                      <FieldLabel htmlFor="card-number">Card number</FieldLabel>
+                      <FieldLabel htmlFor="card-number">Card Number</FieldLabel>
                       <Input
                         autoComplete="cc-number"
                         id="card-number"
@@ -198,14 +200,14 @@ function CheckoutPage() {
                 </FieldSet>
 
                 <Field>
-                  <FieldLabel htmlFor="card-name">Name on card</FieldLabel>
+                  <FieldLabel htmlFor="card-name">Name on Card</FieldLabel>
                   <Input autoComplete="cc-name" id="card-name" required />
                   <FieldDescription>This information is not saved.</FieldDescription>
                 </Field>
 
                 {error && (
                   <Alert variant="destructive">
-                    <AlertTitle>Payment failed</AlertTitle>
+                    <AlertTitle>Payment Failed</AlertTitle>
                     <AlertDescription>{error}</AlertDescription>
                   </Alert>
                 )}
@@ -213,9 +215,9 @@ function CheckoutPage() {
             </form>
           </CardContent>
           <CardFooter className="flex flex-col gap-3">
-            <Button className="w-full" disabled={isPaying} form="payment-form" size="lg" type="submit">
+            <Button className="h-11 w-full" disabled={isPaying} form="payment-form" type="submit">
               {isPaying ? <Spinner data-icon="inline-start" /> : <CreditCard data-icon="inline-start" />}
-              {isPaying ? "Processing" : `Pay ${total}`}
+              {isPaying ? "Processing…" : `Pay ${total}`}
             </Button>
             <p className="text-center text-xs text-muted-foreground">No card details are sent or stored.</p>
           </CardFooter>
