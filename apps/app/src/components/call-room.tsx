@@ -1,8 +1,10 @@
 import { useRealtimeKitClient } from "@cloudflare/realtimekit-react";
 import { provideRtkDesignSystem, RtkMeeting } from "@cloudflare/realtimekit-react-ui";
+import { PhoneOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CallStatusScreen } from "#/components/call-status-screen";
+import { Button } from "#/components/ui/button";
 import { API_URL } from "#/environment";
 import { CallType } from "#/lib/types/call";
 
@@ -87,6 +89,7 @@ function useMicrophoneRecording(meeting: Meeting | undefined, callId: string, ac
 export default function CallRoom({ token, isCaller, callType, onLeave, callId, accessToken }: CallRoomProps) {
   const [meeting, initMeeting] = useRealtimeKitClient();
   const [status, setStatus] = useState<"connecting" | "joined" | "failed">("connecting");
+  const [isDisconnected, setIsDisconnected] = useState(false);
   const onLeaveRef = useRef(onLeave);
   useEffect(() => {
     onLeaveRef.current = onLeave;
@@ -102,8 +105,15 @@ export default function CallRoom({ token, isCaller, callType, onLeave, callId, a
       return;
     }
 
-    const handleRoomJoined = () => setStatus("joined");
-    const handleRoomLeft = () => onLeaveRef.current();
+    const handleRoomJoined = () => {
+      setStatus("joined");
+      setIsDisconnected(false);
+    };
+    const handleRoomLeft = ({ state }: { state: string }) => {
+      // The meeting reconnects by itself after a lost connection, so only a final departure ends the call
+      if (state === "disconnected" || state === "failed") setIsDisconnected(true);
+      else onLeaveRef.current();
+    };
     meeting.self.on("roomJoined", handleRoomJoined);
     meeting.self.on("roomLeft", handleRoomLeft);
     const timer = setTimeout(
@@ -142,7 +152,7 @@ export default function CallRoom({ token, isCaller, callType, onLeave, callId, a
   }
 
   return (
-    <div className="size-full" ref={applyTheme}>
+    <div className="relative size-full" ref={applyTheme}>
       {/* The component reads the other settings when it receives the meeting, so the meeting has to come last. */}
       <RtkMeeting
         applyDesignSystem={false}
@@ -151,6 +161,12 @@ export default function CallRoom({ token, isCaller, callType, onLeave, callId, a
         showSetupScreen={false}
         meeting={meeting}
       />
+      {isDisconnected && (
+        <Button className="absolute top-16 right-4 gap-2" onClick={onLeave} variant="destructive">
+          <PhoneOff className="h-4 w-4" />
+          End Call
+        </Button>
+      )}
     </div>
   );
 }
