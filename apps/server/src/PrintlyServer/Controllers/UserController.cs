@@ -83,7 +83,7 @@ public class UserController(
         user.AvatarId = dto.AvatarId ?? user.AvatarId;
         user.Location = dto.Location ?? user.Location;
         user.Website = dto.Website ?? user.Website;
-        user.DateOfBirth = dto.DateOfBirth ?? user.DateOfBirth;
+        user.DateOfBirth = dto.RemoveDateOfBirth ? null : dto.DateOfBirth ?? user.DateOfBirth;
         if (dto.IsPrivate.HasValue)
             user.IsPrivate = dto.IsPrivate.Value;
         user.UpdatedAt = DateTime.UtcNow;
@@ -123,8 +123,8 @@ public class UserController(
         if (user == null)
             return NotFound();
 
-        var passwordValid = await userManager.CheckPasswordAsync(user, dto.Password);
-        if (!passwordValid)
+        // Guesses here count towards the same lockout as guesses at sign-in
+        if (await identityService.GetUserWithPassword(user.Email!, dto.Password) == null)
             return BadRequest("Invalid password");
 
         var existingUser = await userManager.FindByEmailAsync(dto.NewEmail);
@@ -155,6 +155,9 @@ public class UserController(
         var user = await userManager.FindByIdAsync(userId);
         if (user == null)
             return NotFound();
+
+        if (await identityService.GetUserWithPassword(user.Email!, dto.CurrentPassword) == null)
+            return BadRequest("Incorrect password.");
 
         var result = await userManager.ChangePasswordAsync(user, dto.CurrentPassword, dto.NewPassword);
         if (!result.Succeeded)

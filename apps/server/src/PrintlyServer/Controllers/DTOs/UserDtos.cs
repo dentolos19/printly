@@ -34,14 +34,18 @@ public record PublicUserProfileResponse(
     DateTime CreatedAt
 );
 
+/// <summary>
+/// Leaves out what does not change. Empty text removes a value, and a date has no empty form.
+/// </summary>
 public record UpdateProfileDto(
     [StringLength(50, MinimumLength = 1)] string? DisplayName,
     [StringLength(500)] string? Bio,
     Guid? AvatarId,
     [StringLength(100)] string? Location,
-    [Url][StringLength(200)] string? Website,
+    [RegularExpression("(?i)https?://.+")][StringLength(200)] string? Website,
     DateOnly? DateOfBirth,
-    bool? IsPrivate
+    bool? IsPrivate,
+    bool RemoveDateOfBirth = false
 );
 
 public record UpdateEmailDto([Required][EmailAddress][StringLength(256)] string NewEmail, [Required] string Password);

@@ -120,11 +120,17 @@ public class AuthController(
         if (user == null)
         {
             var name = result.Principal!.FindFirstValue(ClaimTypes.Name);
-            (user, _) = await identityService.CreateUser(email, displayName: name?[..Math.Min(name.Length, 50)]);
+            (user, _) = await identityService.CreateUser(
+                email,
+                displayName: name?[..Math.Min(name.Length, 50)],
+                emailConfirmed: true
+            );
         }
 
         if (user == null || user.IsBanned)
             return Redirect(returnUrl);
+
+        await identityService.ConfirmEmail(user);
 
         // Grant access token and generate refresh token
         var (accessToken, refreshToken) = await identityService.GrantUserAccess(user);

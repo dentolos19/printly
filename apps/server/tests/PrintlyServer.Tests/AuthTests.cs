@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using PrintlyServer.Services;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -221,6 +223,89 @@ public class AuthTests(ServerFixture server)
         );
 
         var response = await other.Client.PutAsJsonAsync("user/profile", new { avatarId = asset.Id }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GoogleSignInTakesTheAccountBackFromWhoeverRegisteredIt()
+    {
+        // Someone else registered with this address before its owner first signed in with Google
+        var squatter = await server.SignUp();
+
+        await using var scope = server.Services.CreateAsyncScope();
+        var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
+        await identity.ConfirmEmail((await identity.GetUser(squatter.Email))!);
+
+        var access = await squatter.Client.GetAsync("user/profile", TestContext.Current.CancellationToken);
+        var refresh = await squatter.Client.PostAsJsonAsync("auth/refresh", new { squatter.Tokens.RefreshToken }, TestContext.Current.CancellationToken);
+        var login = await squatter.Client.PostAsJsonAsync("auth/login", new { squatter.Email, ServerFixture.Password }, TestContext.Current.CancellationToken);
+        Assert.All([access, refresh, login], response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
+    }
+
+    [Fact]
+    public async Task GoogleSignInKeepsSessionsOfAConfirmedAccount()
+    {
+        var user = await server.SignUp();
+        await server.Database(db => db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(set => set.SetProperty(u => u.EmailConfirmed, true)));
+
+        await using var scope = server.Services.CreateAsyncScope();
+        var identity = scope.ServiceProvider.GetRequiredService<IdentityService>();
+        await identity.ConfirmEmail((await identity.GetUser(user.Email))!);
+
+        var access = await user.Client.GetAsync("user/profile", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, access.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("user/password")]
+    [InlineData("user/email")]
+    public async Task PasswordGuessesInSettingsLockTheAccount(string path)
+    {
+        var user = await server.SignUp();
+        object Body(string password) =>
+            path == "user/password"
+                ? new { currentPassword = password, newPassword = "Battery-Staple-2" }
+                : new { newEmail = $"{Guid.NewGuid():N}@example.com", password };
+
+        for (var i = 0; i < 5; i++)
+            await user.Client.PutAsJsonAsync(path, Body($"Guess-{i}-Wrong"), TestContext.Current.CancellationToken);
+        var response = await user.Client.PutAsJsonAsync(path, Body(ServerFixture.Password), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ProfileDetailsCanBeRemoved()
+    {
+        var user = await server.SignUp();
+        var filled = await user.Client.PutAsJsonAsync(
+            "user/profile",
+            new { bio = "Printer", location = "Here", website = "https://example.com", dateOfBirth = "2000-01-02" },
+            TestContext.Current.CancellationToken
+        );
+        Assert.Equal(HttpStatusCode.OK, filled.StatusCode);
+
+        var cleared = await user.Client.PutAsJsonAsync(
+            "user/profile",
+            new { bio = "", location = "", website = "", removeDateOfBirth = true },
+            TestContext.Current.CancellationToken
+        );
+        var saved = await server.Database(db => db.Users.SingleAsync(u => u.Id == user.Id));
+
+        Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
+        Assert.Equal(["", "", ""], [saved.Bio, saved.Location, saved.Website]);
+        Assert.Null(saved.DateOfBirth);
+    }
+
+    [Theory]
+    [InlineData("javascript:alert(1)//http://")]
+    [InlineData("ftp://example.com")]
+    public async Task WebsitesMustBeWebAddresses(string website)
+    {
+        var user = await server.SignUp();
+
+        var response = await user.Client.PutAsJsonAsync("user/profile", new { website }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

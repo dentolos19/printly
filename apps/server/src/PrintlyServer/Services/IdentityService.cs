@@ -84,13 +84,15 @@ public class IdentityService(IConfiguration configuration, DatabaseContext conte
     public async Task<(User? User, IdentityResult Result)> CreateUser(
         string email,
         string? password = null,
-        string? displayName = null
+        string? displayName = null,
+        bool emailConfirmed = false
     )
     {
         var user = new User
         {
             UserName = email,
             Email = email,
+            EmailConfirmed = emailConfirmed,
             DisplayName = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim(),
         };
 
@@ -107,6 +109,26 @@ public class IdentityService(IConfiguration configuration, DatabaseContext conte
             throw new InvalidOperationException("Failed to assign role to user.");
 
         return (user, userResult);
+    }
+
+    /// <summary>
+    /// Records that the owner of the address signed in. Whoever set the password before that never proved the address was
+    /// theirs, so the password and every session made with it stop working.
+    /// </summary>
+    public async Task ConfirmEmail(User user)
+    {
+        if (user.EmailConfirmed)
+            return;
+
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        user.EmailConfirmed = true;
+        var hadPassword = user.PasswordHash != null;
+        var result = hadPassword ? await userManager.RemovePasswordAsync(user) : await userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+            throw new InvalidOperationException("Failed to confirm the email address.");
+        if (hadPassword)
+            await RevokeAllRefreshTokens(user.Id);
+        await transaction.CommitAsync();
     }
 
     public async Task<User?> GetUser(string email)
