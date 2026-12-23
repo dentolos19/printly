@@ -294,7 +294,7 @@ export function ChatbotWidget() {
       {/* Chat Button */}
       {!isOpen && (
         <Button
-          className="fixed right-6 bottom-6 z-50 h-14 w-14 rounded-full shadow-lg transition-transform hover:scale-105"
+          className="fixed right-6 bottom-[calc(1.5rem+var(--concept-notice-height))] z-50 h-14 w-14 rounded-full shadow-lg transition-transform hover:scale-105"
           onClick={() => setIsOpen(true)}
           size="icon"
         >
@@ -307,7 +307,7 @@ export function ChatbotWidget() {
       {isOpen && (
         <div
           className={cn(
-            "fixed right-6 bottom-6 z-50 flex flex-col rounded-lg border bg-background shadow-2xl transition-all duration-200",
+            "fixed right-6 bottom-[calc(1.5rem+var(--concept-notice-height))] z-50 flex flex-col rounded-lg border bg-background shadow-2xl transition-all duration-200",
             isMinimized ? "h-14 w-80" : "h-[600px] max-h-[85vh] w-[420px] max-w-[calc(100vw-2rem)]",
           )}
         >

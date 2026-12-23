@@ -30,6 +30,7 @@ Printly uses a clean, neutral storefront look that lets product imagery and cust
 - Customer pages under `(platform)` and admin pages under `admin` use a collapsible icon sidebar with a full-height `SidebarInset` and a `h-14` header bar.
 - The designer and imprinter under `(tools)` are full-screen editors with a toolbar header, left and right panels, and a central canvas or 3D scene.
 - Pages that require sign-in or the `Admin` role render `AccessDenied` when access is missing.
+- Every page ends with a slim notice that the app is a concept, not for use in real situations. [`apps/app/src/components/concept-notice.tsx`](apps/app/src/components/concept-notice.tsx) stays fixed at the bottom of the screen, so anything pinned there or sized to the screen subtracts `--concept-notice-height`.
 
 ## Component Rules
 

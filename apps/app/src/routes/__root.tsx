@@ -2,6 +2,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-r
 import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
 
+import ConceptNotice from "#/components/concept-notice";
 import { Toaster } from "#/components/ui/sonner";
 import AuthProvider from "#/lib/providers/auth";
 import CartProvider from "#/lib/providers/cart";
@@ -52,6 +53,7 @@ export const Route = createRootRoute({
       </head>
       <body className="antialiased">
         {children}
+        <ConceptNotice />
         <Scripts />
       </body>
     </html>
