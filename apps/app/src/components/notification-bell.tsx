@@ -54,8 +54,6 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
   const fetchUnreadCount = useCallback(async () => {
     if (!tokens?.accessToken) return;
 
-    console.log("[NOTIFICATION BELL DEBUG] fetchUnreadCount called");
-
     try {
       const response = await fetch(`${API_URL}/notification/unread-count`, {
         headers: { Authorization: `Bearer ${tokens.accessToken}` },
@@ -63,10 +61,9 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
 
       if (response.ok) {
         const count: number = await response.json();
-        console.log("[NOTIFICATION BELL DEBUG] Unread count:", count);
         setUnreadCount(count);
       } else {
-        console.error("[NOTIFICATION BELL DEBUG] Error fetching unread count:", response.status);
+        console.error("[NotificationBell] Error fetching unread count:", response.status);
       }
     } catch (error) {
       console.error("Failed to fetch unread count:", error);
@@ -190,8 +187,6 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
     // Don't create duplicate connections
     if (connectionRef.current) return;
 
-    console.log("[NotificationBell] Setting up SignalR connection for real-time notifications");
-
     const connection = new signalR.HubConnectionBuilder()
       .withUrl(`${API_URL}/hubs/conversation`, {
         accessTokenFactory: () => tokens.accessToken,
@@ -201,8 +196,6 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
       .build();
 
     connection.on("ReceiveNotification", (notification: RealTimeNotification) => {
-      console.log("[NotificationBell] Received real-time notification:", notification);
-
       const formattedNotification: Notification = {
         id: notification.id,
         type: notification.type,
@@ -245,7 +238,6 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
     connection
       .start()
       .then(() => {
-        console.log("[NotificationBell] SignalR connected for notifications");
         connectionRef.current = connection;
       })
       .catch((err) => {

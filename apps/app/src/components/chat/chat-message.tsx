@@ -183,7 +183,7 @@ export const ChatMessage = forwardRef<HTMLDivElement, ChatMessageProps>(
                     {(!hasVoice || !content.startsWith("🎤")) && (!hasFile || !content.startsWith("📎")) && (
                       <div
                         className={cn(
-                          "prose prose-sm dark:prose-invert max-w-none rounded-2xl px-4 py-2.5 text-sm shadow-sm",
+                          "prose prose-sm max-w-none rounded-2xl px-4 py-2.5 text-sm shadow-sm dark:prose-invert",
                           isDeleted
                             ? "bg-muted text-muted-foreground italic"
                             : isCurrentUser

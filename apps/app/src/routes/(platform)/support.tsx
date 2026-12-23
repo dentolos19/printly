@@ -1,15 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import TicketInterface from "#/components/ticket-interface";
+import { conversationSearch } from "#/lib/search";
 
-function SupportPage() {
-  return (
-    <main className="flex h-full w-full items-center justify-center p-4">
-      <TicketInterface isAdmin={false} />
-    </main>
-  );
-}
-
+// Support moved to the chat page. Old links and emails still point here.
 export const Route = createFileRoute("/(platform)/support")({
-  component: SupportPage,
+  validateSearch: conversationSearch,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: "/chat", search, replace: true });
+  },
 });

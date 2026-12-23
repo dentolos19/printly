@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2, CircleAlert, Loader2 } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 
 import { Button } from "#/components/ui/button";
@@ -25,10 +25,7 @@ function CheckoutSuccessContent() {
     const verifyPayment = async () => {
       try {
         const payment = await server.api.payment.verifyPayment(paymentId);
-        if (payment.status !== PaymentStatus.Paid) {
-          // Still processing, but that's okay
-          console.log("Payment status:", payment.status);
-        }
+        setVerificationFailed(payment.status !== PaymentStatus.Paid);
       } catch (err) {
         console.error("Failed to verify payment:", err);
         setVerificationFailed(true);
@@ -57,18 +54,25 @@ function CheckoutSuccessContent() {
     <div className="flex min-h-[60vh] items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/50">
-            <CheckCircle2 className="h-10 w-10 text-green-600 dark:text-green-400" />
-          </div>
-          <CardTitle className="text-2xl">Payment Successful!</CardTitle>
-          <CardDescription>
-            Thank you for your purchase. Your order is now being processed.
-            {verificationFailed && (
-              <span className="mt-2 block text-xs">
-                Note: Please check your orders page to confirm your order status.
-              </span>
-            )}
-          </CardDescription>
+          {verificationFailed ? (
+            <>
+              <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/50">
+                <CircleAlert className="size-10 text-amber-600 dark:text-amber-400" />
+              </div>
+              <CardTitle className="text-2xl">Payment Not Confirmed</CardTitle>
+              <CardDescription>
+                We could not confirm this payment. Check your orders to see its status before you pay again.
+              </CardDescription>
+            </>
+          ) : (
+            <>
+              <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/50">
+                <CheckCircle2 className="size-10 text-green-600 dark:text-green-400" />
+              </div>
+              <CardTitle className="text-2xl">Payment Successful!</CardTitle>
+              <CardDescription>Thank you for your purchase. Your order is now being processed.</CardDescription>
+            </>
+          )}
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <Button asChild>

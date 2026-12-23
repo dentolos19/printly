@@ -45,7 +45,8 @@ export default function ServerProvider({ children }: { children: React.ReactNode
       init?: RequestInit,
       retryAuth = true,
       accessTokenOverride?: string,
-      retryWhenBackendReady = true,
+      // Only reads are repeated: the server may have handled a write whose response was lost
+      retryWhenBackendReady = ["GET", "HEAD"].includes(init?.method?.toUpperCase() ?? "GET"),
     ): Promise<Response> => {
       const headers = normalizeHeaders(init?.headers);
       const accessToken = accessTokenOverride ?? tokens?.accessToken;

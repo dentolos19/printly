@@ -54,22 +54,6 @@ export default function initVariantController(fetch: ServerFetch) {
       return response.json();
     },
 
-    // Get single variant
-    getVariant: async (id: string): Promise<ProductVariantWithProductResponse> => {
-      const response = await fetch(`/variants/${id}`, { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch variant" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch variant",
-        );
-      }
-
-      return response.json();
-    },
-
     // Create variant
     createVariant: async (data: CreateProductVariantDto): Promise<ProductVariantWithProductResponse> => {
       const response = await fetch("/variants", {
@@ -156,38 +140,6 @@ export default function initVariantController(fetch: ServerFetch) {
           typeof error === "object" && error !== null && "message" in error
             ? (error as { message: string }).message
             : "Failed to remove image",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Get variants by size
-    getVariantsBySize: async (size: ProductSize): Promise<ProductVariantWithProductResponse[]> => {
-      const response = await fetch(`/variants/by-size/${size}`, { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch variants by size" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch variants by size",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Get variants by color
-    getVariantsByColor: async (color: string): Promise<ProductVariantWithProductResponse[]> => {
-      const response = await fetch(`/variants/by-color/${color}`, { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch variants by color" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch variants by color",
         );
       }
 

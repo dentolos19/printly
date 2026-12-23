@@ -68,28 +68,10 @@ export enum ReportReason {
   Other = 7,
 }
 
-export enum FollowRequestStatus {
-  Pending = 0,
-  Approved = 1,
-  Rejected = 2,
-}
-
-export const ReactionTypeLabels: Record<ReactionType, string> = {
-  [ReactionType.Like]: "Like",
-  [ReactionType.Love]: "Love",
-  [ReactionType.Wow]: "Wow",
-};
-
 export const ReactionTypeEmojis: Record<ReactionType, string> = {
   [ReactionType.Like]: "👍",
   [ReactionType.Love]: "❤️",
   [ReactionType.Wow]: "😮",
-};
-
-export const PostStatusLabels: Record<PostStatus, string> = {
-  [PostStatus.Draft]: "Draft",
-  [PostStatus.Published]: "Published",
-  [PostStatus.Archived]: "Archived",
 };
 
 export const ReportReasonLabels: Record<ReportReason, string> = {
@@ -211,13 +193,6 @@ export type PostReactionResponse = {
   createdAt: string;
 };
 
-export type PostBookmarkResponse = {
-  id: string;
-  postId: string;
-  userId: string;
-  createdAt: string;
-};
-
 export type BookmarkedPostResponse = {
   id: string;
   createdAt: string;
@@ -262,17 +237,9 @@ export type CreateCommentDto = {
   parentId?: string;
 };
 
-export type UpdateCommentDto = {
-  content: string;
-};
-
 export type CreateReactionDto = {
   postId: string;
   reactionType: ReactionType;
-};
-
-export type CreateBookmarkDto = {
-  postId: string;
 };
 
 // AI Caption Types
@@ -324,38 +291,6 @@ export type FollowCountsResponse = {
 export type FollowListQuery = {
   page?: number;
   pageSize?: number;
-};
-
-// Notification Types
-export type CommunityNotificationResponse = {
-  id: string;
-  type: NotificationType;
-  title: string;
-  message: string;
-  isRead: boolean;
-  readAt: string | null;
-  actionUrl: string | null;
-  createdAt: string;
-};
-
-export type CommunityNotificationListResponse = {
-  notifications: CommunityNotificationResponse[];
-  totalCount: number;
-  unreadCount: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
-};
-
-export type NotificationCountResponse = {
-  totalCount: number;
-  unreadCount: number;
-};
-
-export type NotificationListQuery = {
-  page?: number;
-  pageSize?: number;
-  unreadOnly?: boolean;
 };
 
 // Report Types
@@ -447,12 +382,6 @@ export type BlockListQuery = {
 
 // ==================== New Feature Types ====================
 
-// Tag Types
-export type TagSummaryResponse = {
-  name: string;
-  postCount: number;
-};
-
 // Comment Reaction Types
 export type CommentReactionResponse = {
   id: string;
@@ -472,11 +401,6 @@ export type PostShareResponse = {
   createdAt: string;
 };
 
-export type ShareListResponse = {
-  shares: PostShareResponse[];
-  totalCount: number;
-};
-
 // Mute Types
 export type MutedUserResponse = {
   userId: string;
@@ -487,41 +411,6 @@ export type MutedUserResponse = {
 export type MuteListResponse = {
   users: MutedUserResponse[];
   totalCount: number;
-};
-
-// Follow Request Types
-export type FollowRequestResponse = {
-  id: string;
-  requesterId: string;
-  requesterName: string;
-  createdAt: string;
-};
-
-// Notification Preference Types
-export type NotificationPreferenceResponse = {
-  likes: boolean;
-  comments: boolean;
-  follows: boolean;
-  mentions: boolean;
-  shares: boolean;
-};
-
-export type UpdateNotificationPreferenceDto = {
-  likes?: boolean;
-  comments?: boolean;
-  follows?: boolean;
-  mentions?: boolean;
-  shares?: boolean;
-};
-
-// Analytics Types
-export type PostAnalyticsResponse = {
-  postId: string;
-  viewCount: number;
-  reactionCount: number;
-  commentCount: number;
-  shareCount: number;
-  bookmarkCount: number;
 };
 
 export type ProfileStatsResponse = {
@@ -706,13 +595,6 @@ export default function initCommunityController(fetch: ServerFetch) {
 
     // ==================== Comments ====================
 
-    // Get comments for a post
-    getComments: async (postId: string): Promise<PostCommentResponse[]> => {
-      const response = await fetch(`/community/posts/${postId}/comments`, { method: "GET" });
-      if (!response.ok) throw await buildError(response, "Failed to fetch comments");
-      return response.json();
-    },
-
     // Get replies for a comment
     getReplies: async (commentId: string): Promise<PostCommentResponse[]> => {
       const response = await fetch(`/community/comments/${commentId}/replies`, { method: "GET" });
@@ -728,17 +610,6 @@ export default function initCommunityController(fetch: ServerFetch) {
         body: JSON.stringify(data),
       });
       if (!response.ok) throw await buildError(response, "Failed to create comment");
-      return response.json();
-    },
-
-    // Update a comment
-    updateComment: async (id: string, data: UpdateCommentDto): Promise<PostCommentResponse> => {
-      const response = await fetch(`/community/comments/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!response.ok) throw await buildError(response, "Failed to update comment");
       return response.json();
     },
 
@@ -769,13 +640,6 @@ export default function initCommunityController(fetch: ServerFetch) {
 
     // ==================== Reactions ====================
 
-    // Get reactions for a post
-    getReactions: async (postId: string): Promise<ReactionSummary[]> => {
-      const response = await fetch(`/community/posts/${postId}/reactions`, { method: "GET" });
-      if (!response.ok) throw await buildError(response, "Failed to fetch reactions");
-      return response.json();
-    },
-
     // Create or update a reaction
     createOrUpdateReaction: async (data: CreateReactionDto): Promise<PostReactionResponse> => {
       const response = await fetch("/community/reactions", {
@@ -802,28 +666,11 @@ export default function initCommunityController(fetch: ServerFetch) {
       return response.json();
     },
 
-    // Create a bookmark
-    createBookmark: async (data: CreateBookmarkDto): Promise<PostBookmarkResponse> => {
-      const response = await fetch("/community/bookmarks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!response.ok) throw await buildError(response, "Failed to create bookmark");
-      return response.json();
-    },
-
     // Toggle bookmark
     toggleBookmark: async (postId: string): Promise<BookmarkToggleResponse> => {
       const response = await fetch(`/community/bookmarks/${postId}/toggle`, { method: "POST" });
       if (!response.ok) throw await buildError(response, "Failed to toggle bookmark");
       return response.json();
-    },
-
-    // Delete bookmark
-    deleteBookmark: async (postId: string): Promise<void> => {
-      const response = await fetch(`/community/bookmarks/${postId}`, { method: "DELETE" });
-      if (!response.ok) throw await buildError(response, "Failed to remove bookmark");
     },
 
     // ==================== Content Discovery ====================
@@ -844,21 +691,6 @@ export default function initCommunityController(fetch: ServerFetch) {
       return response.json();
     },
 
-    // Get popular tags
-    getPopularTags: async (count = 10): Promise<TagSummaryResponse[]> => {
-      const response = await fetch(`/community/tags/popular?limit=${count}`, { method: "GET" });
-      if (!response.ok) throw await buildError(response, "Failed to fetch popular tags");
-      return response.json();
-    },
-
-    // Get personalized feed
-    getPersonalizedFeed: async (page = 1, pageSize = 12): Promise<PostFeedResponse> => {
-      const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
-      const response = await fetch(`/community/posts/feed?${params}`, { method: "GET" });
-      if (!response.ok) throw await buildError(response, "Failed to fetch personalized feed");
-      return response.json();
-    },
-
     // Get explore feed
     getExploreFeed: async (page = 1, pageSize = 12): Promise<PostFeedResponse> => {
       const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
@@ -876,26 +708,7 @@ export default function initCommunityController(fetch: ServerFetch) {
       return response.json();
     },
 
-    // Get post shares
-    getPostShares: async (postId: string): Promise<ShareListResponse> => {
-      const response = await fetch(`/community/posts/${postId}/shares`, { method: "GET" });
-      if (!response.ok) throw await buildError(response, "Failed to fetch shares");
-      return response.json();
-    },
-
     // ==================== Pinning ====================
-
-    // Pin a post
-    pinPost: async (postId: string): Promise<void> => {
-      const response = await fetch(`/community/posts/${postId}/pin`, { method: "POST" });
-      if (!response.ok) throw await buildError(response, "Failed to pin post");
-    },
-
-    // Unpin a post
-    unpinPost: async (postId: string): Promise<void> => {
-      const response = await fetch(`/community/posts/${postId}/pin`, { method: "DELETE" });
-      if (!response.ok) throw await buildError(response, "Failed to unpin post");
-    },
 
     // Get pinned posts for a user
     getPinnedPosts: async (userId: string): Promise<PostSummaryResponse[]> => {
@@ -905,16 +718,6 @@ export default function initCommunityController(fetch: ServerFetch) {
     },
 
     // ==================== Moderation ====================
-
-    // Flag a post (admin)
-    flagPost: async (postId: string, isNsfw: boolean, contentWarning?: string): Promise<void> => {
-      const response = await fetch(`/community/admin/posts/${postId}/flag`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isNsfw, contentWarning }),
-      });
-      if (!response.ok) throw await buildError(response, "Failed to flag post");
-    },
 
     // Mute a user
     muteUser: async (userId: string): Promise<void> => {
@@ -952,13 +755,6 @@ export default function initCommunityController(fetch: ServerFetch) {
       return response.json();
     },
 
-    // Get incoming follow requests
-    getIncomingFollowRequests: async (): Promise<FollowRequestResponse[]> => {
-      const response = await fetch("/community/follow/requests/incoming", { method: "GET" });
-      if (!response.ok) throw await buildError(response, "Failed to fetch follow requests");
-      return response.json();
-    },
-
     // Approve follow request
     approveFollowRequest: async (requestId: string): Promise<void> => {
       const response = await fetch(`/community/follow/requests/${requestId}/approve`, { method: "POST" });
@@ -973,59 +769,12 @@ export default function initCommunityController(fetch: ServerFetch) {
 
     // ==================== Notifications (Push & Preferences) ====================
 
-    // Register push token
-    registerPushToken: async (token: string, platform: string): Promise<void> => {
-      const response = await fetch("/community/notifications/push-token", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, platform }),
-      });
-      if (!response.ok) throw await buildError(response, "Failed to register push token");
-    },
-
-    // Remove push token
-    removePushToken: async (token: string): Promise<void> => {
-      const response = await fetch("/community/notifications/push-token", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token }),
-      });
-      if (!response.ok) throw await buildError(response, "Failed to remove push token");
-    },
-
-    // Get notification preferences
-    getNotificationPreferences: async (): Promise<NotificationPreferenceResponse> => {
-      const response = await fetch("/community/notifications/preferences", { method: "GET" });
-      if (!response.ok) throw await buildError(response, "Failed to fetch notification preferences");
-      return response.json();
-    },
-
-    // Update notification preferences
-    updateNotificationPreferences: async (
-      data: UpdateNotificationPreferenceDto,
-    ): Promise<NotificationPreferenceResponse> => {
-      const response = await fetch("/community/notifications/preferences", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!response.ok) throw await buildError(response, "Failed to update notification preferences");
-      return response.json();
-    },
-
     // ==================== Analytics ====================
 
     // Record a post view
     recordPostView: async (postId: string): Promise<void> => {
       const response = await fetch(`/community/posts/${postId}/view`, { method: "POST" });
       if (!response.ok) throw await buildError(response, "Failed to record post view");
-    },
-
-    // Get post analytics (author only)
-    getPostAnalytics: async (postId: string): Promise<PostAnalyticsResponse> => {
-      const response = await fetch(`/community/posts/${postId}/analytics`, { method: "GET" });
-      if (!response.ok) throw await buildError(response, "Failed to fetch post analytics");
-      return response.json();
     },
 
     // Get profile stats
@@ -1037,40 +786,6 @@ export default function initCommunityController(fetch: ServerFetch) {
 
     // ==================== Admin ====================
 
-    // [Admin] Get all posts including deleted
-    getAdminPosts: async (query?: PostFeedQuery & { visibility?: PostVisibility }): Promise<PostFeedResponse> => {
-      const params = new URLSearchParams();
-      if (query?.page) params.append("page", String(query.page));
-      if (query?.pageSize) params.append("pageSize", String(query.pageSize));
-      if (query?.status !== undefined) params.append("status", String(query.status));
-      if (query?.authorId) params.append("authorId", query.authorId);
-      if (query?.searchTerm) params.append("searchTerm", query.searchTerm);
-      if (query?.visibility !== undefined) params.append("visibility", String(query.visibility));
-
-      const url = `/community/admin/posts${params.toString() ? `?${params}` : ""}`;
-      const response = await fetch(url, { method: "GET" });
-      if (!response.ok) throw await buildError(response, "Failed to fetch posts");
-      return response.json();
-    },
-
-    // [Admin] Hard delete a post
-    hardDeletePost: async (id: string): Promise<void> => {
-      const response = await fetch(`/community/posts/${id}/permanent`, { method: "DELETE" });
-      if (!response.ok) throw await buildError(response, "Failed to permanently delete post");
-    },
-
-    // [Admin] Restore a deleted post
-    restorePost: async (id: string): Promise<void> => {
-      const response = await fetch(`/community/posts/${id}/restore`, { method: "POST" });
-      if (!response.ok) throw await buildError(response, "Failed to restore post");
-    },
-
-    // [Admin] Delete any comment
-    adminDeleteComment: async (id: string): Promise<void> => {
-      const response = await fetch(`/community/admin/comments/${id}`, { method: "DELETE" });
-      if (!response.ok) throw await buildError(response, "Failed to delete comment");
-    },
-
     // [Admin] Get overview stats
     getAdminOverviewStats: async (): Promise<AdminOverviewStatsResponse> => {
       const response = await fetch("/community/admin/stats/overview", { method: "GET" });
@@ -1080,7 +795,7 @@ export default function initCommunityController(fetch: ServerFetch) {
 
     // [Admin] Get trending tags
     getAdminTrendingTags: async (count = 10): Promise<AdminTrendingTagResponse[]> => {
-      const response = await fetch(`/community/admin/stats/trending-tags?count=${count}`, { method: "GET" });
+      const response = await fetch(`/community/admin/stats/trending-tags?limit=${count}`, { method: "GET" });
       if (!response.ok) throw await buildError(response, "Failed to fetch trending tags");
       return response.json();
     },
@@ -1099,13 +814,6 @@ export default function initCommunityController(fetch: ServerFetch) {
       const url = `/community/admin/users${params.toString() ? `?${params}` : ""}`;
       const response = await fetch(url, { method: "GET" });
       if (!response.ok) throw await buildError(response, "Failed to fetch users");
-      return response.json();
-    },
-
-    // [Admin] Get user posts
-    getAdminUserPosts: async (userId: string): Promise<PostSummaryResponse[]> => {
-      const response = await fetch(`/community/admin/users/${userId}/posts`, { method: "GET" });
-      if (!response.ok) throw await buildError(response, "Failed to fetch user posts");
       return response.json();
     },
 
@@ -1179,50 +887,6 @@ export default function initCommunityController(fetch: ServerFetch) {
 
     // ==================== Notifications ====================
 
-    // Get community notifications
-    getNotifications: async (query?: NotificationListQuery): Promise<CommunityNotificationListResponse> => {
-      const params = new URLSearchParams();
-      if (query?.page) params.append("page", String(query.page));
-      if (query?.pageSize) params.append("pageSize", String(query.pageSize));
-      if (query?.unreadOnly !== undefined) params.append("unreadOnly", String(query.unreadOnly));
-
-      const url = `/community/notifications${params.toString() ? `?${params}` : ""}`;
-      const response = await fetch(url, { method: "GET" });
-      if (!response.ok) throw await buildError(response, "Failed to fetch notifications");
-      return response.json();
-    },
-
-    // Get notification counts
-    getNotificationCount: async (): Promise<NotificationCountResponse> => {
-      const response = await fetch("/community/notifications/count", { method: "GET" });
-      if (!response.ok) throw await buildError(response, "Failed to fetch notification count");
-      return response.json();
-    },
-
-    // Mark a notification as read
-    markNotificationRead: async (id: string): Promise<void> => {
-      const response = await fetch(`/community/notifications/${id}/read`, { method: "POST" });
-      if (!response.ok) throw await buildError(response, "Failed to mark notification as read");
-    },
-
-    // Mark all notifications as read
-    markAllNotificationsRead: async (): Promise<void> => {
-      const response = await fetch("/community/notifications/read-all", { method: "POST" });
-      if (!response.ok) throw await buildError(response, "Failed to mark all notifications as read");
-    },
-
-    // Delete a notification
-    deleteNotification: async (id: string): Promise<void> => {
-      const response = await fetch(`/community/notifications/${id}`, { method: "DELETE" });
-      if (!response.ok) throw await buildError(response, "Failed to delete notification");
-    },
-
-    // Delete all notifications
-    deleteAllNotifications: async (): Promise<void> => {
-      const response = await fetch("/community/notifications/all", { method: "DELETE" });
-      if (!response.ok) throw await buildError(response, "Failed to delete all notifications");
-    },
-
     // ==================== Reports ====================
 
     // Create a report
@@ -1233,13 +897,6 @@ export default function initCommunityController(fetch: ServerFetch) {
         body: JSON.stringify(data),
       });
       if (!response.ok) throw await buildError(response, "Failed to create report");
-      return response.json();
-    },
-
-    // Get my reports
-    getMyReports: async (): Promise<ReportResponse[]> => {
-      const response = await fetch("/community/reports/my", { method: "GET" });
-      if (!response.ok) throw await buildError(response, "Failed to fetch your reports");
       return response.json();
     },
 

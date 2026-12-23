@@ -11,16 +11,6 @@ export interface ReplyInfo {
   content: string;
 }
 
-export interface FileUploadInfo {
-  file: File;
-  preview?: string;
-}
-
-export interface VoiceRecordingInfo {
-  blob: Blob;
-  duration: number;
-}
-
 export interface MessageInputProps {
   onSend: (content: string, replyToMessageId?: string) => void;
   onSendFile?: (file: File, content: string, replyToMessageId?: string) => void;

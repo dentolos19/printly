@@ -130,17 +130,6 @@ export type RefundResponse = {
   updatedAt: string;
 };
 
-export type RefundSummaryResponse = {
-  id: string;
-  orderId: string;
-  requestedAmount: number;
-  approvedAmount: number | null;
-  reason: RefundReason;
-  status: RefundStatus;
-  requestedAt: string;
-  processedAt: string | null;
-};
-
 export type RefundWithOrderResponse = RefundResponse & {
   orderTotalAmount: number;
   orderStatus: OrderStatus;
@@ -187,22 +176,6 @@ export default function initRefundController(fetch: ServerFetch) {
       return response.json();
     },
 
-    // Get all refunds for current user
-    getMyRefunds: async (): Promise<RefundSummaryResponse[]> => {
-      const response = await fetch("/refunds/my", { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch refunds" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch refunds",
-        );
-      }
-
-      return response.json();
-    },
-
     // Get refund for a specific order
     getRefundByOrder: async (orderId: string): Promise<RefundResponse> => {
       const response = await fetch(`/refunds/order/${orderId}`, { method: "GET" });
@@ -217,22 +190,6 @@ export default function initRefundController(fetch: ServerFetch) {
       }
 
       return response.json();
-    },
-
-    // Cancel a pending refund request
-    cancelRefundRequest: async (id: string): Promise<void> => {
-      const response = await fetch(`/refunds/${id}/cancel`, {
-        method: "PUT",
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to cancel refund request" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to cancel refund request",
-        );
-      }
     },
 
     // ==================== Admin Endpoints ====================
@@ -251,40 +208,6 @@ export default function initRefundController(fetch: ServerFetch) {
           typeof error === "object" && error !== null && "message" in error
             ? (error as { message: string }).message
             : "Failed to fetch refunds",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Get a specific refund (admin only)
-    getRefund: async (id: string): Promise<RefundResponse> => {
-      const response = await fetch(`/refunds/${id}`, { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch refund" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch refund",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Mark refund as under review (admin only)
-    markUnderReview: async (id: string): Promise<RefundResponse> => {
-      const response = await fetch(`/refunds/${id}/review`, {
-        method: "PUT",
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to mark refund as under review" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to mark refund as under review",
         );
       }
 
@@ -343,26 +266,6 @@ export default function initRefundController(fetch: ServerFetch) {
           typeof error === "object" && error !== null && "message" in error
             ? (error as { message: string }).message
             : "Failed to process refund",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Link a conversation to a refund (admin only)
-    linkConversation: async (id: string, conversationId: string): Promise<RefundResponse> => {
-      const response = await fetch(`/refunds/${id}/conversation`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(conversationId),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to link conversation" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to link conversation",
         );
       }
 

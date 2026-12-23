@@ -64,21 +64,6 @@ export default function initPrintAreaController(fetch: ServerFetch) {
       return response.json();
     },
 
-    getPrintArea: async (id: string): Promise<PrintAreaResponse> => {
-      const response = await fetch(`/print-areas/${id}`, { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch print area" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch print area",
-        );
-      }
-
-      return response.json();
-    },
-
     createPrintArea: async (dto: CreatePrintAreaDto): Promise<PrintAreaResponse> => {
       const response = await fetch("/print-areas", {
         method: "POST",
@@ -145,19 +130,6 @@ export default function initPrintAreaController(fetch: ServerFetch) {
           typeof error === "object" && error !== null && "message" in error
             ? (error as { message: string }).message
             : "Failed to delete print area",
-        );
-      }
-    },
-
-    deleteAllForProduct: async (productId: string): Promise<void> => {
-      const response = await fetch(`/print-areas/product/${productId}`, { method: "DELETE" });
-
-      if (!response.ok && response.status !== 204) {
-        const error = await response.json().catch(() => ({ message: "Failed to delete print areas" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to delete print areas",
         );
       }
     },

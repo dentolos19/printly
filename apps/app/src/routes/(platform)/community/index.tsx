@@ -7,6 +7,7 @@ import { Button } from "#/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
+import { postSearch } from "#/lib/search";
 import {
   type BookmarkedPostResponse,
   type CommunityStatsResponse,
@@ -32,6 +33,7 @@ function CommunityPage() {
   const { api } = useServer();
   const { claims } = useAuth();
   const navigate = useNavigate();
+  const { post: selectedPostId } = Route.useSearch();
 
   const [activeTab, setActiveTab] = useState("feed");
   const [posts, setPosts] = useState<PostSummaryResponse[]>([]);
@@ -52,8 +54,6 @@ function CommunityPage() {
   const [searchTerm, setSearchTerm] = useState("");
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
-  const [postDetailOpen, setPostDetailOpen] = useState(false);
 
   const loadPosts = useCallback(async () => {
     setLoading(true);
@@ -220,8 +220,7 @@ function CommunityPage() {
   };
 
   const handleComment = (postId: string) => {
-    setSelectedPostId(postId);
-    setPostDetailOpen(true);
+    navigate({ to: "/community", search: { post: postId }, resetScroll: false });
   };
 
   const handleTagClick = (tag: string) => {
@@ -395,16 +394,19 @@ function CommunityPage() {
       />
 
       <PostDetailDialog
-        onOpenChange={setPostDetailOpen}
+        onOpenChange={(open) => {
+          if (!open) navigate({ to: "/community", search: {}, resetScroll: false });
+        }}
         onPostUpdated={handlePostUpdated}
         onTagClick={handleTagClick}
-        open={postDetailOpen}
-        postId={selectedPostId}
+        open={selectedPostId !== undefined}
+        postId={selectedPostId ?? null}
       />
     </div>
   );
 }
 
 export const Route = createFileRoute("/(platform)/community/")({
+  validateSearch: postSearch,
   component: CommunityPage,
 });

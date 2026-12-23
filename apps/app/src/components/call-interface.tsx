@@ -320,7 +320,6 @@ function CallAudioRecorder({ callId, accessToken }: { callId: string; accessToke
   const uploadRecording = useCallback(
     async (blob: Blob) => {
       if (isUploadingRef.current || blob.size < 5000) {
-        console.log("[CallRecorder] Skipping upload, blob size:", blob.size);
         return;
       }
       isUploadingRef.current = true;
@@ -336,9 +335,7 @@ function CallAudioRecorder({ callId, accessToken }: { callId: string; accessToke
           body: formData,
         });
 
-        if (response.ok) {
-          console.log("[CallRecorder] Recording uploaded successfully");
-        } else {
+        if (!response.ok) {
           console.error("[CallRecorder] Upload failed:", await response.text());
         }
       } catch (e) {
@@ -363,17 +360,6 @@ function CallAudioRecorder({ callId, accessToken }: { callId: string; accessToke
           ? "audio/webm;codecs=opus"
           : "audio/webm";
 
-        console.log(
-          "[CallRecorder] Starting with track:",
-          track.label,
-          "enabled:",
-          track.enabled,
-          "readyState:",
-          track.readyState,
-          "mimeType:",
-          mimeType,
-        );
-
         const recorder = new MediaRecorder(stream, {
           mimeType,
           audioBitsPerSecond: 64000,
@@ -385,18 +371,11 @@ function CallAudioRecorder({ callId, accessToken }: { callId: string; accessToke
 
         recorder.onstop = () => {
           const blob = new Blob(chunksRef.current, { type: mimeType });
-          console.log(
-            "[CallRecorder] Stopped, size:",
-            (blob.size / 1024).toFixed(1),
-            "KB, chunks:",
-            chunksRef.current.length,
-          );
           uploadRecording(blob);
         };
 
         recorderRef.current = recorder;
         recorder.start(3000);
-        console.log("[CallRecorder] Recording started from LiveKit mic track");
       } catch (e) {
         console.error("[CallRecorder] Failed to start:", e);
         hasStartedRef.current = false;
@@ -411,14 +390,12 @@ function CallAudioRecorder({ callId, accessToken }: { callId: string; accessToke
     // Check if the mic track is already published
     const existingPub = room.localParticipant.getTrackPublication(Track.Source.Microphone);
     if (existingPub?.track?.mediaStreamTrack) {
-      console.log("[CallRecorder] Mic track already available");
       startRecording(existingPub.track.mediaStreamTrack);
     }
 
     // Also listen for when the track gets published (covers the case where it's not ready yet)
     const handleLocalTrackPublished = (publication: LocalTrackPublication) => {
       if (publication.source === Track.Source.Microphone && publication.track?.mediaStreamTrack) {
-        console.log("[CallRecorder] Mic track just published");
         startRecording(publication.track.mediaStreamTrack);
       }
     };

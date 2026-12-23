@@ -29,12 +29,6 @@ export type UpdateImprintDto = {
   previewId?: string | null;
 };
 
-export type ImprintValidationResponse = {
-  isValid: boolean;
-  customizationPrice: number;
-  message?: string | null;
-};
-
 export default function initImprintController(fetch: ServerFetch) {
   return {
     getImprints: async (): Promise<Imprint[]> => {
@@ -102,18 +96,6 @@ export default function initImprintController(fetch: ServerFetch) {
       if (!response.ok) {
         throw new Error("Failed to delete imprint");
       }
-    },
-
-    validateImprintForProduct: async (imprintId: string, productId: string): Promise<ImprintValidationResponse> => {
-      const response = await fetch(`/imprint/${imprintId}/validate/${productId}`, {
-        method: "GET",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to validate imprint for product");
-      }
-
-      return response.json();
     },
   };
 }

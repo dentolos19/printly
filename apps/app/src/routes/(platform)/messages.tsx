@@ -1,27 +1,11 @@
-import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-function MessagesPage() {
-  const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as Record<string, string | undefined>;
+import { conversationSearch } from "#/lib/search";
 
-  useEffect(() => {
-    // Redirect to chat page with the same query parameters
-    const conversationId = search["conversation"];
-    if (conversationId) {
-      navigate({ to: "/chat", search: { conversation: conversationId } });
-    } else {
-      navigate({ to: "/chat" });
-    }
-  }, [navigate, search]);
-
-  return (
-    <div className="flex min-h-screen items-center justify-center">
-      <p className="text-muted-foreground">Redirecting to chat...</p>
-    </div>
-  );
-}
-
+// Messages moved to the chat page. Old links still point here.
 export const Route = createFileRoute("/(platform)/messages")({
-  component: MessagesPage,
+  validateSearch: conversationSearch,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: "/chat", search, replace: true });
+  },
 });

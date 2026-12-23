@@ -20,8 +20,20 @@ import { ScrollArea } from "#/components/ui/scroll-area";
 import { Textarea } from "#/components/ui/textarea";
 import { API_URL } from "#/environment";
 import { useAuth } from "#/lib/providers/auth";
-import type { AIModel, ToolAction } from "#/lib/server/chatbot";
 import { cn, formatMessageTime } from "#/lib/utils";
+
+interface ToolAction {
+  type: string;
+  conversationId?: string;
+  subject?: string;
+}
+
+interface AIModel {
+  id: string;
+  displayName: string;
+  description: string;
+  isDefault: boolean;
+}
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -363,7 +375,7 @@ export function ChatbotWidget() {
                         {message.role === "user" ? (
                           <p className="break-words whitespace-pre-wrap">{message.content}</p>
                         ) : (
-                          <div className="prose prose-sm dark:prose-invert max-w-none">
+                          <div className="prose prose-sm max-w-none dark:prose-invert">
                             <ReactMarkdown
                               components={{
                                 // Style inline code

@@ -20,20 +20,6 @@ export type UserProfileResponse = {
   updatedAt: string;
 };
 
-export type PublicUserProfileResponse = {
-  id: string;
-  displayName: string | null;
-  bio: string | null;
-  avatarId: string | null;
-  location: string | null;
-  website: string | null;
-  isPrivate: boolean;
-  followersCount: number;
-  followingCount: number;
-  isFollowing: boolean;
-  createdAt: string;
-};
-
 export type UpdateProfileDto = {
   displayName?: string | null;
   bio?: string | null;
@@ -111,18 +97,6 @@ export default function initUserController(fetch: ServerFetch) {
 
       if (!response.ok) {
         throw new Error("Failed to update password");
-      }
-
-      return response.json();
-    },
-
-    getPublicProfile: async (userId: string): Promise<PublicUserProfileResponse> => {
-      const response = await fetch(`/user/${userId}`, {
-        method: "GET",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to get public profile");
       }
 
       return response.json();

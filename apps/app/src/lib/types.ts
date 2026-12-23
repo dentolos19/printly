@@ -8,20 +8,3 @@ export type UserClaims = {
   email: string;
   role: string;
 };
-
-export type UserProfile = {
-  id: string;
-  email: string;
-  displayName: string | null;
-  bio: string | null;
-  avatarId: string | null;
-  location: string | null;
-  website: string | null;
-  dateOfBirth: string | null;
-  role: string;
-  hasPassword: boolean;
-  followersCount: number;
-  followingCount: number;
-  createdAt: string;
-  updatedAt: string;
-};

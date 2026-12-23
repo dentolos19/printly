@@ -11,10 +11,6 @@ export type LoginDto = {
   password: string;
 };
 
-export type RefreshDto = {
-  refreshToken: string;
-};
-
 export type AuthResponse = {
   accessToken: string;
   refreshToken: string;
@@ -54,46 +50,6 @@ export default function initAuthController(fetch: ServerFetch) {
       }
 
       return response.json();
-    },
-
-    verify: async (): Promise<void> => {
-      const response = await fetch("/auth/verify", {
-        method: "GET",
-      });
-
-      if (!response.ok) {
-        throw new Error("User verification failed");
-      }
-    },
-
-    refresh: async (body: RefreshDto): Promise<AuthResponse> => {
-      const response = await fetch("/auth/refresh", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to refresh token");
-      }
-
-      return response.json();
-    },
-
-    revoke: async (body: RefreshDto): Promise<void> => {
-      const response = await fetch("/auth/revoke", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to revoke token");
-      }
     },
 
     toggleRole: async (): Promise<ToggleRoleResponse> => {

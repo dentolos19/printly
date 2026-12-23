@@ -248,7 +248,7 @@ function AiCallNotesDialog({
                     {showTranscript ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   </button>
                   {showTranscript && (
-                    <div className="prose prose-sm dark:prose-invert mt-3 max-w-none text-sm leading-relaxed text-muted-foreground">
+                    <div className="prose prose-sm mt-3 max-w-none text-sm leading-relaxed text-muted-foreground dark:prose-invert">
                       <ReactMarkdown
                         components={{
                           p: ({ node: _node, ...props }) => <p className="mb-2" {...props} />,

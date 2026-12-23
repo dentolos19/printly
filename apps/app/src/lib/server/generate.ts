@@ -8,13 +8,6 @@ export type GeneratedImageData = {
   createdAt: string;
 };
 
-export type PromptCheckResult = {
-  hasViolation: boolean;
-  detectedTerms?: string[];
-  rewrittenPrompt: string;
-  explanation?: string;
-};
-
 export type GenerateImageResult = {
   blob: Blob;
   assetId: string;
@@ -25,19 +18,6 @@ export type GenerateImageResult = {
 
 export default function initGenerateController(fetch: ServerFetch) {
   return {
-    generateText: async (prompt: string) => {
-      const response = await fetch(`/generate/text?${new URLSearchParams({ prompt })}`, {
-        method: "GET",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to generate text");
-      }
-
-      const data = await response.json();
-      return data;
-    },
-
     generateImage: async (prompt: string, style?: string): Promise<GenerateImageResult> => {
       const params = new URLSearchParams({ prompt });
       if (style) {
@@ -82,32 +62,6 @@ export default function initGenerateController(fetch: ServerFetch) {
 
       if (!response.ok) {
         throw new Error("Failed to fetch generated images");
-      }
-
-      return response.json();
-    },
-
-    getGeneratedImageBlob: async (id: string): Promise<Blob> => {
-      const response = await fetch(`/generate/images/${id}`, {
-        method: "GET",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch generated image");
-      }
-
-      return response.blob();
-    },
-
-    checkPrompt: async (prompt: string): Promise<PromptCheckResult> => {
-      const response = await fetch("/generate/check-prompt", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to check prompt");
       }
 
       return response.json();

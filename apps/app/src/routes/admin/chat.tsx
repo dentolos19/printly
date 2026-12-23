@@ -37,6 +37,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#
 import { Tabs, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { API_URL } from "#/environment";
 import { useAuth } from "#/lib/providers/auth";
+import { conversationSearch } from "#/lib/search";
 import type {
   ConversationMessage,
   ConversationPriority,
@@ -69,14 +70,16 @@ const PRIORITY_COLORS: Record<ConversationPriority, string> = {
 };
 
 export const Route = createFileRoute("/admin/chat")({
+  validateSearch: conversationSearch,
   component: AdminChatPage,
 });
 
 function AdminChatPage() {
   const auth = useAuth();
+  const { conversation: linkedConversationId } = Route.useSearch();
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(linkedConversationId ?? null);
   const [replyTo, setReplyTo] = useState<ReplyInfo | null>(null);
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
   const [connectionState, setConnectionState] = useState<"disconnected" | "connecting" | "connected" | "error">(
@@ -101,10 +104,20 @@ function AdminChatPage() {
   const [incomingCall, setIncomingCall] = useState<IncomingCallData | null>(null);
   const [activeCallId, setActiveCallId] = useState<string | null>(null);
 
+  // The connection's handlers read these, because reconnecting would interrupt the call
+  const callIdsRef = useRef<{ active: string | null; current?: string; incoming?: string }>({ active: null });
+  useEffect(() => {
+    callIdsRef.current = { active: activeCallId, current: currentCall?.callId, incoming: incomingCall?.callId };
+  }, [activeCallId, currentCall?.callId, incomingCall?.callId]);
+
   const connectionRef = useRef<signalR.HubConnection | null>(null);
-  const selectedConversationRef = useRef<string | null>(null);
+  const selectedConversationRef = useRef<string | null>(linkedConversationId ?? null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const currentUserId = auth.claims?.id ?? null;
+
+  useEffect(() => {
+    if (linkedConversationId) setSelectedConversationId(linkedConversationId);
+  }, [linkedConversationId]);
 
   useEffect(() => {
     selectedConversationRef.current = selectedConversationId;
@@ -454,7 +467,6 @@ function AdminChatPage() {
           updatedByUserName: string;
           updatedAt: string;
         }) => {
-          console.log("[Admin Chat] Conversation status updated:", data);
           setConversations((prev) =>
             prev.map((c) => (c.id === data.conversationId ? { ...c, status: data.status as 0 | 1 | 2 | 3 } : c)),
           );
@@ -463,7 +475,6 @@ function AdminChatPage() {
 
       // Call event handlers
       connection.on("IncomingCall", (data: IncomingCallData) => {
-        console.log("[Admin Chat] Incoming call:", data);
         setActiveCallId(data.callId);
 
         // If we initiated the call, we already auto-joined in handleInitiateCall
@@ -474,8 +485,6 @@ function AdminChatPage() {
       });
 
       connection.on("UserJoinedCall", (data: { callId: string; userId: string; userName: string }) => {
-        console.log("[Admin Chat] User joined call:", data);
-
         // Update call message status to Ongoing (1) when someone joins
         setMessages((prev) =>
           prev.map((m) =>
@@ -484,14 +493,11 @@ function AdminChatPage() {
         );
       });
 
-      connection.on("UserLeftCall", (data: { callId: string; userId: string; userName: string }) => {
-        console.log("[Admin Chat] User left call:", data);
-      });
+      // Handled by the call itself. SignalR warns about messages without a handler.
+      connection.on("UserLeftCall", () => {});
 
       connection.on("CallEnded", (data: { callId: string; duration: number | null; status: number }) => {
-        console.log("[Admin Chat] Call ended:", data);
-
-        if (currentCall?.callId === data.callId || activeCallId === data.callId) {
+        if (callIdsRef.current.current === data.callId || callIdsRef.current.active === data.callId) {
           setIsInCall(false);
           setCurrentCall(null);
           setActiveCallId(null);
@@ -512,13 +518,11 @@ function AdminChatPage() {
       });
 
       connection.on("CallDeclined", (data: { callId: string; userId: string; status: number }) => {
-        console.log("[Admin Chat] Call declined:", data);
-
-        if (incomingCall?.callId === data.callId) {
+        if (callIdsRef.current.incoming === data.callId) {
           setIncomingCall(null);
         }
 
-        if (currentCall?.callId === data.callId || activeCallId === data.callId) {
+        if (callIdsRef.current.current === data.callId || callIdsRef.current.active === data.callId) {
           setIsInCall(false);
           setCurrentCall(null);
           setActiveCallId(null);
@@ -554,14 +558,7 @@ function AdminChatPage() {
       console.error("[Admin Chat] Connection failed", error);
       setConnectionState("error");
     }
-  }, [
-    auth.tokens?.accessToken,
-    currentUserId,
-    markConversationRead,
-    activeCallId,
-    currentCall?.callId,
-    incomingCall?.callId,
-  ]);
+  }, [auth.tokens?.accessToken, currentUserId, markConversationRead]);
 
   useEffect(() => {
     if (auth.tokens?.accessToken) {
@@ -849,7 +846,6 @@ function AdminChatPage() {
       try {
         // Invoke InitiateCall - server will return the callId
         const callId = await connectionRef.current.invoke<string>("InitiateCall", selectedConversationId, callType);
-        console.log("[Admin Chat] Call initiated:", callType, "callId:", callId);
 
         // Immediately get token and join the call as the initiator
         if (callId) {
@@ -871,7 +867,6 @@ function AdminChatPage() {
               callType,
             });
             setIsInCall(true);
-            console.log("[Admin Chat] Auto-joined call as initiator:", callId);
           } else {
             console.error("[Admin Chat] Failed to get call token");
             setLastError("Failed to get call token. Please try again.");
@@ -912,8 +907,6 @@ function AdminChatPage() {
         });
         setIsInCall(true);
         setIncomingCall(null);
-
-        console.log("[Admin Chat] Joined call:", callId);
       } catch (error) {
         console.error("[Admin Chat] Failed to answer call:", error);
         setLastError("Failed to join call. Please try again.");
@@ -929,7 +922,6 @@ function AdminChatPage() {
     try {
       await connectionRef.current.invoke("DeclineCall", callId);
       setIncomingCall(null);
-      console.log("[Admin Chat] Call declined:", callId);
     } catch (error) {
       console.error("[Admin Chat] Failed to decline call:", error);
     }
@@ -946,7 +938,6 @@ function AdminChatPage() {
       setIsInCall(false);
       setCurrentCall(null);
       setActiveCallId(null);
-      console.log("[Admin Chat] Left call");
     }
   }, [currentCall]);
 
@@ -989,8 +980,6 @@ function AdminChatPage() {
         });
         setIsInCall(true);
         setIncomingCall(null);
-
-        console.log("[Admin Chat] Joined active call:", callLogId);
       } catch (error) {
         console.error("[Admin Chat] Failed to join call:", error);
         setLastError("Failed to join call. Please try again.");

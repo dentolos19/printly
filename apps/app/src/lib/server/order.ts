@@ -102,22 +102,6 @@ export type AdminUpdateOrderDto = {
   totalAmount?: number;
 };
 
-export type AddOrderItemDto = {
-  variantId: string;
-  requestId?: string | null;
-  imprintId?: string | null;
-  quantity: number;
-  unitPrice: number;
-  customizationPrice?: number;
-};
-
-export type UpdateOrderItemDto = {
-  quantity?: number;
-  unitPrice?: number;
-  requestId?: string | null;
-  imprintId?: string | null;
-};
-
 export type UserOrderStatsResponse = {
   activeOrders: number;
   pendingPayment: number;
@@ -236,24 +220,6 @@ export default function initOrderController(fetch: ServerFetch) {
           typeof error === "object" && error !== null && "message" in error
             ? (error as { message: string }).message
             : "Failed to cancel order",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Pay for current user's order
-    payMyOrder: async (id: string): Promise<OrderResponse> => {
-      const response = await fetch(`/orders/my/${id}/pay`, {
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to process payment" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to process payment",
         );
       }
 

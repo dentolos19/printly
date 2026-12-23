@@ -66,54 +66,6 @@ export default function initInventoryController(fetch: ServerFetch) {
       return response.json();
     },
 
-    // Get inventory by variant
-    getInventoryByVariant: async (variantId: string): Promise<InventoryWithVariantResponse> => {
-      const response = await fetch(`/inventory/variant/${variantId}`, { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch inventory for variant" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch inventory for variant",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Get inventory by product
-    getInventoryByProduct: async (productId: string): Promise<InventoryWithVariantResponse[]> => {
-      const response = await fetch(`/inventory/product/${productId}`, { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch inventory for product" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch inventory for product",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Get inventory by ID
-    getInventory: async (id: string): Promise<InventoryWithVariantResponse> => {
-      const response = await fetch(`/inventory/${id}`, { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch inventory" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch inventory",
-        );
-      }
-
-      return response.json();
-    },
-
     // Create inventory
     createInventory: async (data: CreateInventoryDto): Promise<InventoryWithVariantResponse> => {
       const response = await fetch("/inventory", {
@@ -177,20 +129,6 @@ export default function initInventoryController(fetch: ServerFetch) {
       return response.json();
     },
 
-    // Delete inventory
-    deleteInventory: async (id: string): Promise<void> => {
-      const response = await fetch(`/inventory/${id}`, { method: "DELETE" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to delete inventory" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to delete inventory",
-        );
-      }
-    },
-
     // Adjust inventory
     adjustInventory: async (variantId: string, data: AdjustInventoryDto): Promise<InventoryWithVariantResponse> => {
       const response = await fetch(`/inventory/variant/${variantId}/adjust`, {
@@ -221,22 +159,6 @@ export default function initInventoryController(fetch: ServerFetch) {
           typeof error === "object" && error !== null && "message" in error
             ? (error as { message: string }).message
             : "Failed to fetch low stock items",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Get out of stock items
-    getOutOfStockItems: async (): Promise<LowStockAlertResponse[]> => {
-      const response = await fetch("/inventory/out-of-stock", { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch out of stock items" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch out of stock items",
         );
       }
 

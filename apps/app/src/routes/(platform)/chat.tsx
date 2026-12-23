@@ -49,6 +49,7 @@ import { ScrollArea } from "#/components/ui/scroll-area";
 import { Textarea } from "#/components/ui/textarea";
 import { API_URL } from "#/environment";
 import { useAuth } from "#/lib/providers/auth";
+import { conversationSearch } from "#/lib/search";
 import type { ConversationMessage, ConversationSummary } from "#/lib/server/conversation";
 import { type CallTokenResponse, CallType, type IncomingCallData } from "#/lib/types/call";
 import { cn } from "#/lib/utils";
@@ -99,9 +100,10 @@ interface TypingUser {
 
 function ChatPage() {
   const auth = useAuth();
+  const { conversation: linkedConversationId } = Route.useSearch();
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(linkedConversationId ?? null);
   const [replyTo, setReplyTo] = useState<ReplyInfo | null>(null);
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
   const [connectionState, setConnectionState] = useState<"disconnected" | "connecting" | "connected" | "error">(
@@ -130,10 +132,20 @@ function ChatPage() {
   const [incomingCall, setIncomingCall] = useState<IncomingCallData | null>(null);
   const [activeCallId, setActiveCallId] = useState<string | null>(null);
 
+  // The connection's handlers read these, because reconnecting would interrupt the call
+  const callIdsRef = useRef<{ active: string | null; current?: string; incoming?: string }>({ active: null });
+  useEffect(() => {
+    callIdsRef.current = { active: activeCallId, current: currentCall?.callId, incoming: incomingCall?.callId };
+  }, [activeCallId, currentCall?.callId, incomingCall?.callId]);
+
   const connectionRef = useRef<signalR.HubConnection | null>(null);
-  const selectedConversationRef = useRef<string | null>(null);
+  const selectedConversationRef = useRef<string | null>(linkedConversationId ?? null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const currentUserId = auth.claims?.id ?? null;
+
+  useEffect(() => {
+    if (linkedConversationId) setSelectedConversationId(linkedConversationId);
+  }, [linkedConversationId]);
 
   useEffect(() => {
     selectedConversationRef.current = selectedConversationId;
@@ -381,7 +393,6 @@ function ChatPage() {
           updatedByUserName: string;
           updatedAt: string;
         }) => {
-          console.log("[Chat] Conversation status updated:", data);
           setConversations((prev) =>
             prev.map((c) => (c.id === data.conversationId ? { ...c, status: data.status as 0 | 1 | 2 | 3 } : c)),
           );
@@ -390,7 +401,6 @@ function ChatPage() {
 
       // Call-related SignalR handlers
       connection.on("IncomingCall", (data: IncomingCallData) => {
-        console.log("[Chat] Incoming call:", data);
         setActiveCallId(data.callId);
 
         // If we initiated the call, we already auto-joined in handleInitiateCall
@@ -401,8 +411,6 @@ function ChatPage() {
       });
 
       connection.on("UserJoinedCall", (data: { callId: string; userId: string; userName: string }) => {
-        console.log("[Chat] User joined call:", data);
-
         // Update call message status to Ongoing (1) when someone joins
         setMessages((prev) =>
           prev.map((m) =>
@@ -411,15 +419,12 @@ function ChatPage() {
         );
       });
 
-      connection.on("UserLeftCall", (data: { callId: string; userId: string; userName: string }) => {
-        console.log("[Chat] User left call:", data);
-      });
+      // Handled by the call itself. SignalR warns about messages without a handler.
+      connection.on("UserLeftCall", () => {});
 
       connection.on("CallEnded", (data: { callId: string; duration: number | null; status: number }) => {
-        console.log("[Chat] Call ended:", data);
-
         // Clean up active call UI state
-        if (data.callId === activeCallId || currentCall?.callId === data.callId) {
+        if (callIdsRef.current.active === data.callId || callIdsRef.current.current === data.callId) {
           setIsInCall(false);
           setCurrentCall(null);
           setIncomingCall(null);
@@ -442,9 +447,7 @@ function ChatPage() {
       });
 
       connection.on("CallDeclined", (data: { callId: string; userId: string; status: number }) => {
-        console.log("[Chat] Call declined:", data);
-
-        if (data.callId === activeCallId || currentCall?.callId === data.callId) {
+        if (callIdsRef.current.active === data.callId || callIdsRef.current.current === data.callId) {
           setIsInCall(false);
           setCurrentCall(null);
           setIncomingCall(null);
@@ -481,7 +484,7 @@ function ChatPage() {
       console.error("[Chat] Connection failed", error);
       setConnectionState("error");
     }
-  }, [auth.tokens?.accessToken, currentUserId, markConversationRead, activeCallId, currentCall?.callId]);
+  }, [auth.tokens?.accessToken, currentUserId, markConversationRead]);
 
   useEffect(() => {
     if (auth.tokens?.accessToken) {
@@ -823,7 +826,6 @@ function ChatPage() {
       try {
         // Invoke InitiateCall - server will return the callId
         const callId = await connectionRef.current.invoke<string>("InitiateCall", selectedConversationId, callType);
-        console.log("[Chat] Call initiated:", callType, "callId:", callId);
 
         // Immediately get token and join the call as the initiator
         if (callId) {
@@ -845,7 +847,6 @@ function ChatPage() {
               callType,
             });
             setIsInCall(true);
-            console.log("[Chat] Auto-joined call as initiator:", callId);
           } else {
             console.error("[Chat] Failed to get call token");
             setLastError("Failed to get call token. Please try again.");
@@ -886,8 +887,6 @@ function ChatPage() {
         });
         setIsInCall(true);
         setIncomingCall(null);
-
-        console.log("[Chat] Joined call:", callId);
       } catch (error) {
         console.error("[Chat] Failed to answer call:", error);
         setLastError("Failed to join call. Please try again.");
@@ -904,7 +903,6 @@ function ChatPage() {
       await connectionRef.current.invoke("DeclineCall", callId);
       setIncomingCall(null);
       setActiveCallId(null);
-      console.log("[Chat] Call declined:", callId);
     } catch (error) {
       console.error("[Chat] Failed to decline call:", error);
     }
@@ -963,8 +961,6 @@ function ChatPage() {
         });
         setIsInCall(true);
         setIncomingCall(null);
-
-        console.log("[Chat] Joined active call:", callLogId);
       } catch (error) {
         console.error("[Chat] Failed to join call:", error);
         setLastError("Failed to join call. Please try again.");
@@ -1417,5 +1413,6 @@ function ChatPage() {
 }
 
 export const Route = createFileRoute("/(platform)/chat")({
+  validateSearch: conversationSearch,
   component: ChatPage,
 });

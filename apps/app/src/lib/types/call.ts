@@ -12,27 +12,6 @@ export enum CallStatus {
   Failed = 5,
 }
 
-export interface CallParticipant {
-  id: string;
-  name: string;
-  didAnswer: boolean;
-  joinedAt: string | null;
-  leftAt: string | null;
-}
-
-export interface CallLog {
-  id: string;
-  conversationId: string;
-  type: CallType;
-  status: CallStatus;
-  startedAt: string;
-  endedAt: string | null;
-  durationSeconds: number | null;
-  liveKitRoomName: string;
-  initiator: CallParticipant;
-  participants: CallParticipant[];
-}
-
 export interface IncomingCallData {
   callId: string;
   conversationId: string;

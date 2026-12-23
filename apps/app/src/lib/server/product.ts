@@ -67,23 +67,6 @@ export type ProductResponse = {
   variants: ProductVariantResponse[];
 };
 
-export type ProductSummaryResponse = {
-  id: string;
-  name: string;
-  basePrice: number;
-  isActive: boolean;
-  imageId: string | null;
-  imageUrl: string | null;
-  modelId: string | null;
-  modelUrl: string | null;
-  modelPreviewId: string | null;
-  modelPreviewUrl: string | null;
-  createdAt: string;
-  updatedAt: string;
-  variantCount: number;
-  totalStock: number;
-};
-
 export type CreateProductDto = {
   name: string;
   basePrice: number;
@@ -94,20 +77,6 @@ export type UpdateProductDto = {
   name?: string;
   basePrice?: number;
   isActive?: boolean;
-};
-
-export type CreateVariantForProductDto = {
-  size: ProductSize;
-  color: string;
-  initialQuantity?: number;
-  reorderLevel?: number;
-};
-
-export type CreateProductWithVariantsDto = {
-  name: string;
-  basePrice: number;
-  isActive?: boolean;
-  variants?: CreateVariantForProductDto[];
 };
 
 export default function initProductController(fetch: ServerFetch) {
@@ -126,26 +95,6 @@ export default function initProductController(fetch: ServerFetch) {
           typeof error === "object" && error !== null && "message" in error
             ? (error as { message: string }).message
             : "Failed to fetch products",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Get product summaries
-    getProductSummaries: async (isActive?: boolean): Promise<ProductSummaryResponse[]> => {
-      const params = new URLSearchParams();
-      if (isActive !== undefined) params.append("isActive", String(isActive));
-
-      const url = `/products/summary${params.toString() ? `?${params}` : ""}`;
-      const response = await fetch(url, { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch product summaries" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch product summaries",
         );
       }
 
@@ -182,26 +131,6 @@ export default function initProductController(fetch: ServerFetch) {
           typeof error === "object" && error !== null && "message" in error
             ? (error as { message: string }).message
             : "Failed to create product",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Create product with variants
-    createProductWithVariants: async (data: CreateProductWithVariantsDto): Promise<ProductResponse> => {
-      const response = await fetch("/products/with-variants", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to create product with variants" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to create product with variants",
         );
       }
 
@@ -268,22 +197,6 @@ export default function initProductController(fetch: ServerFetch) {
           typeof error === "object" && error !== null && "message" in error
             ? (error as { message: string }).message
             : "Failed to activate product",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Get product variants
-    getProductVariants: async (id: string): Promise<ProductVariantResponse[]> => {
-      const response = await fetch(`/products/${id}/variants`, { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch product variants" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch product variants",
         );
       }
 
