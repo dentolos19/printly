@@ -424,4 +424,48 @@ public class ConversationTests(ServerFixture server)
             await Task.Delay(100, Cancel);
         Assert.Contains(created.GetProperty("id").GetGuid(), heard);
     }
+
+    [Fact]
+    public async Task ClosedConversationsRefuseUploadsAndCalls()
+    {
+        var admin = await server.SignUpAdmin();
+        var customer = await server.SignUp();
+        var conversation = await SupportConversation(customer);
+        await using var hub = await Connect(customer);
+        var closed = await admin.Client.PatchAsJsonAsync($"conversation/{conversation.Id}/status", new { status = 3 }, Cancel);
+        Assert.Equal(HttpStatusCode.NoContent, closed.StatusCode);
+
+        var file = new ByteArrayContent([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]);
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        using var fileForm = new MultipartFormDataContent { { file, "file", "test.png" } };
+        var uploadFile = await customer.Client.PostAsync($"conversation/{conversation.Id}/upload-file", fileForm, Cancel);
+
+        var voice = new ByteArrayContent([0, 0, 0, 28, .. "ftypM4A "u8.ToArray(), .. new byte[32]]);
+        voice.Headers.ContentType = new MediaTypeHeaderValue("audio/mp4");
+        using var voiceForm = new MultipartFormDataContent { { voice, "audioFile", "voice.m4a" }, { new StringContent("3"), "duration" } };
+        var uploadVoice = await customer.Client.PostAsync($"conversation/{conversation.Id}/upload-voice", voiceForm, Cancel);
+
+        Assert.Equal(HttpStatusCode.Conflict, uploadFile.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, uploadVoice.StatusCode);
+        var callError = await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync<Guid>("InitiateCall", conversation.Id, CallType.Audio, Cancel));
+        Assert.Contains("closed", callError.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task BannedPeopleCannotEditOrDeleteOnAnOpenConnection()
+    {
+        var customer = await server.SignUp();
+        var conversation = await SupportConversation(customer);
+        await using var hub = await Connect(customer);
+        await hub.InvokeAsync("SendMessage", conversation.Id, "Original", null, Cancel);
+        var messageId = (await Messages(conversation.Id))[0].Id;
+        await server.Database(db => db.Users.Where(u => u.Id == customer.Id).ExecuteUpdateAsync(set => set.SetProperty(u => u.IsBanned, true)));
+
+        await Assert.ThrowsAnyAsync<Exception>(() => hub.InvokeAsync("EditMessage", messageId, "Changed", Cancel));
+        await Assert.ThrowsAnyAsync<Exception>(() => hub.InvokeAsync("DeleteMessage", messageId, Cancel));
+
+        var saved = Assert.Single(await Messages(conversation.Id));
+        Assert.Equal("Original", saved.Content);
+        Assert.False(saved.IsDeleted);
+    }
 }

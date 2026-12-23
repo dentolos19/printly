@@ -542,6 +542,10 @@ public class ConversationHub(
         if (message is null)
             throw new HubException("Message not found");
 
+        var isAdmin = await IsAdminAsync(userId);
+        if (!await HasConversationAccessAsync(message.ConversationId, userId, isAdmin))
+            throw new HubException("Not authorized to edit messages in this conversation");
+
         if (message.Participant.UserId != userId)
             throw new HubException("You can only edit your own messages");
 
@@ -587,6 +591,10 @@ public class ConversationHub(
 
         if (message is null)
             throw new HubException("Message not found");
+
+        var isAdmin = await IsAdminAsync(userId);
+        if (!await HasConversationAccessAsync(message.ConversationId, userId, isAdmin))
+            throw new HubException("Not authorized to delete messages in this conversation");
 
         if (message.Participant.UserId != userId)
             throw new HubException("You can only delete your own messages");
@@ -741,6 +749,10 @@ public class ConversationHub(
         var isAdmin = await IsAdminAsync(userId);
         if (!await HasConversationAccessAsync(conversationId, userId, isAdmin))
             throw new HubException("Not authorized to initiate call in this conversation");
+
+        var targetConversation = await _context.Conversations.FirstAsync(c => c.Id == conversationId);
+        if (targetConversation.Status == ConversationStatus.Closed)
+            throw new HubException("This conversation is closed");
 
         var participants = await _context
             .ConversationParticipants.Where(p => p.ConversationId == conversationId)

@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using PrintlyServer.Controllers.Dtos;
 using PrintlyServer.Data;
 using PrintlyServer.Data.Auth;
 using PrintlyServer.Data.Entities;
+using PrintlyServer.Extensions;
 using PrintlyServer.Services;
 
 namespace PrintlyServer.Controllers;
@@ -17,6 +19,7 @@ public class AnalysisController(DatabaseContext context, GenerativeService gener
     /// Get AI-generated sales analysis for the business
     /// </summary>
     [HttpGet("sales")]
+    [EnableRateLimiting(RateLimits.Text)]
     public async Task<ActionResult<AiSalesAnalysisResponse>> GetAiSalesAnalysis()
     {
         // Gather comprehensive data for analysis

@@ -554,6 +554,8 @@ public class ConversationController(
             return NotFound("Conversation not found");
         if (!await CanAccessAsync(conversation, currentUserId))
             return Forbid();
+        if (conversation.Status == ConversationStatus.Closed)
+            return Conflict("This conversation is closed");
 
         // Validate file
         if (file is null || file.Length == 0)
@@ -605,6 +607,8 @@ public class ConversationController(
             return NotFound("Conversation not found");
         if (!await CanAccessAsync(conversation, currentUserId))
             return Forbid();
+        if (conversation.Status == ConversationStatus.Closed)
+            return Conflict("This conversation is closed");
 
         // Validate audio file
         if (audioFile is null || audioFile.Length == 0)
