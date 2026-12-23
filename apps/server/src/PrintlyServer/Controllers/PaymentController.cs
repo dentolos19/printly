@@ -209,6 +209,10 @@ public class PaymentController(DatabaseContext context, IConfiguration configura
     [Authorize(Roles = Roles.Admin)]
     public async Task<ActionResult<PaymentResponse>> RefundPayment(Guid id)
     {
+        var orderId = await Context.Payments.Where(p => p.Id == id).Select(p => p.OrderId).FirstOrDefaultAsync();
+        await using var transaction = await Context.Database.BeginTransactionAsync();
+        await LockOrderAsync(orderId);
+
         var payment = await Context.Payments.Include(p => p.Order).FirstOrDefaultAsync(p => p.Id == id);
         if (payment == null)
             return NotFound(new { message = "Payment not found" });
@@ -226,6 +230,7 @@ public class PaymentController(DatabaseContext context, IConfiguration configura
         payment.Status = PaymentStatus.Refunded;
         payment.Order.Status = OrderStatus.Refunded;
         await Context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return Ok(MapToPaymentResponse(payment));
     }

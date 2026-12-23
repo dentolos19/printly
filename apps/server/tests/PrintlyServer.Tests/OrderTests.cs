@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
@@ -254,5 +255,82 @@ public class OrderTests(ServerFixture server)
         var amount = await user.Client.PostAsJsonAsync("refunds", new { orderId = order.Id, requestedAmount = 5000, reason = 11 }, Cancellation);
 
         Assert.All([reason, notes, amount], response => Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode));
+    }
+
+    [Theory]
+    [InlineData(OrderStatus.PendingPayment, false)]
+    [InlineData(OrderStatus.Paid, true)]
+    [InlineData(OrderStatus.Processing, true)]
+    [InlineData(OrderStatus.Shipped, true)]
+    [InlineData(OrderStatus.Delivered, true)]
+    [InlineData(OrderStatus.Cancelled, false)]
+    [InlineData(OrderStatus.RefundRequested, true)]
+    [InlineData(OrderStatus.RefundApproved, true)]
+    [InlineData(OrderStatus.Refunded, false)]
+    public async Task OnlyMoneyThatWasKeptCountsAsSpent(OrderStatus status, bool counts)
+    {
+        var user = await server.SignUp();
+        await server.Save(new Order { UserId = user.Id, Status = status, TotalAmount = 30m });
+
+        var stats = await user.Client.GetFromJsonAsync<JsonElement>("orders/my/stats", Cancellation);
+
+        Assert.Equal(counts ? 30m : 0m, stats.GetProperty("totalSpent").GetDecimal());
+    }
+
+    [Fact]
+    public async Task StaffSeeEveryOrderStatus()
+    {
+        var user = await server.SignUp();
+        var admin = await server.SignUpAdmin();
+        foreach (var status in Enum.GetValues<OrderStatus>())
+            await server.Save(new Order { UserId = user.Id, Status = status, TotalAmount = 30m });
+
+        var stats = await admin.Client.GetFromJsonAsync<JsonElement>("orders/stats", Cancellation);
+
+        var counts = stats.GetProperty("statusDistribution").EnumerateArray().Select(s => s.GetProperty("count").GetInt32()).ToList();
+        Assert.Equal(Enum.GetValues<OrderStatus>().Length, counts.Count);
+        Assert.All(counts, count => Assert.True(count > 0));
+        Assert.Equal(6, stats.GetProperty("monthlyRevenue").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task OrdersKeepThePrintPriceTheyWereSoldAt()
+    {
+        var user = await server.SignUp();
+        var variant = await CreateVariant(5);
+        var imprint = await server.Save(
+            new Imprint { Name = "Print", ProductId = variant.ProductId, UserId = user.Id, Data = "{}", CustomizationPrice = 5m }
+        );
+        var created = await user.Client.PostAsJsonAsync(
+            "orders",
+            new { items = new[] { new { variantId = variant.Id, imprintId = imprint.Id, quantity = 2 } } },
+            Cancellation
+        );
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var order = (await created.Content.ReadFromJsonAsync<OrderBody>(Cancellation))!;
+        await server.Database(db =>
+            db.Imprints.Where(i => i.Id == imprint.Id).ExecuteUpdateAsync(set => set.SetProperty(i => i.CustomizationPrice, 9m), Cancellation)
+        );
+
+        var body = await user.Client.GetFromJsonAsync<JsonElement>($"orders/my/{order.Id}", Cancellation);
+
+        Assert.Equal(5m, body.GetProperty("items")[0].GetProperty("customizationPrice").GetDecimal());
+        Assert.Equal((Price + 5m) * 2, body.GetProperty("totalAmount").GetDecimal());
+    }
+
+    [Fact]
+    public async Task APaymentIsRefundedOnce()
+    {
+        var user = await server.SignUp();
+        var admin = await server.SignUpAdmin();
+        var order = await PlacePaidOrder(user);
+        var paymentId = await server.Database(db => db.Payments.Where(p => p.OrderId == order.Id).Select(p => p.Id).SingleAsync());
+
+        var responses = await Task.WhenAll(
+            Enumerable.Range(0, 5).Select(_ => admin.Client.PostAsync($"payments/{paymentId}/refund", null, Cancellation))
+        );
+
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.OK);
+        Assert.Equal(OrderStatus.Refunded, await Status(order.Id));
     }
 }

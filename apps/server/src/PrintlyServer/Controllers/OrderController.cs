@@ -38,7 +38,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
         var activeOrders = orders.Count(o => activeStatuses.Contains(o.Status));
         var pendingPayment = orders.Count(o => o.Status == OrderStatus.PendingPayment);
         var completedOrders = orders.Count(o => o.Status == OrderStatus.Delivered);
-        var totalSpent = orders.Where(o => o.Status != OrderStatus.Cancelled).Sum(o => o.TotalAmount);
+        var totalSpent = orders.Where(o => o.Status.IsSold()).Sum(o => o.TotalAmount);
 
         return Ok(new UserOrderStatsResponse(activeOrders, pendingPayment, completedOrders, totalSpent));
     }
@@ -336,7 +336,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
 
         // Calculate stats
         var totalOrders = orders.Count;
-        var totalRevenue = orders.Where(o => o.Status != OrderStatus.Cancelled).Sum(o => o.TotalAmount);
+        var totalRevenue = orders.Where(o => o.Status.IsSold()).Sum(o => o.TotalAmount);
         var pendingOrders = orders.Count(o => o.Status == OrderStatus.PendingPayment);
         var processingOrders = orders.Count(o => o.Status == OrderStatus.Paid || o.Status == OrderStatus.Processing);
         var shippedOrders = orders.Count(o => o.Status == OrderStatus.Shipped);
@@ -344,9 +344,10 @@ public class OrderController(DatabaseContext context) : BaseController(context)
         var cancelledOrders = orders.Count(o => o.Status == OrderStatus.Cancelled);
 
         // Calculate monthly revenue for the last 6 months
-        var sixMonthsAgo = DateTime.UtcNow.AddMonths(-5).Date;
+        var now = DateTime.UtcNow;
+        var sixMonthsAgo = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-5);
         var monthlyRevenue = orders
-            .Where(o => o.Status != OrderStatus.Cancelled && o.CreatedAt >= sixMonthsAgo)
+            .Where(o => o.Status.IsSold() && o.CreatedAt >= sixMonthsAgo)
             .GroupBy(o => new { o.CreatedAt.Year, o.CreatedAt.Month })
             .Select(g => new MonthlyRevenueData($"{g.Key.Year}-{g.Key.Month:D2}", g.Sum(o => o.TotalAmount), g.Count()))
             .OrderBy(m => m.Month)
@@ -356,7 +357,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
         var allMonths = new List<MonthlyRevenueData>();
         for (var i = 0; i < 6; i++)
         {
-            var date = DateTime.UtcNow.AddMonths(-5 + i);
+            var date = sixMonthsAgo.AddMonths(i);
             var monthKey = $"{date.Year}-{date.Month:D2}";
             var existing = monthlyRevenue.FirstOrDefault(m => m.Month == monthKey);
             allMonths.Add(existing ?? new MonthlyRevenueData(monthKey, 0, 0));
@@ -366,10 +367,14 @@ public class OrderController(DatabaseContext context) : BaseController(context)
         var statusDistribution = new List<OrderStatusData>
         {
             new("Pending Payment", pendingOrders),
-            new("Processing", processingOrders),
+            new("Paid", orders.Count(o => o.Status == OrderStatus.Paid)),
+            new("Processing", orders.Count(o => o.Status == OrderStatus.Processing)),
             new("Shipped", shippedOrders),
             new("Delivered", completedOrders),
             new("Cancelled", cancelledOrders),
+            new("Refund Requested", orders.Count(o => o.Status == OrderStatus.RefundRequested)),
+            new("Refund Approved", orders.Count(o => o.Status == OrderStatus.RefundApproved)),
+            new("Refunded", orders.Count(o => o.Status == OrderStatus.Refunded)),
         };
 
         return Ok(
@@ -711,7 +716,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
                     i.Variant.Color,
                     i.Quantity,
                     i.UnitPrice,
-                    i.Imprint?.CustomizationPrice ?? 0m,
+                    i.CustomizationPrice,
                     i.Subtotal,
                     i.CreatedAt,
                     i.UpdatedAt

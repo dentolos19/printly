@@ -33,6 +33,12 @@ public class OrderItem : BaseEntity
     [Range(0.01, double.MaxValue, ErrorMessage = "Subtotal must be greater than 0")]
     public decimal Subtotal { get; set; }
 
+    /// <summary>
+    /// What the print added to each unit when it was ordered. The imprint's own price can change later.
+    /// </summary>
+    [NotMapped]
+    public decimal CustomizationPrice => Math.Round(Subtotal / Quantity - UnitPrice, 2);
+
     // Navigation properties
     public Order Order { get; set; } = null!;
     public ProductVariant Variant { get; set; } = null!;

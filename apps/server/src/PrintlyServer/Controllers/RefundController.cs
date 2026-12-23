@@ -349,6 +349,9 @@ public class RefundController(
         if (string.IsNullOrEmpty(userId))
             return Unauthorized();
 
+        await using var transaction = await Context.Database.BeginTransactionAsync();
+        await LockRefundOrderAsync(id);
+
         var refund = await Context
             .Refunds.Include(r => r.RequestedByUser)
             .Include(r => r.ProcessedByUser)
@@ -363,6 +366,7 @@ public class RefundController(
         refund.Status = RefundStatus.UnderReview;
         refund.ProcessedByUserId = userId;
         await Context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         // Reload with navigation properties
         await Context.Entry(refund).Reference(r => r.ProcessedByUser).LoadAsync();
@@ -433,7 +437,7 @@ public class RefundController(
         {
             await AddSystemMessageToConversation(
                 refund.ConversationId.Value,
-                $"✅ **Refund Approved**\n\nApproved amount: ${approvedAmount:F2}"
+                $"**Refund Approved**\n\nApproved amount: ${approvedAmount:F2}"
                     + (string.IsNullOrWhiteSpace(request.AdminNotes) ? "" : $"\n\nAdmin notes: {request.AdminNotes}")
             );
         }
@@ -497,7 +501,7 @@ public class RefundController(
         {
             await AddSystemMessageToConversation(
                 refund.ConversationId.Value,
-                $"❌ **Refund Rejected**"
+                "**Refund Rejected**"
                     + (string.IsNullOrWhiteSpace(request.AdminNotes) ? "" : $"\n\nReason: {request.AdminNotes}")
             );
         }
@@ -559,7 +563,7 @@ public class RefundController(
         {
             await AddSystemMessageToConversation(
                 refund.ConversationId.Value,
-                $"💰 **Refund Processed**\n\nAmount: ${refund.ApprovedAmount:F2}"
+                $"**Refund Processed**\n\nAmount: ${refund.ApprovedAmount:F2}"
             );
 
             var conversation = await Context.Conversations.FindAsync(refund.ConversationId.Value);

@@ -47,7 +47,7 @@ public class OrderItemController(DatabaseContext context) : BaseController(conte
                 i.Variant.Color,
                 i.Quantity,
                 i.UnitPrice,
-                i.Imprint != null ? i.Imprint.CustomizationPrice : 0m,
+                Math.Round(i.Subtotal / i.Quantity - i.UnitPrice, 2),
                 i.Subtotal,
                 i.CreatedAt,
                 i.UpdatedAt
@@ -86,7 +86,7 @@ public class OrderItemController(DatabaseContext context) : BaseController(conte
                 item.Variant.Color,
                 item.Quantity,
                 item.UnitPrice,
-                item.Imprint?.CustomizationPrice ?? 0m,
+                item.CustomizationPrice,
                 item.Subtotal,
                 item.CreatedAt,
                 item.UpdatedAt
@@ -242,6 +242,7 @@ public class OrderItemController(DatabaseContext context) : BaseController(conte
             }
 
             var oldSubtotal = item.Subtotal;
+            var customizationPrice = item.CustomizationPrice;
 
             if (dto.Quantity.HasValue)
             {
@@ -278,10 +279,10 @@ public class OrderItemController(DatabaseContext context) : BaseController(conte
             if (dto.RequestId.HasValue)
                 item.RequestId = dto.RequestId.Value;
 
+            var imprintChanged = dto.ImprintId.HasValue && dto.ImprintId != item.ImprintId;
             if (dto.ImprintId.HasValue)
                 item.ImprintId = dto.ImprintId.Value;
 
-            // Load imprint for customization price calculation
             Imprint? imprint = null;
             if (item.ImprintId.HasValue)
             {
@@ -289,7 +290,8 @@ public class OrderItemController(DatabaseContext context) : BaseController(conte
             }
 
             // Recalculate subtotal including customization price
-            decimal customizationPrice = imprint?.CustomizationPrice ?? 0m;
+            if (imprintChanged)
+                customizationPrice = imprint?.CustomizationPrice ?? 0m;
             item.Subtotal = (item.UnitPrice + customizationPrice) * item.Quantity;
 
             // Update order total

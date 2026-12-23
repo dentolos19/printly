@@ -35,7 +35,7 @@ public class AnalysisController(DatabaseContext context, GenerativeService gener
         var pendingOrders = orders.Count(o =>
             o.Status == OrderStatus.PendingPayment || o.Status == OrderStatus.Paid || o.Status == OrderStatus.Processing
         );
-        var totalRevenue = orders.Where(o => o.Status != OrderStatus.Cancelled).Sum(o => o.TotalAmount);
+        var totalRevenue = orders.Where(o => o.Status.IsSold()).Sum(o => o.TotalAmount);
         var averageOrderValue =
             completedOrders > 0 ? orders.Where(o => o.Status == OrderStatus.Delivered).Average(o => o.TotalAmount) : 0;
 
@@ -45,7 +45,7 @@ public class AnalysisController(DatabaseContext context, GenerativeService gener
         {
             var date = DateTime.UtcNow.AddMonths(-i);
             var monthOrders = orders.Where(o =>
-                o.CreatedAt.Year == date.Year && o.CreatedAt.Month == date.Month && o.Status != OrderStatus.Cancelled
+                o.CreatedAt.Year == date.Year && o.CreatedAt.Month == date.Month && o.Status.IsSold()
             );
             var monthRevenue = monthOrders.Sum(o => o.TotalAmount);
             var monthCount = monthOrders.Count();
@@ -54,7 +54,7 @@ public class AnalysisController(DatabaseContext context, GenerativeService gener
 
         // Product performance
         var productSales = orders
-            .Where(o => o.Status != OrderStatus.Cancelled)
+            .Where(o => o.Status.IsSold())
             .SelectMany(o => o.Items)
             .GroupBy(i => i.Variant.Product.Name)
             .Select(g => new
@@ -92,7 +92,10 @@ public class AnalysisController(DatabaseContext context, GenerativeService gener
 - Processing: {orders.Count(o => o.Status == OrderStatus.Processing)}
 - Shipped: {orders.Count(o => o.Status == OrderStatus.Shipped)}
 - Delivered: {completedOrders}
-- Cancelled: {cancelledOrders}";
+- Cancelled: {cancelledOrders}
+- Refund Requested: {orders.Count(o => o.Status == OrderStatus.RefundRequested)}
+- Refund Approved: {orders.Count(o => o.Status == OrderStatus.RefundApproved)}
+- Refunded: {orders.Count(o => o.Status == OrderStatus.Refunded)}";
 
         // Calculate cancellation rate
         var cancellationRate = totalOrders > 0 ? (decimal)cancelledOrders / totalOrders * 100 : 0;
