@@ -1,22 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  Check,
-  CheckCircle2,
-  Clock,
-  CreditCard,
-  Eye,
-  MessageSquare,
-  MoreHorizontal,
-  RefreshCcw,
-  X,
-  XCircle,
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Clock, CreditCard, MessageSquare, XCircle } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { EmptyRow, TablePanel, TableSkeleton } from "#/components/data-table";
+import { Page, PageHeader } from "#/components/page";
+import { StatGroup } from "#/components/stat-card";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -25,19 +16,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "#/components/ui/dropdown-menu";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
-import { Label } from "#/components/ui/label";
-import { Separator } from "#/components/ui/separator";
-import { Skeleton } from "#/components/ui/skeleton";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { Textarea } from "#/components/ui/textarea";
 import { useServer } from "#/lib/providers/server";
 import {
@@ -48,356 +30,188 @@ import {
   type RefundWithOrderResponse,
 } from "#/lib/server/refund";
 
-function RefundsSkeleton() {
+const groups = {
+  pending: { label: "Pending Review", statuses: [RefundStatus.Requested, RefundStatus.UnderReview] },
+  approved: { label: "Ready to Process", statuses: [RefundStatus.Approved, RefundStatus.Processing] },
+  completed: { label: "Completed", statuses: [RefundStatus.Completed] },
+  rejected: { label: "Rejected", statuses: [RefundStatus.Rejected, RefundStatus.Failed] },
+};
+type Group = keyof typeof groups;
+
+const formatDateTime = (value: string) =>
+  new Date(value).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+
+export const Route = createFileRoute("/admin/refunds")({
+  component: AdminRefundsPage,
+});
+
+function Detail({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <Card>
-      <CardContent className="p-6">
-        <div className="space-y-4">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div className="flex items-center justify-between" key={i}>
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+    <div className="flex justify-between gap-4">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-right wrap-anywhere">{children}</dd>
+    </div>
   );
 }
 
-function RefundDetailsDialog({
-  refund,
-  open,
-  onOpenChange,
+function RefundDialog({
+  loading,
   onApprove,
-  onReject,
+  onOpenChange,
   onProcess,
-  isProcessing,
+  onReject,
+  open,
+  refund,
 }: {
-  refund: RefundWithOrderResponse | null;
-  open: boolean;
+  loading: boolean;
+  onApprove: (amount: number, notes?: string) => void;
   onOpenChange: (open: boolean) => void;
-  onApprove: (approvedAmount?: number, adminNotes?: string) => void;
-  onReject: (adminNotes?: string) => void;
   onProcess: () => void;
-  isProcessing: boolean;
+  onReject: (notes?: string) => void;
+  open: boolean;
+  refund: RefundWithOrderResponse;
 }) {
-  const [approvedAmount, setApprovedAmount] = useState<string>("");
-  const [adminNotes, setAdminNotes] = useState<string>("");
-  const [showApproveForm, setShowApproveForm] = useState(false);
-  const [showRejectForm, setShowRejectForm] = useState(false);
-
-  useEffect(() => {
-    if (open && refund) {
-      setApprovedAmount(refund.requestedAmount.toFixed(2));
-      setAdminNotes(refund.adminNotes || "");
-      setShowApproveForm(false);
-      setShowRejectForm(false);
-    }
-  }, [open, refund]);
-
-  if (!refund) return null;
-
-  const canApproveReject = [RefundStatus.Requested, RefundStatus.UnderReview].includes(refund.status);
-  const canProcess = refund.status === RefundStatus.Approved;
+  const [amount, setAmount] = useState(refund.requestedAmount.toFixed(2));
+  const [notes, setNotes] = useState(refund.adminNotes ?? "");
+  const undecided = groups.pending.statuses.includes(refund.status);
+  const invalidAmount = !(Number(amount) > 0 && Number(amount) <= refund.orderTotalAmount);
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <div className="flex items-center gap-3">
-            <div className="rounded-full bg-yellow-100 p-2">
-              <RefreshCcw className="h-5 w-5 text-yellow-600" />
-            </div>
-            <div>
-              <DialogTitle>Refund Request #{refund.id.slice(0, 8)}</DialogTitle>
-              <DialogDescription>
-                Order #{refund.orderId.slice(0, 8)} • {refund.requestedByUserName}
-              </DialogDescription>
-            </div>
-          </div>
+          <DialogTitle>Refund for Order #{refund.orderId.slice(0, 8)}</DialogTitle>
+          <DialogDescription>Requested by {refund.requestedByUserName}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          {/* Status */}
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">Status</span>
+        <dl className="flex flex-col gap-2 rounded-lg bg-muted p-4 text-sm tabular-nums">
+          <Detail label="Status">
             <Badge className={RefundStatusColors[refund.status]}>{RefundStatusLabels[refund.status]}</Badge>
-          </div>
+          </Detail>
+          <Detail label="Reason">{RefundReasonLabels[refund.reason]}</Detail>
+          <Detail label="Requested Amount">${refund.requestedAmount.toFixed(2)}</Detail>
+          {!!refund.approvedAmount && <Detail label="Approved Amount">${refund.approvedAmount.toFixed(2)}</Detail>}
+          <Detail label="Order Total">${refund.orderTotalAmount.toFixed(2)}</Detail>
+          <Detail label="Requested">{formatDateTime(refund.requestedAt)}</Detail>
+          {refund.processedAt && <Detail label="Decided">{formatDateTime(refund.processedAt)}</Detail>}
+          {refund.customerNotes && <Detail label="Customer Note">{refund.customerNotes}</Detail>}
+          {refund.adminNotes && !undecided && <Detail label="Staff Note">{refund.adminNotes}</Detail>}
+        </dl>
 
-          <Separator />
-
-          {/* Refund Details */}
-          <div className="space-y-3">
-            <h4 className="font-medium">Refund Details</h4>
-            <div className="space-y-2 rounded-lg bg-muted/50 p-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Requested Amount</span>
-                <span className="font-medium">${refund.requestedAmount.toFixed(2)}</span>
-              </div>
-              {refund.approvedAmount && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Approved Amount</span>
-                  <span className="font-medium text-green-600">${refund.approvedAmount.toFixed(2)}</span>
-                </div>
-              )}
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Order Total</span>
-                <span>${refund.orderTotalAmount.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Reason</span>
-                <span>{RefundReasonLabels[refund.reason]}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Requested At</span>
-                <span>
-                  {new Date(refund.requestedAt).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
-              </div>
-              {refund.processedAt && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Processed At</span>
-                  <span>
-                    {new Date(refund.processedAt).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Conversation Link */}
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link params={{ id: refund.orderId }} to="/admin/orders/$id">
+              View Order
+            </Link>
+          </Button>
           {refund.conversationId && (
-            <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-blue-700">
-                  <MessageSquare className="h-4 w-4" />
-                  <span className="text-sm font-medium">Support Chat Linked</span>
-                </div>
-                <Button asChild size="sm" variant="outline">
-                  <Link search={{ conversation: refund.conversationId }} to="/admin/support">
-                    <MessageSquare className="mr-2 h-4 w-4" />
-                    Open Chat
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Customer Notes */}
-          {refund.customerNotes && (
-            <div className="space-y-2">
-              <h4 className="font-medium">Customer Notes</h4>
-              <div className="rounded-lg border bg-gray-50 p-3 text-sm">{refund.customerNotes}</div>
-            </div>
-          )}
-
-          {/* Admin Notes */}
-          {refund.adminNotes && !showApproveForm && !showRejectForm && (
-            <div className="space-y-2">
-              <h4 className="font-medium">Admin Notes</h4>
-              <div className="rounded-lg border bg-blue-50 p-3 text-sm text-blue-700">{refund.adminNotes}</div>
-            </div>
-          )}
-
-          {/* Approve Form */}
-          {showApproveForm && (
-            <div className="space-y-3 rounded-lg border border-green-200 bg-green-50 p-4">
-              <h4 className="font-medium text-green-800">Approve Refund</h4>
-              <div className="space-y-2">
-                <Label className="text-green-700" htmlFor="approved-amount">
-                  Approved Amount ($)
-                </Label>
-                <Input
-                  className="border-green-300"
-                  id="approved-amount"
-                  max={refund.orderTotalAmount}
-                  min="0.01"
-                  onChange={(e) => setApprovedAmount(e.target.value)}
-                  step="0.01"
-                  type="number"
-                  value={approvedAmount}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-green-700" htmlFor="admin-notes-approve">
-                  Admin Notes (Optional)
-                </Label>
-                <Textarea
-                  className="border-green-300"
-                  id="admin-notes-approve"
-                  onChange={(e) => setAdminNotes(e.target.value)}
-                  placeholder="Add notes about this approval..."
-                  rows={2}
-                  value={adminNotes}
-                />
-              </div>
-              <div className="flex gap-2">
-                <Button disabled={isProcessing} onClick={() => setShowApproveForm(false)} size="sm" variant="outline">
-                  Cancel
-                </Button>
-                <Button
-                  className="bg-green-600 hover:bg-green-700"
-                  disabled={isProcessing}
-                  onClick={() => onApprove(parseFloat(approvedAmount), adminNotes || undefined)}
-                  size="sm"
-                >
-                  {isProcessing ? "Approving..." : "Confirm Approval"}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Reject Form */}
-          {showRejectForm && (
-            <div className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-4">
-              <h4 className="font-medium text-red-800">Reject Refund</h4>
-              <div className="space-y-2">
-                <Label className="text-red-700" htmlFor="admin-notes-reject">
-                  Reason for Rejection
-                </Label>
-                <Textarea
-                  className="border-red-300"
-                  id="admin-notes-reject"
-                  onChange={(e) => setAdminNotes(e.target.value)}
-                  placeholder="Explain why this refund is being rejected..."
-                  rows={2}
-                  value={adminNotes}
-                />
-              </div>
-              <div className="flex gap-2">
-                <Button disabled={isProcessing} onClick={() => setShowRejectForm(false)} size="sm" variant="outline">
-                  Cancel
-                </Button>
-                <Button
-                  disabled={isProcessing}
-                  onClick={() => onReject(adminNotes || undefined)}
-                  size="sm"
-                  variant="destructive"
-                >
-                  {isProcessing ? "Rejecting..." : "Confirm Rejection"}
-                </Button>
-              </div>
-            </div>
+            <Button asChild size="sm" variant="outline">
+              <Link search={{ conversation: refund.conversationId }} to="/admin/support">
+                <MessageSquare data-icon="inline-start" />
+                Open Chat
+              </Link>
+            </Button>
           )}
         </div>
 
-        <DialogFooter className="flex-col gap-2 sm:flex-row">
-          {canApproveReject && !showApproveForm && !showRejectForm && (
+        {undecided && (
+          <FieldGroup>
+            <Field data-invalid={invalidAmount || undefined}>
+              <FieldLabel htmlFor="approved-amount">Amount to Refund ($)</FieldLabel>
+              <Input
+                aria-invalid={invalidAmount}
+                id="approved-amount"
+                inputMode="decimal"
+                max={refund.orderTotalAmount}
+                min="0.01"
+                onChange={(event) => setAmount(event.target.value)}
+                step="0.01"
+                type="number"
+                value={amount}
+              />
+              {invalidAmount && (
+                <FieldError>Enter an amount up to the order total of ${refund.orderTotalAmount.toFixed(2)}.</FieldError>
+              )}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="staff-notes">Note (Optional)</FieldLabel>
+              <Textarea
+                id="staff-notes"
+                maxLength={1000}
+                onChange={(event) => setNotes(event.target.value)}
+                rows={3}
+                value={notes}
+              />
+              <FieldDescription>The customer sees this with your decision.</FieldDescription>
+            </Field>
+          </FieldGroup>
+        )}
+
+        <DialogFooter>
+          {undecided ? (
             <>
-              <Button
-                className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                disabled={isProcessing}
-                onClick={() => setShowRejectForm(true)}
-                variant="outline"
-              >
-                <X className="mr-2 h-4 w-4" />
+              <Button disabled={loading} onClick={() => onReject(notes.trim() || undefined)} variant="destructive">
                 Reject
               </Button>
               <Button
-                className="bg-green-600 hover:bg-green-700"
-                disabled={isProcessing}
-                onClick={() => setShowApproveForm(true)}
+                disabled={loading || invalidAmount}
+                onClick={() => onApprove(Number(amount), notes.trim() || undefined)}
               >
-                <Check className="mr-2 h-4 w-4" />
-                Approve
+                {loading ? "Saving…" : "Approve"}
               </Button>
             </>
+          ) : (
+            <>
+              <Button onClick={() => onOpenChange(false)} variant="outline">
+                Close
+              </Button>
+              {refund.status === RefundStatus.Approved && (
+                <Button disabled={loading} onClick={onProcess}>
+                  <CreditCard data-icon="inline-start" />
+                  {loading ? "Processing…" : "Process Refund"}
+                </Button>
+              )}
+            </>
           )}
-          {canProcess && (
-            <Button disabled={isProcessing} onClick={onProcess}>
-              <CreditCard className="mr-2 h-4 w-4" />
-              {isProcessing ? "Processing..." : "Process Refund"}
-            </Button>
-          )}
-          <Button onClick={() => onOpenChange(false)} variant="outline">
-            Close
-          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
-export const Route = createFileRoute("/admin/refunds")({
-  component: AdminRefundsPage,
-});
-
 function AdminRefundsPage() {
   const server = useServer();
   const [refunds, setRefunds] = useState<RefundWithOrderResponse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedRefund, setSelectedRefund] = useState<RefundWithOrderResponse | null>(null);
+  const [selected, setSelected] = useState<RefundWithOrderResponse | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [activeTab, setActiveTab] = useState("pending");
+  const [filter, setFilter] = useState<Group | "all">("pending");
 
-  const fetchRefunds = useCallback(async () => {
+  const loadRefunds = useCallback(async () => {
     try {
-      const data = await server.api.refund.getAllRefunds();
-      setRefunds(data);
+      setRefunds(await server.api.refund.getAllRefunds());
     } catch (error) {
       console.error("Failed to fetch refunds:", error);
-      toast.error("Failed to load refunds", {
-        description: "Please try refreshing the page.",
-      });
+      toast.error("Failed to load refunds", { description: "Please try refreshing the page." });
     } finally {
       setLoading(false);
     }
   }, [server]);
 
   useEffect(() => {
-    fetchRefunds();
-  }, [server, fetchRefunds]);
+    loadRefunds();
+  }, [loadRefunds]);
 
-  const filteredRefunds = useMemo(() => {
-    switch (activeTab) {
-      case "pending":
-        return refunds.filter((r) => [RefundStatus.Requested, RefundStatus.UnderReview].includes(r.status));
-      case "approved":
-        return refunds.filter((r) => [RefundStatus.Approved, RefundStatus.Processing].includes(r.status));
-      case "completed":
-        return refunds.filter((r) => r.status === RefundStatus.Completed);
-      case "rejected":
-        return refunds.filter((r) => [RefundStatus.Rejected, RefundStatus.Failed].includes(r.status));
-      default:
-        return refunds;
-    }
-  }, [refunds, activeTab]);
-
-  const refundCounts = useMemo(
-    () => ({
-      all: refunds.length,
-      pending: refunds.filter((r) => [RefundStatus.Requested, RefundStatus.UnderReview].includes(r.status)).length,
-      approved: refunds.filter((r) => [RefundStatus.Approved, RefundStatus.Processing].includes(r.status)).length,
-      completed: refunds.filter((r) => r.status === RefundStatus.Completed).length,
-      rejected: refunds.filter((r) => [RefundStatus.Rejected, RefundStatus.Failed].includes(r.status)).length,
-    }),
-    [refunds],
-  );
-
-  const handleViewDetails = (refund: RefundWithOrderResponse) => {
-    setSelectedRefund(refund);
-    setDetailsOpen(true);
-  };
+  const inGroup = (group: Group) => refunds.filter((refund) => groups[group].statuses.includes(refund.status));
+  const visible = filter === "all" ? refunds : inGroup(filter);
 
   const handleApprove = async (approvedAmount?: number, adminNotes?: string) => {
-    if (!selectedRefund) return;
+    if (!selected) return;
 
     setIsProcessing(true);
     try {
-      await server.api.refund.approveRefund(selectedRefund.id, {
+      await server.api.refund.approveRefund(selected.id, {
         approvedAmount,
         adminNotes,
       });
@@ -405,7 +219,7 @@ function AdminRefundsPage() {
         description: "The refund has been approved and is ready for processing.",
       });
       setDetailsOpen(false);
-      fetchRefunds();
+      loadRefunds();
     } catch (error) {
       console.error("Failed to approve refund:", error);
       toast.error("Failed to approve refund", {
@@ -417,16 +231,16 @@ function AdminRefundsPage() {
   };
 
   const handleReject = async (adminNotes?: string) => {
-    if (!selectedRefund) return;
+    if (!selected) return;
 
     setIsProcessing(true);
     try {
-      await server.api.refund.rejectRefund(selectedRefund.id, { adminNotes });
+      await server.api.refund.rejectRefund(selected.id, { adminNotes });
       toast.success("Refund rejected", {
         description: "The refund request has been rejected.",
       });
       setDetailsOpen(false);
-      fetchRefunds();
+      loadRefunds();
     } catch (error) {
       console.error("Failed to reject refund:", error);
       toast.error("Failed to reject refund", {
@@ -437,17 +251,15 @@ function AdminRefundsPage() {
     }
   };
 
-  const handleProcess = async () => {
-    if (!selectedRefund) return;
-
+  const handleProcess = async (refund: RefundWithOrderResponse) => {
     setIsProcessing(true);
     try {
-      await server.api.refund.processRefund(selectedRefund.id);
+      await server.api.refund.processRefund(refund.id);
       toast.success("Refund processed", {
         description: "The refund has been processed.",
       });
       setDetailsOpen(false);
-      fetchRefunds();
+      loadRefunds();
     } catch (error) {
       console.error("Failed to process refund:", error);
       toast.error("Failed to process refund", {
@@ -458,249 +270,135 @@ function AdminRefundsPage() {
     }
   };
 
-  const handleQuickApprove = async (refund: RefundWithOrderResponse) => {
-    setIsProcessing(true);
-    try {
-      await server.api.refund.approveRefund(refund.id, {});
-      toast.success("Refund approved");
-      fetchRefunds();
-    } catch {
-      toast.error("Failed to approve refund");
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const handleQuickReject = async (refund: RefundWithOrderResponse) => {
-    setIsProcessing(true);
-    try {
-      await server.api.refund.rejectRefund(refund.id, {});
-      toast.success("Refund rejected");
-      fetchRefunds();
-    } catch {
-      toast.error("Failed to reject refund");
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Refund Management</h1>
-        <p className="text-muted-foreground">Review and process customer refund requests</p>
-      </div>
+    <Page>
+      <PageHeader description="Requests from customers" title="Refunds" />
 
-      {/* Stats */}
-      <div className="mb-6 grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pending Review</CardTitle>
-            <Clock className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{refundCounts.pending}</div>
-            <p className="text-xs text-muted-foreground">Awaiting decision</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Ready to Process</CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-green-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{refundCounts.approved}</div>
-            <p className="text-xs text-muted-foreground">Approved and ready</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Completed</CardTitle>
-            <CreditCard className="h-4 w-4 text-blue-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{refundCounts.completed}</div>
-            <p className="text-xs text-muted-foreground">Successfully refunded</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Rejected</CardTitle>
-            <XCircle className="h-4 w-4 text-red-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{refundCounts.rejected}</div>
-            <p className="text-xs text-muted-foreground">Denied requests</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {loading ? (
-        <RefundsSkeleton />
-      ) : refunds.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <RefreshCcw className="mb-4 h-12 w-12 text-muted-foreground" />
-            <h2 className="mb-2 text-xl font-semibold">No refund requests</h2>
-            <p className="text-muted-foreground">Refund requests from customers will appear here.</p>
-          </CardContent>
-        </Card>
-      ) : (
-        <Tabs onValueChange={setActiveTab} value={activeTab}>
-          <TabsList className="mb-4">
-            <TabsTrigger value="all">
-              All{" "}
-              <Badge className="ml-2" variant="secondary">
-                {refundCounts.all}
-              </Badge>
-            </TabsTrigger>
-            <TabsTrigger value="pending">
-              Pending{" "}
-              <Badge className="ml-2" variant="secondary">
-                {refundCounts.pending}
-              </Badge>
-            </TabsTrigger>
-            <TabsTrigger value="approved">
-              Approved{" "}
-              <Badge className="ml-2" variant="secondary">
-                {refundCounts.approved}
-              </Badge>
-            </TabsTrigger>
-            <TabsTrigger value="completed">
-              Completed{" "}
-              <Badge className="ml-2" variant="secondary">
-                {refundCounts.completed}
-              </Badge>
-            </TabsTrigger>
-            <TabsTrigger value="rejected">
-              Rejected{" "}
-              <Badge className="ml-2" variant="secondary">
-                {refundCounts.rejected}
-              </Badge>
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value={activeTab}>
-            <Card>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Refund ID</TableHead>
-                    <TableHead>Customer</TableHead>
-                    <TableHead>Order</TableHead>
-                    <TableHead>Reason</TableHead>
-                    <TableHead>Amount</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Requested</TableHead>
-                    <TableHead className="w-[50px]"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredRefunds.length === 0 ? (
-                    <TableRow>
-                      <TableCell className="py-8 text-center" colSpan={8}>
-                        <p className="text-muted-foreground">No refunds in this category</p>
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    filteredRefunds.map((refund) => (
-                      <TableRow key={refund.id}>
-                        <TableCell className="font-mono text-sm">#{refund.id.slice(0, 8)}</TableCell>
-                        <TableCell>{refund.requestedByUserName}</TableCell>
-                        <TableCell>
-                          <div>
-                            <span className="font-mono text-sm">#{refund.orderId.slice(0, 8)}</span>
-                            <p className="text-xs text-muted-foreground">
-                              {refund.orderItemCount} items • ${refund.orderTotalAmount.toFixed(2)}
-                            </p>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm">{RefundReasonLabels[refund.reason]}</span>
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <span className="font-medium">${refund.requestedAmount.toFixed(2)}</span>
-                            {refund.approvedAmount && refund.approvedAmount !== refund.requestedAmount && (
-                              <p className="text-xs text-green-600">Approved: ${refund.approvedAmount.toFixed(2)}</p>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge className={RefundStatusColors[refund.status]}>
-                            {RefundStatusLabels[refund.status]}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {new Date(refund.requestedAt).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                          })}
-                        </TableCell>
-                        <TableCell>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button aria-label="More Actions" size="icon" variant="ghost">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => handleViewDetails(refund)}>
-                                <Eye className="mr-2 h-4 w-4" />
-                                View Details
-                              </DropdownMenuItem>
-                              {[RefundStatus.Requested, RefundStatus.UnderReview].includes(refund.status) && (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem
-                                    className="text-green-600"
-                                    onClick={() => handleQuickApprove(refund)}
-                                  >
-                                    <Check className="mr-2 h-4 w-4" />
-                                    Quick Approve
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem className="text-red-600" onClick={() => handleQuickReject(refund)}>
-                                    <X className="mr-2 h-4 w-4" />
-                                    Quick Reject
-                                  </DropdownMenuItem>
-                                </>
-                              )}
-                              {refund.status === RefundStatus.Approved && (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem
-                                    onClick={() => {
-                                      setSelectedRefund(refund);
-                                      handleProcess();
-                                    }}
-                                  >
-                                    <CreditCard className="mr-2 h-4 w-4" />
-                                    Process Refund
-                                  </DropdownMenuItem>
-                                </>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </Card>
-          </TabsContent>
-        </Tabs>
-      )}
-
-      <RefundDetailsDialog
-        isProcessing={isProcessing}
-        onApprove={handleApprove}
-        onOpenChange={setDetailsOpen}
-        onProcess={handleProcess}
-        onReject={handleReject}
-        open={detailsOpen}
-        refund={selectedRefund}
+      <StatGroup
+        loading={loading}
+        stats={[
+          { icon: Clock, label: "Pending Review", note: "Waiting for a decision", value: inGroup("pending").length },
+          {
+            icon: CheckCircle2,
+            label: "Ready to Process",
+            note: "Approved, not yet refunded",
+            value: inGroup("approved").length,
+          },
+          { icon: CreditCard, label: "Completed", note: "Refunded", value: inGroup("completed").length },
+          { icon: XCircle, label: "Rejected", note: "Not refunded", value: inGroup("rejected").length },
+        ]}
       />
-    </div>
+
+      <TablePanel
+        toolbar={
+          <Select onValueChange={(value) => setFilter(value as Group | "all")} value={filter}>
+            <SelectTrigger aria-label="Status" className="sm:w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="all">All Requests ({refunds.length})</SelectItem>
+                {Object.entries(groups).map(([value, { label }]) => (
+                  <SelectItem key={value} value={value}>
+                    {label} ({inGroup(value as Group).length})
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        }
+      >
+        {loading ? (
+          <TableSkeleton columns={6} rows={4} />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Order</TableHead>
+                <TableHead className="max-md:hidden">Customer</TableHead>
+                <TableHead className="max-lg:hidden">Reason</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+                <TableHead className="max-sm:hidden">Status</TableHead>
+                <TableHead className="max-lg:hidden">Requested</TableHead>
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {visible.length === 0 && (
+                <EmptyRow columns={7}>
+                  {refunds.length === 0 ? "No refund requests yet." : "No requests in this group."}
+                </EmptyRow>
+              )}
+              {visible.map((refund) => (
+                <TableRow key={refund.id}>
+                  <TableCell>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <Link
+                        className="w-fit rounded-sm font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                        params={{ id: refund.orderId }}
+                        to="/admin/orders/$id"
+                      >
+                        #{refund.orderId.slice(0, 8)}
+                      </Link>
+                      <span className="text-xs text-muted-foreground md:hidden">{refund.requestedByUserName}</span>
+                      <span className="mt-1 sm:hidden">
+                        <Badge className={RefundStatusColors[refund.status]}>{RefundStatusLabels[refund.status]}</Badge>
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="max-w-48 truncate max-md:hidden">{refund.requestedByUserName}</TableCell>
+                  <TableCell className="text-muted-foreground max-lg:hidden">
+                    {RefundReasonLabels[refund.reason]}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    <span className="font-medium">${(refund.approvedAmount || refund.requestedAmount).toFixed(2)}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      of ${refund.orderTotalAmount.toFixed(2)}
+                    </span>
+                  </TableCell>
+                  <TableCell className="max-sm:hidden">
+                    <Badge className={RefundStatusColors[refund.status]}>{RefundStatusLabels[refund.status]}</Badge>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground max-lg:hidden">
+                    {new Date(refund.requestedAt).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      onClick={() => {
+                        setSelected(refund);
+                        setDetailsOpen(true);
+                      }}
+                      size="sm"
+                      variant="outline"
+                    >
+                      {groups.pending.statuses.includes(refund.status)
+                        ? "Review"
+                        : refund.status === RefundStatus.Approved
+                          ? "Process"
+                          : "View"}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </TablePanel>
+
+      {selected && (
+        <RefundDialog
+          key={selected.id}
+          loading={isProcessing}
+          onApprove={handleApprove}
+          onOpenChange={setDetailsOpen}
+          onProcess={() => handleProcess(selected)}
+          onReject={handleReject}
+          open={detailsOpen}
+          refund={selected}
+        />
+      )}
+    </Page>
   );
 }

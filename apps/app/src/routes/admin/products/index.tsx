@@ -1,21 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowUpDown, Edit, Eye, EyeOff, MoreHorizontal, Plus, Search, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Edit, Eye, EyeOff, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "#/components/ui/alert-dialog";
+import { ConfirmDialog } from "#/components/confirm-dialog";
+import { EmptyRow, SearchField, SortableHead, TablePanel, TableSkeleton, useSort } from "#/components/data-table";
+import { Page, PageHeader } from "#/components/page";
+import { ProductImage } from "#/components/product-image";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -27,21 +20,23 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
-import { Label } from "#/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import { Skeleton } from "#/components/ui/skeleton";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Switch } from "#/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { useServer } from "#/lib/providers/server";
 import type { ProductResponse } from "#/lib/server/product";
 
 type SortField = "name" | "basePrice" | "variants" | "stock" | "createdAt";
-type SortOrder = "asc" | "desc";
+
+const getTotalStock = (product: ProductResponse) =>
+  product.variants.reduce((sum, variant) => sum + (variant.inventory?.quantity ?? 0), 0);
 
 export const Route = createFileRoute("/admin/products/")({
   component: ProductsPage,
@@ -53,8 +48,7 @@ function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [sortField, setSortField] = useState<SortField>("name");
-  const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
+  const { sort, toggleSort } = useSort<SortField>("name");
 
   // Dialog states
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -106,7 +100,7 @@ function ProductsPage() {
     result = [...result].sort((a, b) => {
       let comparison = 0;
 
-      switch (sortField) {
+      switch (sort.field) {
         case "name":
           comparison = a.name.localeCompare(b.name);
           break;
@@ -116,31 +110,19 @@ function ProductsPage() {
         case "variants":
           comparison = a.variants.length - b.variants.length;
           break;
-        case "stock": {
-          const stockA = a.variants.reduce((sum, v) => sum + (v.inventory?.quantity ?? 0), 0);
-          const stockB = b.variants.reduce((sum, v) => sum + (v.inventory?.quantity ?? 0), 0);
-          comparison = stockA - stockB;
+        case "stock":
+          comparison = getTotalStock(a) - getTotalStock(b);
           break;
-        }
         case "createdAt":
           comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
           break;
       }
 
-      return sortOrder === "asc" ? comparison : -comparison;
+      return sort.ascending ? comparison : -comparison;
     });
 
     return result;
-  }, [products, searchQuery, statusFilter, sortField, sortOrder]);
-
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      setSortOrder("asc");
-    }
-  };
+  }, [products, searchQuery, statusFilter, sort]);
 
   const resetForm = () => {
     setFormName("");
@@ -238,6 +220,11 @@ function ProductsPage() {
     }
   };
 
+  const openCreateDialog = () => {
+    resetForm();
+    setCreateDialogOpen(true);
+  };
+
   const openEditDialog = (product: ProductResponse) => {
     setSelectedProduct(product);
     setFormName(product.name);
@@ -251,302 +238,223 @@ function ProductsPage() {
     setDeleteDialogOpen(true);
   };
 
-  const getTotalStock = (product: ProductResponse) => {
-    return product.variants.reduce((sum, v) => sum + (v.inventory?.quantity ?? 0), 0);
+  const editing = editDialogOpen;
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (editing) handleEdit();
+    else handleCreate();
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Products</h1>
-          <p className="text-muted-foreground">Manage your product catalog</p>
-        </div>
-        <Button onClick={() => setCreateDialogOpen(true)}>
-          <Plus className="mr-2 size-4" />
-          Add Product
-        </Button>
-      </div>
+    <Page>
+      <PageHeader
+        actions={
+          <Button onClick={openCreateDialog}>
+            <Plus data-icon="inline-start" />
+            Add Product
+          </Button>
+        }
+        description="The blank items customers can print on"
+        title="Products"
+      />
 
-      {/* Filters */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Filters</CardTitle>
-          <CardDescription>Search and filter products</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap gap-4">
-            <div className="relative min-w-[200px] flex-1">
-              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="pl-9"
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search products..."
-                value={searchQuery}
-              />
-            </div>
+      <TablePanel
+        toolbar={
+          <>
+            <SearchField label="Search products" onChange={setSearchQuery} value={searchQuery} />
             <Select onValueChange={setStatusFilter} value={statusFilter}>
-              <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="Status" />
+              <SelectTrigger aria-label="Status" className="sm:w-40">
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="inactive">Inactive</SelectItem>
+                <SelectGroup>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="inactive">Inactive</SelectItem>
+                </SelectGroup>
               </SelectContent>
             </Select>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Products Table */}
-      <Card>
-        <CardContent className="p-0">
+          </>
+        }
+      >
+        {loading ? (
+          <TableSkeleton columns={6} rows={5} />
+        ) : (
           <Table>
             <TableHeader>
               <TableRow>
+                <SortableHead field="name" onSort={toggleSort} sort={sort}>
+                  Product
+                </SortableHead>
+                <SortableHead className="text-right" field="basePrice" onSort={toggleSort} sort={sort}>
+                  Base Price
+                </SortableHead>
+                <SortableHead className="text-right max-md:hidden" field="variants" onSort={toggleSort} sort={sort}>
+                  Variants
+                </SortableHead>
+                <SortableHead className="text-right max-md:hidden" field="stock" onSort={toggleSort} sort={sort}>
+                  Stock
+                </SortableHead>
+                <TableHead className="max-sm:hidden">Status</TableHead>
+                <SortableHead className="max-lg:hidden" field="createdAt" onSort={toggleSort} sort={sort}>
+                  Created
+                </SortableHead>
                 <TableHead>
-                  <Button onClick={() => handleSort("name")} size="sm" variant="ghost">
-                    Name
-                    <ArrowUpDown className="ml-2 size-4" />
-                  </Button>
+                  <span className="sr-only">Actions</span>
                 </TableHead>
-                <TableHead>
-                  <Button onClick={() => handleSort("basePrice")} size="sm" variant="ghost">
-                    Base Price
-                    <ArrowUpDown className="ml-2 size-4" />
-                  </Button>
-                </TableHead>
-                <TableHead>
-                  <Button onClick={() => handleSort("variants")} size="sm" variant="ghost">
-                    Variants
-                    <ArrowUpDown className="ml-2 size-4" />
-                  </Button>
-                </TableHead>
-                <TableHead>
-                  <Button onClick={() => handleSort("stock")} size="sm" variant="ghost">
-                    Total Stock
-                    <ArrowUpDown className="ml-2 size-4" />
-                  </Button>
-                </TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>
-                  <Button onClick={() => handleSort("createdAt")} size="sm" variant="ghost">
-                    Created
-                    <ArrowUpDown className="ml-2 size-4" />
-                  </Button>
-                </TableHead>
-                <TableHead className="w-[70px]">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <TableRow key={i}>
-                    <TableCell>
-                      <Skeleton className="h-4 w-32" />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className="h-4 w-16" />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className="h-4 w-12" />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className="h-4 w-16" />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className="h-6 w-16" />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className="h-4 w-24" />
-                    </TableCell>
-                    <TableCell>
-                      <Skeleton className="size-8" />
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : filteredProducts.length === 0 ? (
-                <TableRow>
-                  <TableCell className="h-24 text-center text-muted-foreground" colSpan={7}>
-                    No products found
+              {filteredProducts.length === 0 && (
+                <EmptyRow columns={7}>
+                  {products.length === 0 ? "No products yet. Add the first one." : "No products match these filters."}
+                </EmptyRow>
+              )}
+              {filteredProducts.map((product) => (
+                <TableRow key={product.id}>
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <ProductImage className="size-10 rounded-md" name={product.name} src={product.imageUrl} />
+                      <div className="flex min-w-0 flex-col">
+                        <Link
+                          className="rounded-sm font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                          params={{ id: product.id }}
+                          to="/admin/products/$id"
+                        >
+                          {product.name}
+                        </Link>
+                        <span className="text-xs text-muted-foreground sm:hidden">
+                          {product.isActive ? "Active" : "Inactive"}, {getTotalStock(product)} in stock
+                        </span>
+                      </div>
+                    </div>
                   </TableCell>
-                </TableRow>
-              ) : (
-                filteredProducts.map((product) => (
-                  <TableRow key={product.id}>
-                    <TableCell className="font-medium">
-                      <Link className="hover:underline" params={{ id: product.id }} to="/admin/products/$id">
-                        {product.name}
-                      </Link>
-                    </TableCell>
-                    <TableCell>${product.basePrice.toFixed(2)}</TableCell>
-                    <TableCell>{product.variants.length}</TableCell>
-                    <TableCell>{getTotalStock(product)}</TableCell>
-                    <TableCell>
-                      <Badge variant={product.isActive ? "default" : "secondary"}>
-                        {product.isActive ? "Active" : "Inactive"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{new Date(product.createdAt).toLocaleDateString()}</TableCell>
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button aria-label="More Actions" size="icon" variant="ghost">
-                            <MoreHorizontal className="size-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
+                  <TableCell className="text-right tabular-nums">${product.basePrice.toFixed(2)}</TableCell>
+                  <TableCell className="text-right tabular-nums max-md:hidden">{product.variants.length}</TableCell>
+                  <TableCell className="text-right tabular-nums max-md:hidden">
+                    {getTotalStock(product).toLocaleString()}
+                  </TableCell>
+                  <TableCell className="max-sm:hidden">
+                    <Badge variant={product.isActive ? "secondary" : "outline"}>
+                      {product.isActive ? "Active" : "Inactive"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground max-lg:hidden">
+                    {new Date(product.createdAt).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button aria-label={`Actions for ${product.name}`} size="icon" variant="ghost">
+                          <MoreHorizontal />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuGroup>
                           <DropdownMenuItem asChild>
                             <Link params={{ id: product.id }} to="/admin/products/$id">
-                              <Eye className="mr-2 size-4" />
+                              <Eye />
                               View Details
                             </Link>
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => openEditDialog(product)}>
-                            <Edit className="mr-2 size-4" />
+                            <Edit />
                             Edit
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleToggleActive(product)}>
-                            {product.isActive ? (
-                              <>
-                                <EyeOff className="mr-2 size-4" />
-                                Deactivate
-                              </>
-                            ) : (
-                              <>
-                                <Eye className="mr-2 size-4" />
-                                Activate
-                              </>
-                            )}
+                            {product.isActive ? <EyeOff /> : <Eye />}
+                            {product.isActive ? "Deactivate" : "Activate"}
                           </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem className="text-destructive" onClick={() => openDeleteDialog(product)}>
-                            <Trash2 className="mr-2 size-4" />
+                        </DropdownMenuGroup>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuGroup>
+                          <DropdownMenuItem onClick={() => openDeleteDialog(product)} variant="destructive">
+                            <Trash2 />
                             Delete
                           </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
+                        </DropdownMenuGroup>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              ))}
             </TableBody>
           </Table>
-        </CardContent>
-      </Card>
+        )}
+      </TablePanel>
 
-      {/* Create Dialog */}
-      <Dialog onOpenChange={setCreateDialogOpen} open={createDialogOpen}>
+      <Dialog
+        onOpenChange={(open) => {
+          if (open) return;
+          setCreateDialogOpen(false);
+          setEditDialogOpen(false);
+        }}
+        open={createDialogOpen || editDialogOpen}
+      >
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Create Product</DialogTitle>
-            <DialogDescription>Add a new product to your catalog</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="name">Name *</Label>
-              <Input
-                id="name"
-                onChange={(e) => setFormName(e.target.value)}
-                placeholder="Product name"
-                value={formName}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="price">Base Price *</Label>
-              <Input
-                id="price"
-                min="0.01"
-                onChange={(e) => setFormPrice(e.target.value)}
-                placeholder="0.00"
-                step="0.01"
-                type="number"
-                value={formPrice}
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <Switch checked={formActive} id="active" onCheckedChange={setFormActive} />
-              <Label htmlFor="active">Active</Label>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button onClick={() => setCreateDialogOpen(false)} variant="outline">
-              Cancel
-            </Button>
-            <Button disabled={formSubmitting} onClick={handleCreate}>
-              {formSubmitting ? "Creating..." : "Create"}
-            </Button>
-          </DialogFooter>
+          <form className="contents" onSubmit={handleSubmit}>
+            <DialogHeader>
+              <DialogTitle>{editing ? "Edit Product" : "Add Product"}</DialogTitle>
+              <DialogDescription>
+                {editing
+                  ? "Orders already placed keep the price they were placed at."
+                  : "Add its image, 3D model, and variants from the product page afterwards."}
+              </DialogDescription>
+            </DialogHeader>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="name">Name</FieldLabel>
+                <Input id="name" onChange={(e) => setFormName(e.target.value)} required value={formName} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="price">Base Price ($)</FieldLabel>
+                <Input
+                  id="price"
+                  inputMode="decimal"
+                  min="0.01"
+                  onChange={(e) => setFormPrice(e.target.value)}
+                  placeholder="0.00"
+                  required
+                  step="0.01"
+                  type="number"
+                  value={formPrice}
+                />
+              </Field>
+              <Field orientation="horizontal">
+                <Switch checked={formActive} id="active" onCheckedChange={setFormActive} />
+                <div className="flex flex-col gap-1">
+                  <FieldLabel htmlFor="active">Active</FieldLabel>
+                  <FieldDescription>Customers can only see and order active products.</FieldDescription>
+                </div>
+              </Field>
+            </FieldGroup>
+            <DialogFooter>
+              <Button
+                onClick={() => {
+                  setCreateDialogOpen(false);
+                  setEditDialogOpen(false);
+                }}
+                type="button"
+                variant="outline"
+              >
+                Cancel
+              </Button>
+              <Button disabled={formSubmitting} type="submit">
+                {formSubmitting ? "Saving…" : editing ? "Save Changes" : "Add Product"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
-      {/* Edit Dialog */}
-      <Dialog onOpenChange={setEditDialogOpen} open={editDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Edit Product</DialogTitle>
-            <DialogDescription>Update product details</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="edit-name">Name *</Label>
-              <Input
-                id="edit-name"
-                onChange={(e) => setFormName(e.target.value)}
-                placeholder="Product name"
-                value={formName}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-price">Base Price *</Label>
-              <Input
-                id="edit-price"
-                min="0.01"
-                onChange={(e) => setFormPrice(e.target.value)}
-                placeholder="0.00"
-                step="0.01"
-                type="number"
-                value={formPrice}
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <Switch checked={formActive} id="edit-active" onCheckedChange={setFormActive} />
-              <Label htmlFor="edit-active">Active</Label>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button onClick={() => setEditDialogOpen(false)} variant="outline">
-              Cancel
-            </Button>
-            <Button disabled={formSubmitting} onClick={handleEdit}>
-              {formSubmitting ? "Saving..." : "Save Changes"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Confirmation Dialog */}
-      <AlertDialog onOpenChange={setDeleteDialogOpen} open={deleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete Product</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete &quot;{selectedProduct?.name}&quot;? This will also delete all variants
-              and inventory associated with this product. This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={handleDelete}
-            >
-              {formSubmitting ? "Deleting..." : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+      <ConfirmDialog
+        action="Delete Product"
+        description={`This deletes "${selectedProduct?.name}" with all of its variants and stock. This cannot be undone.`}
+        onConfirm={handleDelete}
+        onOpenChange={setDeleteDialogOpen}
+        open={deleteDialogOpen}
+        title="Delete This Product?"
+      />
+    </Page>
   );
 }

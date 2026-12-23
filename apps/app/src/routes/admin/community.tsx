@@ -1,22 +1,20 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   AlertTriangleIcon,
   BanIcon,
   FlagIcon,
-  HashIcon,
-  Loader2,
+  ImageIcon,
   MessageCircleIcon,
-  SearchIcon,
-  ShieldCheckIcon,
   ThumbsUpIcon,
-  TrendingUpIcon,
-  UserIcon,
   UsersIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 
+import { EmptyRow, SearchField, TablePanel, TableSkeleton } from "#/components/data-table";
+import { Page, PageHeader } from "#/components/page";
+import { Pagination } from "#/components/pagination";
+import { StatGroup } from "#/components/stat-card";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
@@ -28,43 +26,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog";
-import { Input } from "#/components/ui/input";
-import { Label } from "#/components/ui/label";
+import { Field, FieldLabel } from "#/components/ui/field";
 import { Skeleton } from "#/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { Textarea } from "#/components/ui/textarea";
 import { useServer } from "#/lib/providers/server";
 import type { AdminOverviewStatsResponse, AdminTrendingTagResponse, AdminUserResponse } from "#/lib/server/community";
-
-function StatCard({
-  title,
-  value,
-  icon: Icon,
-  color,
-  loading,
-}: {
-  title: string;
-  value: number;
-  icon: React.ElementType<{ className?: string }>;
-  color: string;
-  loading: boolean;
-}) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className={`size-4 ${color}`} />
-      </CardHeader>
-      <CardContent>
-        {loading ? (
-          <Skeleton className="h-8 w-20" />
-        ) : (
-          <div className="text-2xl font-bold">{value.toLocaleString()}</div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
 
 export const Route = createFileRoute("/admin/community")({
   component: AdminCommunityPage,
@@ -89,7 +56,6 @@ function AdminCommunityPage() {
   const [banning, setBanning] = useState(false);
 
   const loadStats = useCallback(async () => {
-    setLoadingStats(true);
     try {
       const data = await api.community.getAdminOverviewStats();
       setStats(data);
@@ -102,7 +68,6 @@ function AdminCommunityPage() {
   }, [api.community]);
 
   const loadTrendingTags = useCallback(async () => {
-    setLoadingTags(true);
     try {
       const data = await api.community.getAdminTrendingTags(10);
       setTrendingTags(data);
@@ -114,12 +79,11 @@ function AdminCommunityPage() {
   }, [api.community]);
 
   const loadUsers = useCallback(async () => {
-    setLoadingUsers(true);
     try {
       const data = await api.community.getAdminUsers({
         page: userPage,
         pageSize: 10,
-        searchTerm: userSearch || undefined,
+        search: userSearch.trim() || undefined,
       });
       setUsers(data.users);
       setUserTotalPages(data.totalPages);
@@ -168,178 +132,105 @@ function AdminCommunityPage() {
     }
   };
 
-  const statCards = [
-    { title: "Total Users", value: stats?.totalUsers ?? 0, icon: UsersIcon, color: "text-blue-500" },
-    { title: "Total Posts", value: stats?.totalPosts ?? 0, icon: MessageCircleIcon, color: "text-green-500" },
-    { title: "Total Comments", value: stats?.totalComments ?? 0, icon: MessageCircleIcon, color: "text-purple-500" },
-    { title: "Total Reactions", value: stats?.totalReactions ?? 0, icon: ThumbsUpIcon, color: "text-yellow-500" },
-    { title: "Reports", value: stats?.totalReports ?? 0, icon: FlagIcon, color: "text-orange-500" },
-    { title: "Flagged Posts", value: stats?.flaggedPosts ?? 0, icon: AlertTriangleIcon, color: "text-red-500" },
-    { title: "Banned Users", value: stats?.bannedUsers ?? 0, icon: BanIcon, color: "text-red-600" },
-  ];
+  const count = (value?: number) => (value ?? 0).toLocaleString();
+  const tags = trendingTags.filter((tag) => tag.postCount > 0);
+  const mostPosts = Math.max(...tags.map((tag) => tag.postCount), 1);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold">Community Management</h1>
-        <p className="text-muted-foreground">Manage community content, users, and moderation</p>
-      </div>
+    <Page>
+      <PageHeader description="Members, posts, and moderation" title="Community" />
 
-      {/* Stats Grid */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-        {statCards.map((card) => (
-          <StatCard key={card.title} {...card} loading={loadingStats} />
-        ))}
-      </div>
+      <StatGroup
+        loading={loadingStats}
+        stats={[
+          {
+            icon: UsersIcon,
+            label: "Users",
+            note: `${count(stats?.newUsersToday)} new today`,
+            value: count(stats?.totalUsers),
+          },
+          {
+            icon: ImageIcon,
+            label: "Posts",
+            note: `${count(stats?.postsToday)} new today`,
+            value: count(stats?.totalPosts),
+          },
+          { icon: MessageCircleIcon, label: "Comments", value: count(stats?.totalComments) },
+          { icon: ThumbsUpIcon, label: "Reactions", value: count(stats?.totalReactions) },
+          {
+            href: "/admin/reports",
+            icon: FlagIcon,
+            label: "Reports",
+            note: `${count(stats?.pendingReports)} pending`,
+            value: count(stats?.totalReports),
+          },
+          { icon: AlertTriangleIcon, label: "Flagged Posts", value: count(stats?.flaggedPosts) },
+          { icon: BanIcon, label: "Banned Users", value: count(stats?.bannedUsers) },
+        ]}
+      />
 
-      {/* Trending Tags & User Management */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Trending Tags Chart */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <TrendingUpIcon className="h-5 w-5" />
-              Trending Tags
-            </CardTitle>
-            <CardDescription>Most popular tags by post count</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loadingTags ? (
-              <Skeleton className="h-[250px] w-full" />
-            ) : trendingTags.length === 0 ? (
-              <div className="flex h-[250px] items-center justify-center text-muted-foreground">No tags yet</div>
-            ) : (
-              <ResponsiveContainer height={250} width="100%">
-                <BarChart data={trendingTags}>
-                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="postCount" fill="#3b82f6" name="Total Posts" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="recentPostCount" fill="#8b5cf6" name="Recent Posts" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Quick Links */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ShieldCheckIcon className="h-5 w-5" />
-              Moderation
-            </CardTitle>
-            <CardDescription>Quick access to moderation tools</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Card className="cursor-pointer transition-colors hover:bg-muted/50">
-                <CardContent className="flex items-center gap-3 p-4">
-                  <FlagIcon className="h-5 w-5 text-orange-500" />
-                  <div>
-                    <p className="font-medium">Reports</p>
-                    <p className="text-xs text-muted-foreground">{stats?.totalReports ?? 0} total</p>
-                  </div>
-                </CardContent>
-              </Card>
-              <Card className="cursor-pointer transition-colors hover:bg-muted/50">
-                <CardContent className="flex items-center gap-3 p-4">
-                  <AlertTriangleIcon className="h-5 w-5 text-red-500" />
-                  <div>
-                    <p className="font-medium">Flagged Content</p>
-                    <p className="text-xs text-muted-foreground">{stats?.flaggedPosts ?? 0} posts</p>
-                  </div>
-                </CardContent>
-              </Card>
-              <Card className="cursor-pointer transition-colors hover:bg-muted/50">
-                <CardContent className="flex items-center gap-3 p-4">
-                  <BanIcon className="h-5 w-5 text-red-600" />
-                  <div>
-                    <p className="font-medium">Banned Users</p>
-                    <p className="text-xs text-muted-foreground">{stats?.bannedUsers ?? 0} users</p>
-                  </div>
-                </CardContent>
-              </Card>
-              <Card className="cursor-pointer transition-colors hover:bg-muted/50">
-                <CardContent className="flex items-center gap-3 p-4">
-                  <HashIcon className="h-5 w-5 text-blue-500" />
-                  <div>
-                    <p className="font-medium">Tags</p>
-                    <p className="text-xs text-muted-foreground">{trendingTags.length} trending</p>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* User Management Table */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <UserIcon className="h-5 w-5" />
-                User Management
-              </CardTitle>
-              <CardDescription>Search and manage community users</CardDescription>
-            </div>
-            <div className="relative w-full sm:w-64">
-              <SearchIcon className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="pl-9"
-                onChange={(e) => {
-                  setUserSearch(e.target.value);
+      <div className="grid items-start gap-6 xl:grid-cols-3">
+        <section aria-labelledby="users-title" className="flex min-w-0 flex-col gap-3 xl:col-span-2">
+          <h2 className="text-lg font-semibold" id="users-title">
+            Users
+          </h2>
+          <TablePanel
+            footer={
+              userTotalPages > 1 && (
+                <Pagination onPageChange={setUserPage} page={userPage} totalPages={userTotalPages} />
+              )
+            }
+            toolbar={
+              <SearchField
+                label="Search by name or email address"
+                onChange={(value) => {
+                  setUserSearch(value);
                   setUserPage(1);
                 }}
-                placeholder="Search users..."
                 value={userSearch}
               />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {loadingUsers ? (
-            <div className="space-y-2">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton className="h-12 w-full" key={i} />
-              ))}
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Username</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Posts</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Joined</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {users.length === 0 ? (
+            }
+          >
+            {loadingUsers ? (
+              <TableSkeleton columns={5} rows={5} />
+            ) : (
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell className="text-center text-muted-foreground" colSpan={6}>
-                      No users found
-                    </TableCell>
+                    <TableHead>User</TableHead>
+                    <TableHead className="text-right max-md:hidden">Posts</TableHead>
+                    <TableHead className="text-right max-md:hidden">Reports</TableHead>
+                    <TableHead className="max-sm:hidden">Status</TableHead>
+                    <TableHead className="max-lg:hidden">Joined</TableHead>
+                    <TableHead>
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
                   </TableRow>
-                ) : (
-                  users.map((user) => (
+                </TableHeader>
+                <TableBody>
+                  {users.length === 0 && <EmptyRow columns={6}>No users match this search.</EmptyRow>}
+                  {users.map((user) => (
                     <TableRow key={user.id}>
-                      <TableCell className="font-medium">{user.userName}</TableCell>
-                      <TableCell className="text-muted-foreground">{user.email}</TableCell>
-                      <TableCell>{user.postCount}</TableCell>
-                      <TableCell>
-                        {user.isBanned ? (
-                          <Badge variant="destructive">Banned</Badge>
-                        ) : (
-                          <Badge variant="secondary">Active</Badge>
-                        )}
+                      <TableCell className="max-w-52 sm:max-w-64">
+                        <Link
+                          className="block truncate rounded-sm font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                          params={{ userId: user.id }}
+                          to="/user/$userId"
+                        >
+                          {user.userName}
+                        </Link>
+                        <span className="text-xs text-muted-foreground sm:hidden">
+                          {user.isBanned ? "Banned" : "Active"}
+                        </span>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">
+                      <TableCell className="text-right tabular-nums max-md:hidden">{user.postCount}</TableCell>
+                      <TableCell className="text-right tabular-nums max-md:hidden">{user.reportCount}</TableCell>
+                      <TableCell className="max-sm:hidden">
+                        <Badge variant={user.isBanned ? "destructive" : "secondary"}>
+                          {user.isBanned ? "Banned" : "Active"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground max-lg:hidden">
                         {new Date(user.createdAt).toLocaleDateString()}
                       </TableCell>
                       <TableCell className="text-right">
@@ -351,76 +242,101 @@ function AdminCommunityPage() {
                           <Button
                             onClick={() => {
                               setBanTarget(user);
+                              setBanReason("");
                               setBanDialogOpen(true);
                             }}
                             size="sm"
-                            variant="destructive"
+                            variant="outline"
                           >
                             Ban
                           </Button>
                         )}
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          )}
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </TablePanel>
+        </section>
 
-          {/* Pagination */}
-          {userTotalPages > 1 && (
-            <div className="mt-4 flex items-center justify-center gap-2">
-              <Button disabled={userPage <= 1} onClick={() => setUserPage((p) => p - 1)} size="sm" variant="outline">
-                Previous
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                Page {userPage} of {userTotalPages}
-              </span>
-              <Button
-                disabled={userPage >= userTotalPages}
-                onClick={() => setUserPage((p) => p + 1)}
-                size="sm"
-                variant="outline"
-              >
-                Next
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        <Card className="xl:mt-10">
+          <CardHeader>
+            <CardTitle>
+              <h2>Popular Tags</h2>
+            </CardTitle>
+            <CardDescription>By number of public posts</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loadingTags ? (
+              <Skeleton className="h-64 w-full" />
+            ) : tags.length === 0 ? (
+              <p className="py-12 text-center text-muted-foreground">No tags yet.</p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {tags.map((tag) => (
+                  <li className="flex flex-col gap-1.5" key={tag.name}>
+                    <div className="flex justify-between gap-4">
+                      <Link
+                        className="min-w-0 truncate rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                        params={{ tag: tag.name }}
+                        to="/community/tags/$tag"
+                      >
+                        #{tag.name}
+                      </Link>
+                      <span className="font-medium tabular-nums">{tag.postCount}</span>
+                    </div>
+                    <div aria-hidden className="h-2 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-primary"
+                        style={{ width: `${(tag.postCount / mostPosts) * 100}%` }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
-      {/* Ban Dialog */}
       <Dialog onOpenChange={setBanDialogOpen} open={banDialogOpen}>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Ban User</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to ban <strong>{banTarget?.userName}</strong>? They will not be able to post,
-              comment, or interact with the community.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label>Reason for ban</Label>
+          <form
+            className="contents"
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleBan();
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Ban This User?</DialogTitle>
+              <DialogDescription>
+                {banTarget?.userName} will be signed out everywhere and cannot sign in until you unban them.
+              </DialogDescription>
+            </DialogHeader>
+            <Field>
+              <FieldLabel htmlFor="ban-reason">Reason</FieldLabel>
               <Textarea
+                id="ban-reason"
+                maxLength={1000}
                 onChange={(e) => setBanReason(e.target.value)}
-                placeholder="Explain why this user is being banned..."
+                required
                 rows={3}
                 value={banReason}
               />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button onClick={() => setBanDialogOpen(false)} variant="outline">
-              Cancel
-            </Button>
-            <Button disabled={!banReason.trim() || banning} onClick={handleBan} variant="destructive">
-              {banning && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Ban User
-            </Button>
-          </DialogFooter>
+            </Field>
+            <DialogFooter>
+              <Button onClick={() => setBanDialogOpen(false)} type="button" variant="outline">
+                Cancel
+              </Button>
+              <Button disabled={!banReason.trim() || banning} type="submit" variant="destructive">
+                {banning ? "Banning…" : "Ban User"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </Page>
   );
 }

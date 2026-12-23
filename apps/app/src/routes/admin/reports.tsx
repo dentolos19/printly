@@ -1,429 +1,347 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { AlertTriangle, CheckCircle2, Eye, Loader2, MoreHorizontalIcon, Trash2, XCircle } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ExternalLinkIcon, FlagIcon, Trash2Icon } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { Avatar, AvatarFallback } from "#/components/ui/avatar";
+import { ConfirmDialog } from "#/components/confirm-dialog";
+import { Page, PageHeader } from "#/components/page";
+import { Pagination } from "#/components/pagination";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardHeader } from "#/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "#/components/ui/dialog";
+import { Card, CardContent } from "#/components/ui/card";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "#/components/ui/dropdown-menu";
-import { Label } from "#/components/ui/label";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "#/components/ui/dialog";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
+import { Field, FieldGroup, FieldLabel, FieldTitle } from "#/components/ui/field";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
+import { Skeleton } from "#/components/ui/skeleton";
 import { Textarea } from "#/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { useServer } from "#/lib/providers/server";
 import {
   type AdminReportResponse,
-  type ReportListQuery,
   ReportReasonLabels,
   ReportStatus,
   ReportStatusLabels,
   ReportType,
   ReportTypeLabels,
 } from "#/lib/server/community";
-import { cn } from "#/lib/utils";
+
+const statusColors: Record<ReportStatus, string> = {
+  [ReportStatus.Pending]: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300",
+  [ReportStatus.Reviewed]: "bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300",
+  [ReportStatus.Resolved]: "bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300",
+  [ReportStatus.Dismissed]: "bg-muted text-foreground",
+};
 
 export const Route = createFileRoute("/admin/reports")({
   component: AdminReportsPage,
 });
 
+function Filter({
+  labels,
+  name,
+  onChange,
+  value,
+}: {
+  labels: Record<number, string>;
+  name: string;
+  onChange: (value: number | undefined) => void;
+  value: number | undefined;
+}) {
+  return (
+    <Select
+      onValueChange={(next) => onChange(next === "all" ? undefined : Number(next))}
+      value={value === undefined ? "all" : String(value)}
+    >
+      <SelectTrigger aria-label={name} className="min-w-36 flex-1 sm:flex-none">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          <SelectItem value="all">All {name === "Status" ? "Statuses" : "Types"}</SelectItem>
+          {Object.entries(labels).map(([key, label]) => (
+            <SelectItem key={key} value={key}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  );
+}
+
+function ReportedLink({ report }: { report: AdminReportResponse }) {
+  if (report.postId)
+    return (
+      <Button asChild size="sm" variant="outline">
+        <Link search={{ post: report.postId }} to="/community">
+          <ExternalLinkIcon data-icon="inline-start" />
+          View Post
+        </Link>
+      </Button>
+    );
+
+  return (
+    report.reportedUserId && (
+      <Button asChild size="sm" variant="outline">
+        <Link params={{ userId: report.reportedUserId }} to="/user/$userId">
+          <ExternalLinkIcon data-icon="inline-start" />
+          View Profile
+        </Link>
+      </Button>
+    )
+  );
+}
+
+function Detail({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="wrap-anywhere whitespace-pre-wrap">{children}</dd>
+    </div>
+  );
+}
+
 function AdminReportsPage() {
   const { api } = useServer();
-
   const [reports, setReports] = useState<AdminReportResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [statusFilter, setStatusFilter] = useState<ReportStatus | undefined>();
-  const [typeFilter, setTypeFilter] = useState<ReportType | undefined>();
+  const [totalCount, setTotalCount] = useState(0);
+  const [status, setStatus] = useState<ReportStatus | undefined>();
+  const [type, setType] = useState<ReportType | undefined>();
 
-  const [selectedReport, setSelectedReport] = useState<AdminReportResponse | null>(null);
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [selected, setSelected] = useState<AdminReportResponse | null>(null);
   const [updateOpen, setUpdateOpen] = useState(false);
-  const [updateStatus, setUpdateStatus] = useState<ReportStatus | null>(null);
-  const [adminNotes, setAdminNotes] = useState("");
-  const [isUpdating, setIsUpdating] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [nextStatus, setNextStatus] = useState<ReportStatus>(ReportStatus.Pending);
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const loadReports = useCallback(async () => {
-    setLoading(true);
     try {
-      const query: ReportListQuery = {
-        page,
-        pageSize: 20,
-        status: statusFilter,
-        type: typeFilter,
-      };
-      const data = await api.community.getAllReports(query);
+      const data = await api.community.getAllReports({ page, pageSize: 20, status, type });
       setReports(data.reports);
       setTotalPages(data.totalPages);
+      setTotalCount(data.totalCount);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to load reports");
     } finally {
       setLoading(false);
     }
-  }, [api.community, page, statusFilter, typeFilter]);
+  }, [api.community, page, status, type]);
 
   useEffect(() => {
     loadReports();
   }, [loadReports]);
 
-  const handleViewDetails = (report: AdminReportResponse) => {
-    setSelectedReport(report);
-    setDetailsOpen(true);
-  };
-
-  const handleUpdateClick = (report: AdminReportResponse) => {
-    setSelectedReport(report);
-    setUpdateStatus(report.status);
-    setAdminNotes(report.adminNotes || "");
+  const openUpdate = (report: AdminReportResponse) => {
+    setSelected(report);
+    setNextStatus(report.status);
+    setNotes(report.adminNotes ?? "");
     setUpdateOpen(true);
   };
 
-  const handleUpdateReport = async () => {
-    if (!selectedReport || updateStatus === null) return;
+  const handleUpdate = async () => {
+    if (!selected) return;
 
-    setIsUpdating(true);
+    setSaving(true);
     try {
-      await api.community.updateReportStatus(selectedReport.id, {
-        status: updateStatus,
-        adminNotes: adminNotes || undefined,
+      await api.community.updateReportStatus(selected.id, {
+        adminNotes: notes.trim() || undefined,
+        status: nextStatus,
       });
-      toast.success("Report updated successfully");
+      toast.success("Report updated");
       setUpdateOpen(false);
-      setAdminNotes("");
       loadReports();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to update report");
     } finally {
-      setIsUpdating(false);
+      setSaving(false);
     }
   };
 
-  const handleDeletePost = async () => {
-    if (!selectedReport || selectedReport.reportType !== ReportType.Post || !selectedReport.postId) return;
+  const content = selected?.commentId ? "Comment" : "Post";
+  const handleDelete = async () => {
+    if (!selected) return;
 
     try {
-      await api.community.deletePost(selectedReport.postId);
-      toast.success("Post deleted successfully");
-      setDetailsOpen(false);
+      if (selected.commentId) await api.community.deleteCommentAsAdmin(selected.commentId);
+      else if (selected.postId) await api.community.deletePost(selected.postId);
+      toast.success(`${content} deleted`, { description: "Update the report once you are done with it." });
       loadReports();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to delete post");
-    }
-  };
-
-  const getStatusColor = (status: ReportStatus) => {
-    switch (status) {
-      case ReportStatus.Pending:
-        return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300";
-      case ReportStatus.Reviewed:
-        return "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300";
-      case ReportStatus.Resolved:
-        return "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300";
-      case ReportStatus.Dismissed:
-        return "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-300";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
-  const getStatusIcon = (status: ReportStatus) => {
-    switch (status) {
-      case ReportStatus.Pending:
-        return <AlertTriangle className="h-4 w-4" />;
-      case ReportStatus.Reviewed:
-        return <Eye className="h-4 w-4" />;
-      case ReportStatus.Resolved:
-        return <CheckCircle2 className="h-4 w-4" />;
-      case ReportStatus.Dismissed:
-        return <XCircle className="h-4 w-4" />;
-      default:
-        return null;
+      toast.error(error instanceof Error ? error.message : `Failed to delete the ${content.toLowerCase()}`);
     }
   };
 
   return (
-    <div className="space-y-6 p-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold">Reported Content</h1>
-        <p className="text-muted-foreground">Review and manage reported posts, comments, and users</p>
-      </div>
-
-      {/* Filters */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex flex-col gap-4 sm:flex-row">
-            <div className="flex-1">
-              <Label className="text-xs font-semibold">Filter by Status</Label>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Button
-                  onClick={() => {
-                    setStatusFilter(undefined);
-                    setPage(1);
-                  }}
-                  size="sm"
-                  variant={statusFilter === undefined ? "default" : "outline"}
-                >
-                  All
-                </Button>
-                {Object.entries(ReportStatusLabels).map(([status, label]) => (
-                  <Button
-                    key={status}
-                    onClick={() => {
-                      setStatusFilter(Number(status) as ReportStatus);
-                      setPage(1);
-                    }}
-                    size="sm"
-                    variant={statusFilter === Number(status) ? "default" : "outline"}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex-1">
-              <Label className="text-xs font-semibold">Filter by Type</Label>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Button
-                  onClick={() => {
-                    setTypeFilter(undefined);
-                    setPage(1);
-                  }}
-                  size="sm"
-                  variant={typeFilter === undefined ? "default" : "outline"}
-                >
-                  All
-                </Button>
-                {Object.entries(ReportTypeLabels).map(([type, label]) => (
-                  <Button
-                    key={type}
-                    onClick={() => {
-                      setTypeFilter(Number(type) as ReportType);
-                      setPage(1);
-                    }}
-                    size="sm"
-                    variant={typeFilter === Number(type) ? "default" : "outline"}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
-            </div>
+    <Page width="medium">
+      <PageHeader
+        actions={
+          <div className="flex w-full gap-2">
+            <Filter
+              labels={ReportStatusLabels}
+              name="Status"
+              onChange={(value) => {
+                setStatus(value);
+                setPage(1);
+              }}
+              value={status}
+            />
+            <Filter
+              labels={ReportTypeLabels}
+              name="Type"
+              onChange={(value) => {
+                setType(value);
+                setPage(1);
+              }}
+              value={type}
+            />
           </div>
-        </CardContent>
-      </Card>
+        }
+        description={loading ? "Loading…" : `${totalCount} ${totalCount === 1 ? "report" : "reports"}`}
+        title="Reports"
+      />
 
-      {/* Reports List */}
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin" />
+        <div aria-busy className="flex flex-col gap-4">
+          <Skeleton className="h-44 rounded-xl" />
+          <Skeleton className="h-44 rounded-xl" />
         </div>
       ) : reports.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <AlertTriangle className="mx-auto h-12 w-12 text-muted-foreground/50" />
-            <p className="mt-4 text-muted-foreground">No reports found</p>
-          </CardContent>
-        </Card>
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <FlagIcon />
+            </EmptyMedia>
+            <EmptyTitle>No Reports</EmptyTitle>
+            <EmptyDescription>
+              {status === undefined && type === undefined
+                ? "Posts, comments, and people that members report show up here."
+                : "No reports match these filters."}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
-        <div className="grid gap-4">
+        <ul className="flex flex-col gap-4">
           {reports.map((report) => (
-            <Card className="overflow-hidden" key={report.id}>
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Avatar className="h-8 w-8">
-                      <AvatarFallback>{report.reporterName.charAt(0).toUpperCase()}</AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="text-sm font-semibold">{report.reporterName}</p>
-                      <p className="text-xs text-muted-foreground">{new Date(report.createdAt).toLocaleDateString()}</p>
-                    </div>
+            <li key={report.id}>
+              <Card>
+                <CardContent className="flex flex-col gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-base font-medium">
+                      {ReportTypeLabels[report.reportType]}: {ReportReasonLabels[report.reason]}
+                    </h2>
+                    <Badge className={statusColors[report.status]}>{ReportStatusLabels[report.status]}</Badge>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline">{ReportTypeLabels[report.reportType]}</Badge>
-                    <Badge className={getStatusColor(report.status)}>
-                      {getStatusIcon(report.status)}
-                      <span className="ml-1">{ReportStatusLabels[report.status]}</span>
-                    </Badge>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button aria-label="More Actions" className="h-8 w-8" size="icon" variant="ghost">
-                          <MoreHorizontalIcon className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => handleViewDetails(report)}>
-                          <Eye className="mr-2 h-4 w-4" />
-                          View Details
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleUpdateClick(report)}>
-                          <AlertTriangle className="mr-2 h-4 w-4" />
-                          Update Status
-                        </DropdownMenuItem>
-                        {report.reportType === ReportType.Post && (
-                          <DropdownMenuItem className="text-destructive" onClick={handleDeletePost}>
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete Post
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                  <dl className="grid gap-4 sm:grid-cols-2">
+                    <Detail label="Reported By">{report.reporterName}</Detail>
+                    <Detail label="Reported">{new Date(report.createdAt).toLocaleString()}</Detail>
+                    {report.reportedUserName && <Detail label="User">{report.reportedUserName}</Detail>}
+                    {report.reviewedAt && (
+                      <Detail label="Reviewed">{new Date(report.reviewedAt).toLocaleString()}</Detail>
+                    )}
+                    {report.description && <Detail label="Description">{report.description}</Detail>}
+                    {report.adminNotes && <Detail label="Staff Notes">{report.adminNotes}</Detail>}
+                  </dl>
+                  <div className="flex flex-wrap gap-2">
+                    <Button onClick={() => openUpdate(report)} size="sm">
+                      Update Status
+                    </Button>
+                    <ReportedLink report={report} />
+                    {(report.postId || report.commentId) && (
+                      <Button
+                        onClick={() => {
+                          setSelected(report);
+                          setDeleteOpen(true);
+                        }}
+                        size="sm"
+                        variant="outline"
+                      >
+                        <Trash2Icon data-icon="inline-start" />
+                        Delete {report.commentId ? "Comment" : "Post"}
+                      </Button>
+                    )}
                   </div>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground">Reason</p>
-                  <p className="text-sm">{ReportReasonLabels[report.reason]}</p>
-                </div>
-                {report.description && (
-                  <div>
-                    <p className="text-xs font-semibold text-muted-foreground">Description</p>
-                    <p className="text-sm">{report.description}</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex justify-center gap-2">
-          <Button disabled={page === 1 || loading} onClick={() => setPage(page - 1)} variant="outline">
-            Previous
-          </Button>
-          <div className="flex items-center px-3 text-sm">
-            Page {page} of {totalPages}
-          </div>
-          <Button disabled={page === totalPages || loading} onClick={() => setPage(page + 1)} variant="outline">
-            Next
-          </Button>
-        </div>
-      )}
+      <Pagination onPageChange={setPage} page={page} totalPages={totalPages} />
 
-      {/* Details Dialog */}
-      <Dialog onOpenChange={setDetailsOpen} open={detailsOpen}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Report Details</DialogTitle>
-            <DialogDescription>
-              {ReportTypeLabels[selectedReport?.reportType || ReportType.Post]} Report
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectedReport && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground">Report ID</p>
-                  <p className="font-mono text-sm">{selectedReport.id.slice(0, 8)}</p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground">Status</p>
-                  <Badge className={cn("mt-1", getStatusColor(selectedReport.status))}>
-                    {ReportStatusLabels[selectedReport.status]}
-                  </Badge>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground">Reported By</p>
-                  <p className="text-sm">{selectedReport.reporterName}</p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground">Reason</p>
-                  <p className="text-sm">{ReportReasonLabels[selectedReport.reason]}</p>
-                </div>
-              </div>
-
-              {selectedReport.description && (
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground">Description</p>
-                  <p className="text-sm">{selectedReport.description}</p>
-                </div>
-              )}
-
-              {selectedReport.adminNotes && (
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground">Admin Notes</p>
-                  <p className="text-sm">{selectedReport.adminNotes}</p>
-                </div>
-              )}
-
-              {selectedReport.reviewedAt && (
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground">Reviewed At</p>
-                  <p className="text-sm">{new Date(selectedReport.reviewedAt).toLocaleString()}</p>
-                </div>
-              )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Update Status Dialog */}
       <Dialog onOpenChange={setUpdateOpen} open={updateOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Update Report Status</DialogTitle>
-            <DialogDescription>Change the status and add notes for this report</DialogDescription>
+            <DialogTitle>Update Report</DialogTitle>
+            <DialogDescription>
+              {selected && `${ReportTypeLabels[selected.reportType]}: ${ReportReasonLabels[selected.reason]}`}
+            </DialogDescription>
           </DialogHeader>
-
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label>Status</Label>
-              <div className="grid grid-cols-2 gap-2">
-                {Object.entries(ReportStatusLabels).map(([status, label]) => (
-                  <Button
-                    key={status}
-                    onClick={() => setUpdateStatus(Number(status) as ReportStatus)}
-                    size="sm"
-                    variant={updateStatus === Number(status) ? "default" : "outline"}
-                  >
+          <FieldGroup>
+            <Field>
+              <FieldTitle id="report-status">Status</FieldTitle>
+              <ToggleGroup
+                aria-labelledby="report-status"
+                className="grid w-full grid-cols-2"
+                onValueChange={(value) => value && setNextStatus(Number(value) as ReportStatus)}
+                spacing={2}
+                type="single"
+                value={String(nextStatus)}
+                variant="outline"
+              >
+                {Object.entries(ReportStatusLabels).map(([value, label]) => (
+                  <ToggleGroupItem key={value} value={value}>
                     {label}
-                  </Button>
+                  </ToggleGroupItem>
                 ))}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="notes">Admin Notes</Label>
+              </ToggleGroup>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="report-notes">Staff Notes (Optional)</FieldLabel>
               <Textarea
-                id="notes"
-                onChange={(e) => setAdminNotes(e.target.value)}
-                placeholder="Add notes about this report..."
-                rows={4}
-                value={adminNotes}
+                id="report-notes"
+                maxLength={1000}
+                onChange={(event) => setNotes(event.target.value)}
+                rows={3}
+                value={notes}
               />
-            </div>
-
-            {selectedReport?.reportType === ReportType.Post && (
-              <Button className="w-full" onClick={handleDeletePost} variant="destructive">
-                <Trash2 className="mr-2 h-4 w-4" />
-                Delete Post
-              </Button>
-            )}
-          </div>
-
-          <div className="flex gap-2">
-            <Button disabled={isUpdating} onClick={() => setUpdateOpen(false)} variant="outline">
+            </Field>
+          </FieldGroup>
+          <DialogFooter>
+            <Button onClick={() => setUpdateOpen(false)} variant="outline">
               Cancel
             </Button>
-            <Button disabled={isUpdating} onClick={handleUpdateReport}>
-              {isUpdating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Update Report
+            <Button disabled={saving} onClick={handleUpdate}>
+              {saving ? "Saving…" : "Update Report"}
             </Button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+
+      <ConfirmDialog
+        action={`Delete ${content}`}
+        description={
+          selected?.commentId
+            ? "This deletes the comment and its replies for everyone. This cannot be undone."
+            : "The post disappears for everyone, including its author."
+        }
+        onConfirm={handleDelete}
+        onOpenChange={setDeleteOpen}
+        open={deleteOpen}
+        title={`Delete This ${content}?`}
+      />
+    </Page>
   );
 }
