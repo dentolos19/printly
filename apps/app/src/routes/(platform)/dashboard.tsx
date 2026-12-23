@@ -1,35 +1,38 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   Box,
-  Clock,
+  ChevronRight,
+  CircleCheck,
   CreditCard,
   FileImage,
+  type LucideIcon,
   Package,
   Palette,
   Plus,
   ShoppingBag,
-  Sparkles,
-  TrendingUp,
+  Wallet,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { cloneElement, type ReactElement, type ReactNode, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { Page, PageHeader } from "#/components/page";
+import { StatGroup } from "#/components/stat-card";
+import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
 import { useServer } from "#/lib/providers/server";
 import type { Design } from "#/lib/server/design";
 import type { OrderSummaryResponse, UserOrderStatsResponse } from "#/lib/server/order";
 import { OrderStatusColors, OrderStatusLabels } from "#/lib/server/order";
-import { cn } from "#/lib/utils";
 
 type DesignWithPreview = Design & {
   preview?: string;
 };
 
 function DashboardPage() {
-  const navigate = useNavigate();
   const { api } = useServer();
 
   const [stats, setStats] = useState<UserOrderStatsResponse | null>(null);
@@ -141,281 +144,205 @@ function DashboardPage() {
   };
 
   return (
-    <div className="container mx-auto space-y-8 py-8">
-      {/* Header */}
-      <div>
-        <h1 className="text-4xl font-bold tracking-tight">Dashboard</h1>
-        <p className="mt-2 text-lg text-muted-foreground">
-          Welcome back! Here's what's happening with your orders and designs.
-        </p>
-      </div>
+    <Page>
+      <PageHeader description="Your orders and designs at a glance." title="Dashboard" />
 
-      {/* Metrics */}
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {statsLoading ? (
-          <>
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Card key={i}>
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-4 w-4" />
-                </CardHeader>
-                <CardContent>
-                  <Skeleton className="h-8 w-16" />
-                  <Skeleton className="mt-2 h-3 w-32" />
-                </CardContent>
-              </Card>
-            ))}
-          </>
-        ) : (
-          <>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium">Active Orders</CardTitle>
-                <Package className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats?.activeOrders ?? 0}</div>
-                <p className="mt-1 text-xs text-muted-foreground">Orders in progress</p>
-              </CardContent>
-            </Card>
+      <StatGroup
+        loading={statsLoading}
+        stats={[
+          { icon: Package, label: "Active Orders", value: stats?.activeOrders ?? 0 },
+          { icon: CreditCard, label: "Awaiting Payment", value: stats?.pendingPayment ?? 0 },
+          { icon: CircleCheck, label: "Delivered Orders", value: stats?.completedOrders ?? 0 },
+          { icon: Wallet, label: "Total Spent", value: formatCurrency(stats?.totalSpent ?? 0) },
+        ]}
+      />
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium">Pending Payment</CardTitle>
-                <CreditCard className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats?.pendingPayment ?? 0}</div>
-                <p className="mt-1 text-xs text-muted-foreground">Awaiting payment</p>
-              </CardContent>
-            </Card>
+      <nav aria-label="Quick Actions" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <QuickAction icon={Palette} label="Create Design" note="Draw your artwork">
+          <Link params={{ id: "new" }} to="/designer/$id" />
+        </QuickAction>
+        <QuickAction icon={Box} label="Create Imprint" note="Place it on a 3D product">
+          <Link params={{ id: "new" }} to="/imprinter/$id" />
+        </QuickAction>
+        <QuickAction icon={ShoppingBag} label="Browse Products" note="See the catalog">
+          <Link hash="products" to="/" />
+        </QuickAction>
+        <QuickAction icon={Package} label="View Orders" note="Track what is on its way">
+          <Link to="/orders" />
+        </QuickAction>
+      </nav>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium">Completed Orders</CardTitle>
-                <ShoppingBag className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats?.completedOrders ?? 0}</div>
-                <p className="mt-1 text-xs text-muted-foreground">Successfully delivered</p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium">Total Spent</CardTitle>
-                <TrendingUp className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{formatCurrency(stats?.totalSpent ?? 0)}</div>
-                <p className="mt-1 text-xs text-muted-foreground">All time spending</p>
-              </CardContent>
-            </Card>
-          </>
-        )}
-      </div>
-
-      {/* Quick Actions */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5" />
-            Quick Actions
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Button asChild className="h-auto flex-col gap-2 py-4" variant="outline">
-              <Link params={{ id: "new" }} to="/designer/$id">
-                <Palette className="h-6 w-6" />
-                <span className="font-semibold">Create Design</span>
-                <span className="text-xs text-muted-foreground">Start a new design</span>
-              </Link>
-            </Button>
-
-            <Button asChild className="h-auto flex-col gap-2 py-4" variant="outline">
-              <Link params={{ id: "new" }} to="/imprinter/$id">
-                <Box className="h-6 w-6" />
-                <span className="font-semibold">Create Imprint</span>
-                <span className="text-xs text-muted-foreground">Configure 3D product</span>
-              </Link>
-            </Button>
-
-            <Button asChild className="h-auto flex-col gap-2 py-4" variant="outline">
-              <a href="/products">
-                <ShoppingBag className="h-6 w-6" />
-                <span className="font-semibold">Browse Products</span>
-                <span className="text-xs text-muted-foreground">Explore catalog</span>
-              </a>
-            </Button>
-
-            <Button asChild className="h-auto flex-col gap-2 py-4" variant="outline">
-              <Link to="/orders">
-                <Package className="h-6 w-6" />
-                <span className="font-semibold">View Orders</span>
-                <span className="text-xs text-muted-foreground">Track all orders</span>
-              </Link>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Recent Designs */}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
-              <FileImage className="h-5 w-5" />
-              Recent Designs
+          <CardHeader>
+            <CardTitle>
+              <h2>Recent Designs</h2>
             </CardTitle>
-            <Button asChild size="sm" variant="ghost">
-              <Link to="/library">
-                View All
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Link>
-            </Button>
+            <CardAction>
+              <Button asChild className="-my-1.5 -mr-2" size="sm" variant="ghost">
+                <Link to="/library">
+                  View All
+                  <ArrowRight data-icon="inline-end" />
+                </Link>
+              </Button>
+            </CardAction>
           </CardHeader>
           <CardContent>
             {designsLoading ? (
-              <div className="space-y-3">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div className="flex items-center gap-3" key={i}>
-                    <Skeleton className="h-16 w-16 rounded" />
-                    <div className="flex-1 space-y-2">
-                      <Skeleton className="h-4 w-32" />
-                      <Skeleton className="h-3 w-24" />
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <RowsSkeleton count={4} hasImage />
             ) : recentDesigns.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12">
-                <div className="mb-4 rounded-full bg-primary/10 p-3">
-                  <FileImage className="h-6 w-6 text-primary" />
-                </div>
-                <p className="mb-4 text-center text-sm text-muted-foreground">You haven't created any designs yet</p>
-                <Button asChild size="sm">
-                  <Link params={{ id: "new" }} to="/designer/$id">
-                    <Plus className="mr-2 h-4 w-4" />
-                    Create Your First Design
-                  </Link>
-                </Button>
-              </div>
+              <Empty className="p-6">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <FileImage />
+                  </EmptyMedia>
+                  <EmptyTitle>No Designs Yet</EmptyTitle>
+                  <EmptyDescription>Designs you create are saved here.</EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button asChild size="sm">
+                    <Link params={{ id: "new" }} to="/designer/$id">
+                      <Plus data-icon="inline-start" />
+                      Create Design
+                    </Link>
+                  </Button>
+                </EmptyContent>
+              </Empty>
             ) : (
-              <div className="space-y-3">
+              <ul className="-mx-2 flex flex-col">
                 {recentDesigns.map((design) => (
-                  <div
-                    className="group flex cursor-pointer items-center gap-3 rounded-lg p-2 transition-colors hover:bg-accent"
-                    key={design.id}
-                    onClick={() => navigate({ to: "/designer/$id", params: { id: design.id } })}
-                  >
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded bg-muted">
-                      {design.preview ? (
-                        <img
-                          alt={design.name}
-                          className="size-full object-cover transition-transform group-hover:scale-110"
-                          src={design.preview}
-                        />
-                      ) : (
-                        <div className="flex size-full items-center justify-center">
-                          <FileImage className="h-6 w-6 text-muted-foreground" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{design.name}</p>
-                      <p className="text-xs text-muted-foreground">Updated {formatDate(design.updatedAt)}</p>
-                    </div>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-                  </div>
+                  <li key={design.id}>
+                    <Link className={rowStyle} params={{ id: design.id }} to="/designer/$id">
+                      <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+                        {design.preview ? (
+                          <img alt="" className="size-full object-cover" src={design.preview} />
+                        ) : (
+                          <FileImage aria-hidden className="size-5" />
+                        )}
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate font-medium">{design.name}</span>
+                        <span className="text-muted-foreground">Updated {formatDate(design.updatedAt)}</span>
+                      </span>
+                      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                    </Link>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </CardContent>
         </Card>
 
-        {/* Recent Orders */}
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
-              <Clock className="h-5 w-5" />
-              Recent Orders
+          <CardHeader>
+            <CardTitle>
+              <h2>Recent Orders</h2>
             </CardTitle>
-            <Button asChild size="sm" variant="ghost">
-              <Link to="/orders">
-                View All
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Link>
-            </Button>
+            <CardAction>
+              <Button asChild className="-my-1.5 -mr-2" size="sm" variant="ghost">
+                <Link to="/orders">
+                  View All
+                  <ArrowRight data-icon="inline-end" />
+                </Link>
+              </Button>
+            </CardAction>
           </CardHeader>
           <CardContent>
             {ordersLoading ? (
-              <div className="space-y-3">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <div className="flex items-center justify-between" key={i}>
-                    <div className="flex-1 space-y-2">
-                      <Skeleton className="h-4 w-32" />
-                      <Skeleton className="h-3 w-24" />
-                    </div>
-                    <Skeleton className="h-6 w-20" />
-                  </div>
-                ))}
-              </div>
+              <RowsSkeleton count={5} />
             ) : recentOrders.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12">
-                <div className="mb-4 rounded-full bg-primary/10 p-3">
-                  <ShoppingBag className="h-6 w-6 text-primary" />
-                </div>
-                <p className="mb-4 text-center text-sm text-muted-foreground">You haven't placed any orders yet</p>
-                <Button asChild size="sm">
-                  <a href="/products">
-                    <Plus className="mr-2 h-4 w-4" />
-                    Browse Products
-                  </a>
-                </Button>
-              </div>
+              <Empty className="p-6">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <ShoppingBag />
+                  </EmptyMedia>
+                  <EmptyTitle>No Orders Yet</EmptyTitle>
+                  <EmptyDescription>Orders you place are tracked here.</EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button asChild size="sm">
+                    <Link hash="products" to="/">
+                      Browse Products
+                    </Link>
+                  </Button>
+                </EmptyContent>
+              </Empty>
             ) : (
-              <div className="space-y-3">
+              <ul className="-mx-2 flex flex-col">
                 {recentOrders.map((order) => (
-                  <div
-                    className="group flex cursor-pointer items-center justify-between rounded-lg p-2 transition-colors hover:bg-accent"
-                    key={order.id}
-                    onClick={() => navigate({ to: "/orders/$id", params: { id: order.id } })}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-sm font-medium text-muted-foreground">
-                          Order #{order.id.slice(0, 8)}
-                        </p>
-                        <span
-                          className={cn(
-                            "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
-                            OrderStatusColors[order.status],
-                          )}
-                        >
-                          {OrderStatusLabels[order.status]}
+                  <li key={order.id}>
+                    <Link className={rowStyle} params={{ id: order.id }} to="/orders/$id">
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="font-medium">Order #{order.id.slice(0, 8)}</span>
+                          <Badge className={OrderStatusColors[order.status]}>{OrderStatusLabels[order.status]}</Badge>
                         </span>
-                      </div>
-                      <div className="mt-1 flex items-center gap-2">
-                        <p className="text-xs text-muted-foreground">
-                          {order.itemCount} {order.itemCount === 1 ? "item" : "items"}
-                        </p>
-                        <span className="text-muted-foreground">•</span>
-                        <p className="text-xs text-muted-foreground">{formatDate(order.createdAt)}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <p className="font-semibold">{formatCurrency(order.totalAmount)}</p>
-                      <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-                    </div>
-                  </div>
+                        <span className="text-muted-foreground">
+                          {order.itemCount} {order.itemCount === 1 ? "item" : "items"}, {formatDate(order.createdAt)}
+                        </span>
+                      </span>
+                      <span className="font-medium tabular-nums">{formatCurrency(order.totalAmount)}</span>
+                      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                    </Link>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </CardContent>
         </Card>
       </div>
+    </Page>
+  );
+}
+
+const rowStyle =
+  "flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50";
+
+/** Takes the link as its child, so each one keeps its typed route. */
+function QuickAction({
+  children,
+  icon: Icon,
+  label,
+  note,
+}: {
+  children: ReactElement<{ children?: ReactNode }>;
+  icon: LucideIcon;
+  label: string;
+  note: string;
+}) {
+  return (
+    <Button
+      asChild
+      className="h-auto flex-col items-start justify-start gap-3 rounded-xl p-4 text-left whitespace-normal"
+      variant="outline"
+    >
+      {cloneElement(
+        children,
+        undefined,
+        <>
+          <Icon aria-hidden className="size-5" />
+          <span className="flex flex-col gap-0.5">
+            <span className="font-semibold">{label}</span>
+            <span className="font-normal text-muted-foreground">{note}</span>
+          </span>
+        </>,
+      )}
+    </Button>
+  );
+}
+
+function RowsSkeleton({ count, hasImage = false }: { count: number; hasImage?: boolean }) {
+  return (
+    <div aria-busy className="flex flex-col">
+      {Array.from({ length: count }, (_, index) => (
+        <div className="flex min-h-14 items-center gap-3 py-2" key={index}>
+          {hasImage && <Skeleton className="size-12 rounded-md" />}
+          <div className="flex flex-1 flex-col gap-2">
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

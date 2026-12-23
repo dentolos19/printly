@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowLeftIcon, Loader2, ShieldIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { Page, PageHeader } from "#/components/page";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
-import { Label } from "#/components/ui/label";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "#/components/ui/card";
+import { Field, FieldContent, FieldDescription, FieldLabel } from "#/components/ui/field";
 import { Skeleton } from "#/components/ui/skeleton";
+import { Spinner } from "#/components/ui/spinner";
 import { Switch } from "#/components/ui/switch";
 import { useServer } from "#/lib/providers/server";
 import type { UserProfileResponse } from "#/lib/server/user";
@@ -51,65 +52,38 @@ function UserSettingsPage() {
 
   const hasChanges = profile !== null && isPrivate !== profile.isPrivate;
 
-  if (loading) {
-    return (
-      <div className="container mx-auto max-w-2xl space-y-6 p-6">
-        <Skeleton className="h-8 w-48" />
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-6 w-32" />
-            <Skeleton className="h-4 w-64" />
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-10 w-full" />
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
   return (
-    <div className="container mx-auto max-w-2xl space-y-6 p-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Button aria-label="Go Back" onClick={() => window.history.back()} size="icon" variant="ghost">
-          <ArrowLeftIcon className="h-5 w-5" />
-        </Button>
-        <h1 className="text-2xl font-bold">Settings</h1>
-      </div>
+    <Page width="narrow">
+      <PageHeader onBack={() => window.history.back()} title="Settings" />
 
-      {/* Privacy Settings */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ShieldIcon className="h-5 w-5" />
-            Privacy
+          <CardTitle>
+            <h2>Privacy</h2>
           </CardTitle>
-          <CardDescription>Control who can see your profile and posts</CardDescription>
+          <CardDescription>Control who can see your profile and posts.</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex items-center justify-between gap-4">
-            <div className="space-y-1">
-              <Label className="text-base font-medium" htmlFor="private-profile">
-                Private Profile
-              </Label>
-              <p className="text-sm text-muted-foreground">
-                When enabled, only approved followers can see your posts and profile details.
-              </p>
-            </div>
-            <Switch checked={isPrivate} id="private-profile" onCheckedChange={setIsPrivate} />
-          </div>
+        <CardContent>
+          {loading ? (
+            <Skeleton className="h-12" />
+          ) : (
+            <Field orientation="horizontal">
+              <FieldContent>
+                <FieldLabel htmlFor="private-profile">Private Profile</FieldLabel>
+                <FieldDescription>Only followers you approve can see your posts and profile details.</FieldDescription>
+              </FieldContent>
+              <Switch checked={isPrivate} id="private-profile" onCheckedChange={setIsPrivate} />
+            </Field>
+          )}
         </CardContent>
+        <CardFooter className="justify-end">
+          <Button disabled={saving || !hasChanges} onClick={handleSave}>
+            {saving && <Spinner data-icon="inline-start" />}
+            Save Changes
+          </Button>
+        </CardFooter>
       </Card>
-
-      {/* Save Button */}
-      <div className="flex justify-end">
-        <Button disabled={saving || !hasChanges} onClick={handleSave}>
-          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Save Changes
-        </Button>
-      </div>
-    </div>
+    </Page>
   );
 }
 

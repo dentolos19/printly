@@ -1,22 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import {
-  CalendarIcon,
-  CameraIcon,
-  GlobeIcon,
-  KeyIcon,
-  Loader2,
-  MailIcon,
-  MapPinIcon,
-  ShieldIcon,
-  Trash2Icon,
-  UserIcon,
-} from "lucide-react";
+import { CameraIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { Page as PageLayout, PageHeader } from "#/components/page";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "#/components/ui/card";
@@ -33,6 +23,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from "#/components/ui/input";
 import { Separator } from "#/components/ui/separator";
 import { Skeleton } from "#/components/ui/skeleton";
+import { Spinner } from "#/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { Textarea } from "#/components/ui/textarea";
 import { useAuth } from "#/lib/providers/auth";
@@ -48,7 +39,13 @@ const profileSchema = z.object({
     .optional(),
   bio: z.string().max(500, "Bio must be 500 characters or less").nullable().optional(),
   location: z.string().max(100, "Location must be 100 characters or less").nullable().optional(),
-  website: z.string().url("Must be a valid URL").or(z.literal("")).nullable().optional(),
+  website: z
+    .string()
+    .url("Must be a valid URL")
+    .regex(/^https?:\/\//i, "Must start with http:// or https://")
+    .or(z.literal(""))
+    .nullable()
+    .optional(),
   dateOfBirth: z.string().nullable().optional(),
 });
 
@@ -161,10 +158,11 @@ function Page() {
     try {
       const updated = await api.user.updateProfile({
         displayName: data.displayName || null,
-        bio: data.bio || null,
-        location: data.location || null,
-        website: data.website || null,
+        bio: data.bio ?? "",
+        location: data.location ?? "",
+        website: data.website ?? "",
         dateOfBirth: data.dateOfBirth || null,
+        removeDateOfBirth: !data.dateOfBirth,
       });
       setProfile(updated);
       toast.success("Profile updated successfully");
@@ -274,24 +272,18 @@ function Page() {
   };
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-8">
-      <div className="mb-8 text-center">
-        <h1 className="text-3xl font-bold">Account Settings</h1>
-        <p className="text-muted-foreground">Manage your profile, security, and account preferences</p>
-      </div>
+    <PageLayout width="narrow">
+      <PageHeader description="Manage your profile, sign-in details, and account." title="Account Settings" />
 
-      <Tabs className="space-y-6" defaultValue="profile">
-        <TabsList className="w-full sm:grid sm:grid-cols-3">
-          <TabsTrigger className="gap-2" value="profile">
-            <UserIcon className="h-4 w-4" />
+      <Tabs className="gap-6" defaultValue="profile">
+        <TabsList className="w-full sm:w-fit">
+          <TabsTrigger className="sm:px-4" value="profile">
             Profile
           </TabsTrigger>
-          <TabsTrigger className="gap-2" value="security">
-            <ShieldIcon className="h-4 w-4" />
+          <TabsTrigger className="sm:px-4" value="security">
             Security
           </TabsTrigger>
-          <TabsTrigger className="gap-2" value="danger">
-            <Trash2Icon className="h-4 w-4" />
+          <TabsTrigger className="sm:px-4" value="danger">
             Danger Zone
           </TabsTrigger>
         </TabsList>
@@ -299,18 +291,20 @@ function Page() {
         <TabsContent value="profile">
           <Card>
             <CardHeader>
-              <CardTitle>Profile Information</CardTitle>
-              <CardDescription>Update your personal information and how others see you on the platform</CardDescription>
+              <CardTitle>
+                <h2>Profile Information</h2>
+              </CardTitle>
+              <CardDescription>How other people see you on Printly.</CardDescription>
             </CardHeader>
             <CardContent>
               {isLoading ? (
                 <ProfileSkeleton />
               ) : (
                 <Form {...profileForm}>
-                  <form className="space-y-6" onSubmit={handleProfileSubmit}>
-                    <div className="flex items-center gap-6">
+                  <form className="flex flex-col gap-6" onSubmit={handleProfileSubmit}>
+                    <div className="flex items-center gap-4 sm:gap-6">
                       <div className="relative">
-                        <Avatar className="h-24 w-24">
+                        <Avatar className="size-20">
                           <AvatarImage src={getAvatarUrl(profile?.avatarId || null)} />
                           <AvatarFallback className="text-xl">
                             {getInitials(profile?.displayName || null, profile?.email || "")}
@@ -326,25 +320,21 @@ function Page() {
                         />
                         <Button
                           aria-label="Change Photo"
-                          className="absolute -right-1 -bottom-1 h-8 w-8 rounded-full shadow-md"
+                          className="absolute -right-2 -bottom-2 rounded-full border bg-background"
                           disabled={isUploadingAvatar || isSaving}
                           onClick={() => avatarInputRef.current?.click()}
-                          size="icon"
+                          size="icon-sm"
                           type="button"
                           variant="secondary"
                         >
-                          {isUploadingAvatar ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <CameraIcon className="h-4 w-4" />
-                          )}
+                          {isUploadingAvatar ? <Spinner /> : <CameraIcon />}
                         </Button>
                       </div>
-                      <div className="space-y-1">
-                        <p className="text-lg font-semibold">{profile?.displayName || profile?.email}</p>
-                        <p className="text-sm text-muted-foreground">{profile?.email}</p>
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <p className="truncate text-lg font-semibold">{profile?.displayName || profile?.email}</p>
+                        <p className="truncate text-sm text-muted-foreground">{profile?.email}</p>
                         <p className="text-xs text-muted-foreground">
-                          Member since {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString() : "N/A"}
+                          Member Since {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString() : "N/A"}
                         </p>
                       </div>
                     </div>
@@ -359,9 +349,8 @@ function Page() {
                           <FormItem>
                             <FormLabel>Display Name</FormLabel>
                             <FormControl>
-                              <Input {...field} disabled={isSaving} placeholder="John Doe" value={field.value || ""} />
+                              <Input {...field} disabled={isSaving} value={field.value || ""} />
                             </FormControl>
-                            <FormDescription>Your public display name</FormDescription>
                             <FormMessage />
                           </FormItem>
                         )}
@@ -379,11 +368,10 @@ function Page() {
                               {...field}
                               className="min-h-24 resize-none"
                               disabled={isSaving}
-                              placeholder="Tell us about yourself..."
                               value={field.value || ""}
                             />
                           </FormControl>
-                          <FormDescription>Brief description about yourself (max 500 characters)</FormDescription>
+                          <FormDescription>Up to 500 characters.</FormDescription>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -395,17 +383,9 @@ function Page() {
                         name="location"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="flex items-center gap-2">
-                              <MapPinIcon className="h-4 w-4" />
-                              Location
-                            </FormLabel>
+                            <FormLabel>Location</FormLabel>
                             <FormControl>
-                              <Input
-                                {...field}
-                                disabled={isSaving}
-                                placeholder="San Francisco, CA"
-                                value={field.value || ""}
-                              />
+                              <Input {...field} disabled={isSaving} value={field.value || ""} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -417,15 +397,12 @@ function Page() {
                         name="website"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="flex items-center gap-2">
-                              <GlobeIcon className="h-4 w-4" />
-                              Website
-                            </FormLabel>
+                            <FormLabel>Website</FormLabel>
                             <FormControl>
                               <Input
                                 {...field}
                                 disabled={isSaving}
-                                placeholder="https://yourwebsite.com"
+                                placeholder="https://example.com"
                                 value={field.value || ""}
                               />
                             </FormControl>
@@ -440,10 +417,7 @@ function Page() {
                       name="dateOfBirth"
                       render={({ field }) => (
                         <FormItem className="max-w-xs">
-                          <FormLabel className="flex items-center gap-2">
-                            <CalendarIcon className="h-4 w-4" />
-                            Date of Birth
-                          </FormLabel>
+                          <FormLabel>Date of Birth</FormLabel>
                           <FormControl>
                             <Input {...field} disabled={isSaving} type="date" value={field.value || ""} />
                           </FormControl>
@@ -456,8 +430,8 @@ function Page() {
                       <Button disabled={isSaving} type="submit">
                         {isSaving ? (
                           <>
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            Saving...
+                            <Spinner data-icon="inline-start" />
+                            Saving…
                           </>
                         ) : (
                           "Save Changes"
@@ -471,22 +445,19 @@ function Page() {
           </Card>
         </TabsContent>
 
-        <TabsContent className="space-y-6" value="security">
+        <TabsContent className="flex flex-col gap-6" value="security">
           {profile?.hasPassword ? (
             <>
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <MailIcon className="h-5 w-5" />
-                    Change Email
+                  <CardTitle>
+                    <h2>Change Email</h2>
                   </CardTitle>
-                  <CardDescription>
-                    Update your email address. You will need to sign in again after changing.
-                  </CardDescription>
+                  <CardDescription>You stay signed in here with the new address.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <Form {...emailForm}>
-                    <form className="space-y-4" onSubmit={handleEmailSubmit}>
+                    <form className="flex flex-col gap-4" onSubmit={handleEmailSubmit}>
                       <div className="grid gap-4 sm:grid-cols-2">
                         <FormField
                           control={emailForm.control}
@@ -516,7 +487,7 @@ function Page() {
                                 <Input
                                   {...field}
                                   disabled={isChangingEmail}
-                                  placeholder="••••••••••••"
+
                                   type="password"
                                 />
                               </FormControl>
@@ -529,8 +500,8 @@ function Page() {
                         <Button disabled={isChangingEmail} type="submit">
                           {isChangingEmail ? (
                             <>
-                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                              Updating...
+                              <Spinner data-icon="inline-start" />
+                              Updating…
                             </>
                           ) : (
                             "Update Email"
@@ -544,15 +515,14 @@ function Page() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <KeyIcon className="h-5 w-5" />
-                    Change Password
+                  <CardTitle>
+                    <h2>Change Password</h2>
                   </CardTitle>
-                  <CardDescription>Update your password to keep your account secure</CardDescription>
+                  <CardDescription>This signs you out on your other devices.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <Form {...passwordForm}>
-                    <form className="space-y-4" onSubmit={handlePasswordSubmit}>
+                    <form className="flex flex-col gap-4" onSubmit={handlePasswordSubmit}>
                       <FormField
                         control={passwordForm.control}
                         name="currentPassword"
@@ -563,7 +533,7 @@ function Page() {
                               <Input
                                 {...field}
                                 disabled={isChangingPassword}
-                                placeholder="••••••••••••"
+
                                 type="password"
                               />
                             </FormControl>
@@ -582,11 +552,11 @@ function Page() {
                                 <Input
                                   {...field}
                                   disabled={isChangingPassword}
-                                  placeholder="••••••••••••"
+
                                   type="password"
                                 />
                               </FormControl>
-                              <FormDescription>Must be at least 8 characters</FormDescription>
+                              <FormDescription>At least 8 characters.</FormDescription>
                               <FormMessage />
                             </FormItem>
                           )}
@@ -601,7 +571,7 @@ function Page() {
                                 <Input
                                   {...field}
                                   disabled={isChangingPassword}
-                                  placeholder="••••••••••••"
+
                                   type="password"
                                 />
                               </FormControl>
@@ -614,8 +584,8 @@ function Page() {
                         <Button disabled={isChangingPassword} type="submit">
                           {isChangingPassword ? (
                             <>
-                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                              Updating...
+                              <Spinner data-icon="inline-start" />
+                              Updating…
                             </>
                           ) : (
                             "Update Password"
@@ -630,11 +600,10 @@ function Page() {
           ) : (
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <ShieldIcon className="h-5 w-5" />
-                  Google Account
+                <CardTitle>
+                  <h2>Google Account</h2>
                 </CardTitle>
-                <CardDescription>Your account is linked to Google</CardDescription>
+                <CardDescription>Your account is linked to Google.</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="rounded-lg bg-muted p-4">
@@ -652,11 +621,10 @@ function Page() {
         </TabsContent>
 
         <TabsContent value="danger">
-          <Card className="border-destructive">
+          <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-destructive">
-                <Trash2Icon className="h-5 w-5" />
-                Delete Account
+              <CardTitle>
+                <h2>Delete Account</h2>
               </CardTitle>
               <CardDescription>
                 Permanently delete your account and all associated data. This action cannot be undone.
@@ -664,13 +632,13 @@ function Page() {
             </CardHeader>
             <CardContent>
               <div className="rounded-lg bg-destructive/10 p-4">
-                <h4 className="font-medium">Before you delete your account:</h4>
-                <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-muted-foreground">
-                  <li>All your designs and files will be permanently removed</li>
-                  <li>Your order history will be deleted</li>
-                  <li>You will lose access to any ongoing orders</li>
-                  <li>Your followers and following connections will be removed</li>
-                  <li>This action is irreversible</li>
+                <h3 className="font-medium">Before You Delete Your Account</h3>
+                <ul className="mt-2 flex list-disc flex-col gap-1 pl-4 text-sm">
+                  <li>All your designs and files will be permanently removed.</li>
+                  <li>Your order history will be deleted.</li>
+                  <li>You will lose access to any ongoing orders.</li>
+                  <li>Your followers and following connections will be removed.</li>
+                  <li>You cannot undo this.</li>
                 </ul>
               </div>
             </CardContent>
@@ -681,21 +649,20 @@ function Page() {
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Are you absolutely sure?</DialogTitle>
+                    <DialogTitle>Delete Your Account?</DialogTitle>
                     <DialogDescription>
-                      This action cannot be undone. This will permanently delete your account and remove all your data
-                      from our servers.
+                      This permanently deletes your account and all its data. You cannot undo it.
                     </DialogDescription>
                   </DialogHeader>
-                  <DialogFooter className="gap-2 sm:gap-0">
+                  <DialogFooter>
                     <Button onClick={() => setDeleteDialogOpen(false)} variant="outline">
                       Cancel
                     </Button>
                     <Button disabled={isDeleting} onClick={handleDeleteAccount} variant="destructive">
                       {isDeleting ? (
                         <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Deleting...
+                          <Spinner data-icon="inline-start" />
+                          Deleting…
                         </>
                       ) : (
                         "Yes, Delete My Account"
@@ -708,7 +675,7 @@ function Page() {
           </Card>
         </TabsContent>
       </Tabs>
-    </div>
+    </PageLayout>
   );
 }
 

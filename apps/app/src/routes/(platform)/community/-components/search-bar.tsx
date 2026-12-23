@@ -11,7 +11,7 @@ interface SearchBarProps {
   debounceMs?: number;
 }
 
-export function SearchBar({ placeholder = "Search posts...", onSearch, debounceMs = 300 }: SearchBarProps) {
+export function SearchBar({ placeholder = "Search posts…", onSearch, debounceMs = 300 }: SearchBarProps) {
   const [value, setValue] = useState("");
   const debouncedValue = useDebounce(value, debounceMs);
 
@@ -26,17 +26,23 @@ export function SearchBar({ placeholder = "Search posts...", onSearch, debounceM
 
   return (
     <div className="relative">
-      <SearchIcon className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-      <Input className="pr-9 pl-9" onChange={(e) => setValue(e.target.value)} placeholder={placeholder} value={value} />
+      <SearchIcon aria-hidden className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        aria-label="Search"
+        className="pr-10 pl-9"
+        onChange={(e) => setValue(e.target.value)}
+        placeholder={placeholder}
+        value={value}
+      />
       {value && (
         <Button
           aria-label="Clear"
-          className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2"
+          className="absolute top-1/2 right-1 -translate-y-1/2"
           onClick={handleClear}
-          size="icon"
+          size="icon-xs"
           variant="ghost"
         >
-          <XIcon className="h-4 w-4" />
+          <XIcon />
         </Button>
       )}
     </div>

@@ -1,21 +1,23 @@
 import * as signalR from "@microsoft/signalr";
 import { createFileRoute } from "@tanstack/react-router";
-import { Archive, ArchiveIcon, Bell, CheckCheck, Inbox, RefreshCw, Trash2 } from "lucide-react";
+import { ArchiveIcon, Bell, CheckCheck, Inbox, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { ConfirmDialog } from "#/components/confirm-dialog";
+import { NotificationItem } from "#/components/notification-item";
+import { Page, PageHeader } from "#/components/page";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
-import { ScrollArea } from "#/components/ui/scroll-area";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
+import { Skeleton } from "#/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { API_URL } from "#/environment";
 import { useAuth } from "#/lib/providers/auth";
-import { getNotificationIcon, type RealTimeNotification } from "#/lib/server/notification";
+import type { RealTimeNotification } from "#/lib/server/notification";
 
 interface Notification {
   id: string;
-  type: string;
+  type: number | string;
   title: string;
   message: string;
   conversationId?: string;
@@ -32,6 +34,7 @@ function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [archivedNotifications, setArchivedNotifications] = useState<Notification[]>([]);
   const [activeTab, setActiveTab] = useState("all");
+  const [isLoading, setIsLoading] = useState(true);
 
   const fetchNotifications = useCallback(
     async (includeArchived = false) => {
@@ -149,8 +152,7 @@ function NotificationsPage() {
 
   // Initial load and polling for new notifications (every 30 seconds as backup)
   useEffect(() => {
-    fetchNotifications(false);
-    fetchNotifications(true);
+    void Promise.all([fetchNotifications(false), fetchNotifications(true)]).finally(() => setIsLoading(false));
 
     const pollInterval = setInterval(() => {
       fetchNotifications(false);
@@ -197,11 +199,6 @@ function NotificationsPage() {
     };
   }, [isInitialized, tokens?.accessToken]);
 
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleString();
-  };
-
   const unreadCount = notifications.filter((n) => !n.isRead).length;
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isConfirmingDelete, setConfirmingDelete] = useState(false);
@@ -212,138 +209,97 @@ function NotificationsPage() {
     setIsRefreshing(false);
   };
 
-  const renderNotification = (notification: Notification, showArchive = true) => (
-    <div
-      className={`cursor-pointer rounded-lg border p-4 transition-colors hover:bg-accent ${
-        !notification.isRead ? "border-blue-200 bg-blue-50 dark:bg-blue-950" : ""
-      }`}
-      key={notification.id}
-      onClick={() => handleNotificationClick(notification)}
-    >
-      <div className="flex items-start gap-3">
-        <div className="flex-shrink-0 text-3xl">{getNotificationIcon(notification.type)}</div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="font-medium">{notification.title}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{notification.message}</p>
-              <p className="mt-2 text-xs text-muted-foreground">{formatTime(notification.createdAt)}</p>
-            </div>
-            {!notification.isRead && (
-              <Badge className="flex-shrink-0" variant="default">
-                New
-              </Badge>
-            )}
-          </div>
+  const renderList = (list: Notification[], isArchive: boolean) => {
+    if (isLoading) {
+      return (
+        <div aria-busy className="flex flex-col gap-px">
+          {Array.from({ length: 5 }, (_, index) => (
+            <Skeleton className="h-20 rounded-none first:rounded-t-xl last:rounded-b-xl" key={index} />
+          ))}
         </div>
-        <div className="flex flex-shrink-0 gap-2">
-          {showArchive && (
-            <Button
-              onClick={(e) => {
-                e.stopPropagation();
-                archiveNotification(notification.id);
-              }}
-              aria-label="Archive"
-              size="icon"
-              variant="ghost"
-            >
-              <Archive className="size-4" />
-            </Button>
-          )}
-          <Button
-            onClick={(e) => {
-              e.stopPropagation();
-              deleteNotification(notification.id);
-            }}
-            aria-label="Delete"
-            size="icon"
-            variant="ghost"
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
+      );
+    }
+
+    if (list.length === 0) {
+      return (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">{isArchive ? <ArchiveIcon /> : <Bell />}</EmptyMedia>
+            <EmptyTitle>{isArchive ? "No Archived Notifications" : "No Notifications"}</EmptyTitle>
+            <EmptyDescription>
+              {isArchive
+                ? "Notifications you archive are kept here."
+                : "Updates about your orders, chats, and posts show up here."}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      );
+    }
+
+    return (
+      <ul className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+        {list.map((notification) => (
+          <NotificationItem
+            key={notification.id}
+            notification={notification}
+            onArchive={isArchive ? undefined : () => archiveNotification(notification.id)}
+            onDelete={() => deleteNotification(notification.id)}
+            onOpen={() => handleNotificationClick(notification)}
+          />
+        ))}
+      </ul>
+    );
+  };
 
   return (
-    <div className="container mx-auto max-w-4xl p-6">
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <CardTitle className="flex items-center gap-2">
-              <Bell className="size-5" />
-              <h1>Notifications</h1>
-              {unreadCount > 0 && <Badge variant="destructive">{unreadCount}</Badge>}
-            </CardTitle>
-            <div className="flex flex-wrap gap-2">
-              <Button disabled={isRefreshing} onClick={handleRefresh} size="sm" variant="outline">
-                <RefreshCw className={`mr-2 size-4 ${isRefreshing ? "animate-spin" : ""}`} />
-                Refresh
+    <Page width="narrow">
+      <PageHeader
+        actions={
+          <>
+            <Button disabled={isRefreshing} onClick={handleRefresh} size="sm" variant="outline">
+              <RefreshCw className={isRefreshing ? "animate-spin" : undefined} data-icon="inline-start" />
+              Refresh
+            </Button>
+            {unreadCount > 0 && (
+              <Button onClick={markAllAsRead} size="sm" variant="outline">
+                <CheckCheck data-icon="inline-start" />
+                Mark All Read
               </Button>
-              {unreadCount > 0 && (
-                <Button onClick={markAllAsRead} size="sm" variant="outline">
-                  <CheckCheck className="mr-2 size-4" />
-                  Mark All Read
-                </Button>
-              )}
-              <Button
-                disabled={notifications.length + archivedNotifications.length === 0}
-                onClick={() => setConfirmingDelete(true)}
-                size="sm"
-                variant="outline"
-              >
-                <Trash2 className="mr-2 size-4" />
-                Delete All
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <Tabs onValueChange={setActiveTab} value={activeTab}>
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="all">
-                <Inbox className="mr-2 size-4" />
-                All ({notifications.length})
-              </TabsTrigger>
-              <TabsTrigger value="archived">
-                <ArchiveIcon className="mr-2 size-4" />
-                Archived ({archivedNotifications.length})
-              </TabsTrigger>
-            </TabsList>
+            )}
+            <Button
+              disabled={notifications.length + archivedNotifications.length === 0}
+              onClick={() => setConfirmingDelete(true)}
+              size="sm"
+              variant="outline"
+            >
+              <Trash2 data-icon="inline-start" />
+              Delete All
+            </Button>
+          </>
+        }
+        badge={unreadCount > 0 && <Badge>{unreadCount} new</Badge>}
+        title="Notifications"
+      />
 
-            <TabsContent className="mt-4" value="all">
-              <ScrollArea className="h-[600px]">
-                <div className="space-y-3">
-                  {notifications.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-                      <Bell className="mb-4 size-16 opacity-50" />
-                      <p>No notifications</p>
-                    </div>
-                  ) : (
-                    notifications.map((notification) => renderNotification(notification, true))
-                  )}
-                </div>
-              </ScrollArea>
-            </TabsContent>
+      <Tabs onValueChange={setActiveTab} value={activeTab}>
+        <TabsList>
+          <TabsTrigger value="all">
+            <Inbox />
+            All ({notifications.length})
+          </TabsTrigger>
+          <TabsTrigger value="archived">
+            <ArchiveIcon />
+            Archived ({archivedNotifications.length})
+          </TabsTrigger>
+        </TabsList>
 
-            <TabsContent className="mt-4" value="archived">
-              <ScrollArea className="h-[600px]">
-                <div className="space-y-3">
-                  {archivedNotifications.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-                      <ArchiveIcon className="mb-4 size-16 opacity-50" />
-                      <p>No archived notifications</p>
-                    </div>
-                  ) : (
-                    archivedNotifications.map((notification) => renderNotification(notification, false))
-                  )}
-                </div>
-              </ScrollArea>
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
+        <TabsContent className="mt-2" value="all">
+          {renderList(notifications, false)}
+        </TabsContent>
+        <TabsContent className="mt-2" value="archived">
+          {renderList(archivedNotifications, true)}
+        </TabsContent>
+      </Tabs>
 
       <ConfirmDialog
         action="Delete All"
@@ -353,7 +309,7 @@ function NotificationsPage() {
         open={isConfirmingDelete}
         title="Delete All Notifications"
       />
-    </div>
+    </Page>
   );
 }
 

@@ -1,19 +1,19 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeftIcon, HashIcon } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { Button } from "#/components/ui/button";
+import { Page, PageHeader } from "#/components/page";
+import { Pagination } from "#/components/pagination";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
 import { type PostSummaryResponse, type ReactionType, type ReportReason, ReportType } from "#/lib/server/community";
-import { Pagination, PostDetailDialog, PostGrid } from "#/routes/(platform)/community/-components";
+import { PostDetailDialog, PostGrid } from "#/routes/(platform)/community/-components";
 
 function TagPage() {
   const { api } = useServer();
   const { claims } = useAuth();
   const navigate = useNavigate();
-  const tag = decodeURIComponent(Route.useParams().tag);
+  const tag = Route.useParams().tag;
 
   const [posts, setPosts] = useState<PostSummaryResponse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -90,32 +90,14 @@ function TagPage() {
   };
 
   return (
-    <div className="container mx-auto max-w-7xl space-y-6 p-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Link to="/community">
-          <Button aria-label="Go Back" size="icon" variant="ghost">
-            <ArrowLeftIcon className="h-5 w-5" />
-          </Button>
-        </Link>
-        <div>
-          <div className="flex items-center gap-2">
-            <HashIcon className="h-6 w-6 text-primary" />
-            <h1 className="text-3xl font-bold">{tag}</h1>
-          </div>
-          {!loading && (
-            <p className="mt-1 text-muted-foreground">
-              {posts.length > 0 ? `Showing posts tagged with #${tag}` : `No posts tagged with #${tag}`}
-            </p>
-          )}
-        </div>
-      </div>
+    <Page>
+      <PageHeader description="Posts with this tag." onBack={() => navigate({ to: "/community" })} title={`#${tag}`} />
 
       {/* Posts grid */}
       <PostGrid
         currentUserId={claims?.id}
-        emptyDescription="Be the first to create a post with this tag"
-        emptyTitle={`No posts tagged #${tag}`}
+        emptyDescription="Be the first to create a post with this tag."
+        emptyTitle={`No Posts Tagged #${tag}`}
         loading={loading}
         onBookmark={handleBookmark}
         onComment={(postId) => {
@@ -137,7 +119,7 @@ function TagPage() {
         open={postDetailOpen}
         postId={selectedPostId}
       />
-    </div>
+    </Page>
   );
 }
 

@@ -1,18 +1,17 @@
-import { useNavigate } from "@tanstack/react-router";
-import { BanIcon, EyeOffIcon, Loader2, UserIcon, UserXIcon, VolumeXIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
+import { Skeleton } from "#/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { useServer } from "#/lib/providers/server";
 import type { BlockedUserResponse, MutedUserResponse } from "#/lib/server/community";
 
 export function ManagedUsersCard() {
   const { api } = useServer();
-  const navigate = useNavigate();
 
   const [mutedUsers, setMutedUsers] = useState<MutedUserResponse[]>([]);
   const [blockedUsers, setBlockedUsers] = useState<BlockedUserResponse[]>([]);
@@ -77,101 +76,75 @@ export function ManagedUsersCard() {
     }
   };
 
-  const renderEmpty = (label: string) => (
-    <div className="flex flex-col items-center justify-center gap-2 py-8">
-      <UserIcon className="h-10 w-10 text-muted-foreground" />
-      <p className="text-sm text-muted-foreground">No {label} users</p>
-    </div>
-  );
+  const renderUsers = (
+    users: { userId: string; userName: string }[],
+    loading: boolean,
+    { action, empty, onAction }: { action: string; empty: string; onAction: (userId: string) => void },
+  ) => {
+    if (loading) return <Skeleton className="h-12" />;
+    if (users.length === 0) return <p className="py-6 text-center text-muted-foreground">{empty}</p>;
+
+    return (
+      <ul className="-mx-2 flex flex-col">
+        {users.map((user) => {
+          const displayName = extractUsername(user.userName);
+          return (
+            <li className="flex items-center gap-3 px-2 py-2" key={user.userId}>
+              <Link
+                className="group flex min-w-0 flex-1 items-center gap-3 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                params={{ userId: user.userId }}
+                to="/user/$userId"
+              >
+                <Avatar className="size-9">
+                  <AvatarFallback>{displayName.charAt(0).toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <span className="truncate font-medium group-hover:underline">{displayName}</span>
+              </Link>
+              <Button onClick={() => onAction(user.userId)} size="sm" variant="outline">
+                {action}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
 
   return (
     <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-semibold">Managed Users</CardTitle>
+      <CardHeader>
+        <CardTitle>
+          <h2>Managed Users</h2>
+        </CardTitle>
+        <CardDescription>People you have muted or blocked. Only you can see this.</CardDescription>
       </CardHeader>
       <CardContent>
-        <Tabs onValueChange={setActiveTab} value={activeTab}>
-          <TabsList className="w-full">
-            <TabsTrigger className="flex-1" value="muted">
-              <VolumeXIcon className="mr-1.5 h-3.5 w-3.5" />
+        <Tabs className="gap-4" onValueChange={setActiveTab} value={activeTab}>
+          <TabsList>
+            <TabsTrigger className="px-4" value="muted">
               Muted
-              {mutedUsers.length > 0 && (
-                <span className="ml-1 text-xs text-muted-foreground">({mutedUsers.length})</span>
-              )}
+              {mutedUsers.length > 0 && <span className="text-muted-foreground tabular-nums">{mutedUsers.length}</span>}
             </TabsTrigger>
-            <TabsTrigger className="flex-1" value="blocked">
-              <BanIcon className="mr-1.5 h-3.5 w-3.5" />
+            <TabsTrigger className="px-4" value="blocked">
               Blocked
               {blockedUsers.length > 0 && (
-                <span className="ml-1 text-xs text-muted-foreground">({blockedUsers.length})</span>
+                <span className="text-muted-foreground tabular-nums">{blockedUsers.length}</span>
               )}
             </TabsTrigger>
           </TabsList>
-
-          <TabsContent className="mt-3" value="muted">
-            {loadingMuted ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-5 w-5 animate-spin" />
-              </div>
-            ) : mutedUsers.length === 0 ? (
-              renderEmpty("muted")
-            ) : (
-              <div className="flex flex-col gap-1">
-                {mutedUsers.map((user) => {
-                  const displayName = extractUsername(user.userName);
-                  return (
-                    <div className="flex items-center gap-3 rounded-md px-3 py-2.5" key={user.userId}>
-                      <button
-                        className="flex min-w-0 flex-1 items-center gap-3 text-left transition-opacity hover:opacity-70"
-                        onClick={() => navigate({ to: "/user/$userId", params: { userId: user.userId } })}
-                      >
-                        <Avatar className="h-9 w-9">
-                          <AvatarFallback className="text-sm">{displayName.charAt(0).toUpperCase()}</AvatarFallback>
-                        </Avatar>
-                        <span className="truncate text-sm font-medium">{displayName}</span>
-                      </button>
-                      <Button onClick={() => handleUnmute(user.userId)} size="sm" variant="outline">
-                        <EyeOffIcon className="mr-1.5 h-3.5 w-3.5" />
-                        Unmute
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+          <TabsContent value="muted">
+            {renderUsers(mutedUsers, loadingMuted, {
+              action: "Unmute",
+              empty: "You haven't muted anyone.",
+              onAction: handleUnmute,
+            })}
           </TabsContent>
-
-          <TabsContent className="mt-3" value="blocked">
-            {loadingBlocked ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-5 w-5 animate-spin" />
-              </div>
-            ) : blockedUsers.length === 0 ? (
-              renderEmpty("blocked")
-            ) : (
-              <div className="flex flex-col gap-1">
-                {blockedUsers.map((user) => {
-                  const displayName = extractUsername(user.userName);
-                  return (
-                    <div className="flex items-center gap-3 rounded-md px-3 py-2.5" key={user.userId}>
-                      <button
-                        className="flex min-w-0 flex-1 items-center gap-3 text-left transition-opacity hover:opacity-70"
-                        onClick={() => navigate({ to: "/user/$userId", params: { userId: user.userId } })}
-                      >
-                        <Avatar className="h-9 w-9">
-                          <AvatarFallback className="text-sm">{displayName.charAt(0).toUpperCase()}</AvatarFallback>
-                        </Avatar>
-                        <span className="truncate text-sm font-medium">{displayName}</span>
-                      </button>
-                      <Button onClick={() => handleUnblock(user.userId)} size="sm" variant="outline">
-                        <UserXIcon className="mr-1.5 h-3.5 w-3.5" />
-                        Unblock
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+          <TabsContent value="blocked">
+            {renderUsers(blockedUsers, loadingBlocked, {
+              action: "Unblock",
+              empty: "You haven't blocked anyone.",
+              onAction: handleUnblock,
+            })}
           </TabsContent>
         </Tabs>
       </CardContent>

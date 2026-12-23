@@ -7,12 +7,12 @@ import {
   ChevronUpIcon,
   CornerDownRightIcon,
   EyeIcon,
-  Loader2,
   MessageCircleIcon,
   MoreHorizontalIcon,
   SendIcon,
   Share2Icon,
   TrashIcon,
+  XIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -28,6 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { Input } from "#/components/ui/input";
+import { Spinner } from "#/components/ui/spinner";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
 import {
@@ -36,6 +37,7 @@ import {
   PostStatus,
   type ReactionType,
   ReactionTypeEmojis,
+  ReactionTypeLabels,
 } from "#/lib/server/community";
 import { cn } from "#/lib/utils";
 
@@ -290,15 +292,16 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         {loading ? (
           <div className="flex h-64 items-center justify-center">
-            <Loader2 className="h-8 w-8 animate-spin" />
+            <DialogTitle className="sr-only">Loading Post</DialogTitle>
+            <Spinner className="size-6" />
           </div>
         ) : post ? (
           <>
             <DialogHeader>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 pr-8 text-left">
                 <Link params={{ userId: post.authorId }} to="/user/$userId">
                   <Avatar className="h-10 w-10 cursor-pointer transition-opacity hover:opacity-80">
                     <AvatarFallback>{post.authorName.charAt(0).toUpperCase()}</AvatarFallback>
@@ -318,25 +321,21 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                     })}
                   </DialogDescription>
                 </div>
-                {post.isNsfw && (
-                  <Badge className="text-xs" variant="destructive">
-                    NSFW
-                  </Badge>
-                )}
+                {post.isNsfw && <Badge variant="destructive">NSFW</Badge>}
                 {claims?.id === post.authorId && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button aria-label="More Actions" className="h-8 w-8" size="icon" variant="ghost">
-                        <MoreHorizontalIcon className="h-4 w-4" />
+                      <Button aria-label="More Actions" size="icon-sm" variant="ghost">
+                        <MoreHorizontalIcon />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onClick={handleToggleArchive}>
-                        <ArchiveIcon className="mr-2 h-4 w-4" />
+                        <ArchiveIcon />
                         {post.postStatus === PostStatus.Archived ? "Publish" : "Archive"}
                       </DropdownMenuItem>
                       <DropdownMenuItem className="text-destructive" onClick={handleDelete}>
-                        <TrashIcon className="mr-2 h-4 w-4" />
+                        <TrashIcon />
                         Delete
                       </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -345,21 +344,25 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
               </div>
             </DialogHeader>
 
-            <div className="space-y-4">
+            <div className="flex flex-col gap-4">
               {/* Photo with NSFW overlay */}
               {post.photoUrl && (
-                <div className="relative aspect-square w-full overflow-hidden rounded-lg">
+                <div className="relative flex max-h-[60dvh] min-h-48 w-full overflow-hidden rounded-lg bg-muted">
                   <img
-                    alt="Post"
+                    alt={
+                      post.caption
+                        ? `Post: ${post.caption.slice(0, 100)}`
+                        : `Post by ${truncateUsername(post.authorName)}`
+                    }
                     className={cn(
-                      "h-full w-full object-cover",
+                      "w-full object-contain",
                       (post.isNsfw || post.contentWarning) && !nsfwRevealed && "blur-xl",
                     )}
                     src={post.photoUrl}
                   />
                   {(post.isNsfw || post.contentWarning) && !nsfwRevealed && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60">
-                      <AlertTriangleIcon className="h-8 w-8 text-yellow-400" />
+                      <AlertTriangleIcon className="size-8 text-white" />
                       <p className="text-sm font-medium text-white">{post.contentWarning || "Sensitive Content"}</p>
                       <Button onClick={() => setNsfwRevealed(true)} size="sm" variant="secondary">
                         Show Content
@@ -369,19 +372,16 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                 </div>
               )}
 
-              <p>{post.caption}</p>
+              <p className="leading-relaxed wrap-anywhere">{post.caption}</p>
 
               {/* Tags */}
               {post.tags && post.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1.5">
                   {post.tags.map((tag) => (
-                    <Badge
-                      className="cursor-pointer text-xs hover:bg-primary/20"
-                      key={tag}
-                      onClick={() => onTagClick?.(tag)}
-                      variant="secondary"
-                    >
-                      #{tag}
+                    <Badge asChild className="cursor-pointer hover:bg-secondary/70" key={tag} variant="secondary">
+                      <button onClick={() => onTagClick?.(tag)} type="button">
+                        #{tag}
+                      </button>
                     </Badge>
                   ))}
                 </div>
@@ -392,8 +392,10 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                 <div className="flex gap-1">
                   {Object.entries(ReactionTypeEmojis).map(([type, emoji]) => (
                     <button
+                      aria-label={ReactionTypeLabels[Number(type) as ReactionType]}
+                      aria-pressed={post.userReaction === Number(type)}
                       className={cn(
-                        "rounded-full p-2 text-xl transition-transform hover:scale-110",
+                        "flex size-10 items-center justify-center rounded-full text-xl outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-11",
                         post.userReaction === Number(type) && "bg-muted ring-2 ring-primary",
                       )}
                       key={type}
@@ -413,7 +415,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                   size="sm"
                   variant="ghost"
                 >
-                  <Share2Icon className="h-4 w-4" />
+                  <Share2Icon />
                   {post.shareCount > 0 && post.shareCount}
                 </Button>
                 {post.viewCount > 0 && (
@@ -425,12 +427,11 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                 <Button
                   aria-label="Bookmark"
                   aria-pressed={post.isBookmarked}
-                  className={cn(post.isBookmarked && "text-yellow-500")}
                   onClick={handleBookmark}
-                  size="sm"
+                  size="icon-sm"
                   variant="ghost"
                 >
-                  <BookmarkIcon className={cn("h-5 w-5", post.isBookmarked && "fill-current")} />
+                  <BookmarkIcon className={cn(post.isBookmarked && "fill-current")} />
                 </Button>
               </div>
 
@@ -446,24 +447,25 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
               )}
 
               {/* Comments */}
-              <div className="space-y-3">
-                <h4 className="font-semibold">Comments ({comments.length})</h4>
+              <div className="flex flex-col gap-3">
+                <h3 className="font-semibold">Comments ({comments.length})</h3>
 
                 {/* Add comment */}
                 <div className="flex gap-2">
                   <Input
                     onChange={(e) => setNewComment(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleAddComment()}
-                    placeholder="Add a comment..."
+                    aria-label="Comment"
+                    placeholder="Add a comment…"
                     value={newComment}
                   />
                   <Button aria-label="Send" disabled={submitting || !newComment.trim()} onClick={handleAddComment}>
-                    {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendIcon className="h-4 w-4" />}
+                    {submitting ? <Spinner /> : <SendIcon />}
                   </Button>
                 </div>
 
                 {/* Comments list — only top-level */}
-                <div className="space-y-3">
+                <div className="flex flex-col gap-3">
                   {comments
                     .filter((c) => !c.parentId)
                     .map((comment) => (
@@ -483,10 +485,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                                   </span>
                                 </Link>
                                 {comment.authorId === post.authorId && (
-                                  <Badge
-                                    className="border-primary/40 px-1.5 py-0 text-[10px] font-medium text-primary"
-                                    variant="outline"
-                                  >
+                                  <Badge className="bg-background" variant="outline">
                                     Owner
                                   </Badge>
                                 )}
@@ -499,12 +498,11 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                             {claims?.id === comment.authorId && (
                               <Button
                                 aria-label="Delete"
-                                className="h-8 w-8"
                                 onClick={() => handleDeleteComment(comment.id)}
-                                size="icon"
+                                size="icon-sm"
                                 variant="ghost"
                               >
-                                <TrashIcon className="h-4 w-4" />
+                                <TrashIcon />
                               </Button>
                             )}
                           </div>
@@ -512,8 +510,10 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                           <div className="flex items-center gap-1 pl-11">
                             {Object.entries(ReactionTypeEmojis).map(([type, emoji]) => (
                               <button
+                                aria-label={ReactionTypeLabels[Number(type) as ReactionType]}
+                                aria-pressed={comment.userReaction === Number(type)}
                                 className={cn(
-                                  "rounded-full px-1.5 py-0.5 text-sm transition-transform hover:scale-110",
+                                  "flex size-7 items-center justify-center rounded-full text-sm outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-10",
                                   comment.userReaction === Number(type) && "bg-primary/20 ring-1 ring-primary/50",
                                 )}
                                 key={type}
@@ -527,9 +527,8 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                             {comment.reactionCount > 0 && (
                               <span className="ml-1 text-xs text-muted-foreground">{comment.reactionCount}</span>
                             )}
-                            <span className="mx-1 text-muted-foreground">·</span>
                             <button
-                              className="flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                              className="flex min-h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-10"
                               onClick={() => handleReplyClick(comment.id, comment.authorName)}
                             >
                               <MessageCircleIcon className="h-3.5 w-3.5" />
@@ -541,20 +540,20 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                         {/* View replies toggle */}
                         {comment.replyCount > 0 && (
                           <button
-                            className="ml-11 flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                            className="ml-11 flex min-h-7 w-fit items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-10"
                             disabled={loadingReplies[comment.id]}
                             onClick={() => toggleReplies(comment.id)}
                           >
                             {loadingReplies[comment.id] ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
+                              <Spinner className="size-3" />
                             ) : expandedReplies[comment.id] ? (
                               <ChevronUpIcon className="h-3.5 w-3.5" />
                             ) : (
                               <ChevronDownIcon className="h-3.5 w-3.5" />
                             )}
                             {expandedReplies[comment.id]
-                              ? "Hide replies"
-                              : `View ${comment.replyCount} ${comment.replyCount === 1 ? "reply" : "replies"}`}
+                              ? "Hide Replies"
+                              : `View ${comment.replyCount} ${comment.replyCount === 1 ? "Reply" : "Replies"}`}
                           </button>
                         )}
 
@@ -579,10 +578,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                                         </span>
                                       </Link>
                                       {reply.authorId === post.authorId && (
-                                        <Badge
-                                          className="border-primary/40 px-1.5 py-0 text-[10px] font-medium text-primary"
-                                          variant="outline"
-                                        >
+                                        <Badge className="bg-background" variant="outline">
                                           Owner
                                         </Badge>
                                       )}
@@ -595,12 +591,11 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                                   {claims?.id === reply.authorId && (
                                     <Button
                                       aria-label="Delete"
-                                      className="h-6 w-6"
                                       onClick={() => handleDeleteComment(reply.id)}
-                                      size="icon"
+                                      size="icon-xs"
                                       variant="ghost"
                                     >
-                                      <TrashIcon className="h-3 w-3" />
+                                      <TrashIcon />
                                     </Button>
                                   )}
                                 </div>
@@ -608,8 +603,10 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                                 <div className="flex items-center gap-1 pl-8">
                                   {Object.entries(ReactionTypeEmojis).map(([type, emoji]) => (
                                     <button
+                                      aria-label={ReactionTypeLabels[Number(type) as ReactionType]}
+                                      aria-pressed={reply.userReaction === Number(type)}
                                       className={cn(
-                                        "rounded-full px-1 py-0.5 text-xs transition-transform hover:scale-110",
+                                        "flex size-7 items-center justify-center rounded-full text-sm outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-10",
                                         reply.userReaction === Number(type) && "bg-primary/20 ring-1 ring-primary/50",
                                       )}
                                       key={type}
@@ -623,9 +620,8 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                                   {reply.reactionCount > 0 && (
                                     <span className="ml-1 text-xs text-muted-foreground">{reply.reactionCount}</span>
                                   )}
-                                  <span className="mx-0.5 text-muted-foreground">·</span>
                                   <button
-                                    className="flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                    className="flex min-h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-10"
                                     onClick={() => handleReplyClick(reply.id, reply.authorName, comment.id)}
                                   >
                                     <MessageCircleIcon className="h-3 w-3" />
@@ -642,38 +638,33 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                           <div className="ml-8 flex items-center gap-2 pt-1">
                             <CornerDownRightIcon className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
                             <Input
-                              className="h-8 text-sm"
                               onChange={(e) => setReplyContent(e.target.value)}
                               onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSubmitReply(comment.id)}
-                              placeholder={`Reply to ${replyTargetName}...`}
+                              aria-label={`Reply to ${replyTargetName}`}
+                              placeholder={`Reply to ${replyTargetName}…`}
                               ref={replyInputRef}
                               value={replyContent}
                             />
                             <Button
                               aria-label="Send"
-                              className="h-8"
                               disabled={replySubmitting || !replyContent.trim()}
                               onClick={() => handleSubmitReply(comment.id)}
-                              size="sm"
+                              size="icon"
                             >
-                              {replySubmitting ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <SendIcon className="h-3.5 w-3.5" />
-                              )}
+                              {replySubmitting ? <Spinner /> : <SendIcon />}
                             </Button>
                             <Button
-                              className="h-8 px-2"
+                              aria-label="Cancel Reply"
                               onClick={() => {
                                 setReplyingTo(null);
                                 setReplyParentId(null);
                                 setReplyTargetName("");
                                 setReplyContent("");
                               }}
-                              size="sm"
+                              size="icon"
                               variant="ghost"
                             >
-                              ✕
+                              <XIcon />
                             </Button>
                           </div>
                         )}

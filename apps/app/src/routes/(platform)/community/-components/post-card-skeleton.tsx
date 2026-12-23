@@ -7,18 +7,18 @@ interface PostCardSkeletonProps {
 
 export function PostCardSkeleton({ count = 6 }: PostCardSkeletonProps) {
   return (
-    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+    <div aria-busy className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
       {[...Array(count)].map((_, i) => (
-        <Card key={i}>
-          <CardHeader className="flex flex-row items-center gap-3">
-            <Skeleton className="h-10 w-10 rounded-full" />
-            <div className="space-y-2">
+        <Card className="gap-4" key={i} size="sm">
+          <CardHeader className="flex items-center gap-3">
+            <Skeleton className="size-10 rounded-full" />
+            <div className="flex flex-col gap-2">
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-3 w-16" />
             </div>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <Skeleton className="aspect-square w-full rounded-lg" />
+          <Skeleton className="aspect-square w-full rounded-none" />
+          <CardContent className="flex flex-col gap-2">
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-2/3" />
           </CardContent>

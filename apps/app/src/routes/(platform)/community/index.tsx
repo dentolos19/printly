@@ -1,8 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BookmarkIcon, PlusIcon, TrendingUpIcon } from "lucide-react";
+import { BookmarkIcon, PlusIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { Page, PageHeader } from "#/components/page";
+import { Pagination } from "#/components/pagination";
 import { Button } from "#/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { useAuth } from "#/lib/providers/auth";
@@ -20,12 +22,11 @@ import {
 import {
   CreatePostDialog,
   EmptyState,
-  Pagination,
   PostCard,
   PostDetailDialog,
   PostGrid,
   SearchBar,
-  StatsCard,
+  StatsLine,
 } from "#/routes/(platform)/community/-components";
 
 // ==================== Main Page Component ====================
@@ -241,146 +242,132 @@ function CommunityPage() {
   }, []);
 
   return (
-    <div className="container mx-auto max-w-7xl space-y-6 p-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Community</h1>
-          <p className="text-muted-foreground">Share and discover amazing designs</p>
-        </div>
-        <Button onClick={() => setCreateDialogOpen(true)}>
-          <PlusIcon className="mr-2 h-4 w-4" />
-          Create Post
-        </Button>
-      </div>
+    <Page>
+      <PageHeader
+        actions={
+          <Button onClick={() => setCreateDialogOpen(true)}>
+            <PlusIcon data-icon="inline-start" />
+            Create Post
+          </Button>
+        }
+        description="Share your designs and see what others have made."
+        title="Community"
+      />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-        {/* Main content */}
-        <div className="min-w-0 space-y-6">
-          <Tabs onValueChange={setActiveTab} value={activeTab}>
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <TabsList>
-                <TabsTrigger value="feed">Feed</TabsTrigger>
-                <TabsTrigger value="trending">
-                  <TrendingUpIcon className="mr-1.5 h-3.5 w-3.5" />
-                  Trending
-                </TabsTrigger>
-                <TabsTrigger value="explore">Explore</TabsTrigger>
-                <TabsTrigger value="my-posts">My Posts</TabsTrigger>
-                <TabsTrigger value="bookmarks">Bookmarks</TabsTrigger>
-              </TabsList>
+      <StatsLine loading={statsLoading} stats={stats} />
 
-              <div className="w-full sm:w-64">
-                {activeTab === "feed" && <SearchBar onSearch={handleSearch} placeholder="Search posts..." />}
-              </div>
+      <Tabs className="gap-6" onValueChange={setActiveTab} value={activeTab}>
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <TabsList>
+            <TabsTrigger value="feed">Feed</TabsTrigger>
+            <TabsTrigger value="trending">Trending</TabsTrigger>
+            <TabsTrigger value="explore">Explore</TabsTrigger>
+            <TabsTrigger value="my-posts">My Posts</TabsTrigger>
+            <TabsTrigger value="bookmarks">Bookmarks</TabsTrigger>
+          </TabsList>
+
+          {activeTab === "feed" && (
+            <div className="w-full lg:w-64">
+              <SearchBar onSearch={handleSearch} placeholder="Search posts…" />
             </div>
+          )}
+        </div>
 
-            <TabsContent className="mt-6 space-y-6" value="feed">
-              <PostGrid
-                currentUserId={claims?.id}
-                emptyActionLabel={searchTerm ? undefined : "Create your first post"}
-                emptyDescription={searchTerm ? "Try a different search term" : undefined}
-                emptyTitle={searchTerm ? "No posts found" : "No posts yet"}
-                loading={loading}
-                onArchive={handleArchive}
-                onBookmark={handleBookmark}
-                onComment={handleComment}
-                onEmptyAction={searchTerm ? undefined : () => setCreateDialogOpen(true)}
-                onReact={handleReact}
-                onReport={handleReport}
-                onShare={handleShare}
-                onTagClick={handleTagClick}
-                posts={posts}
-              />
-              <Pagination onPageChange={setPage} page={page} totalPages={totalPages} />
-            </TabsContent>
+        <TabsContent className="flex flex-col gap-6" value="feed">
+          <PostGrid
+            currentUserId={claims?.id}
+            emptyActionLabel={searchTerm ? undefined : "Create Your First Post"}
+            emptyDescription={searchTerm ? "Try a different search term." : undefined}
+            emptyTitle={searchTerm ? "No Posts Found" : "No Posts Yet"}
+            loading={loading}
+            onArchive={handleArchive}
+            onBookmark={handleBookmark}
+            onComment={handleComment}
+            onEmptyAction={searchTerm ? undefined : () => setCreateDialogOpen(true)}
+            onReact={handleReact}
+            onReport={handleReport}
+            onShare={handleShare}
+            onTagClick={handleTagClick}
+            posts={posts}
+          />
+          <Pagination onPageChange={setPage} page={page} totalPages={totalPages} />
+        </TabsContent>
 
-            <TabsContent className="mt-6 space-y-6" value="trending">
-              <PostGrid
-                currentUserId={claims?.id}
-                emptyDescription="Check back later for trending content"
-                emptyTitle="No trending posts"
-                loading={loading}
-                onBookmark={handleBookmark}
-                onComment={handleComment}
-                onReact={handleReact}
-                onReport={handleReport}
-                onShare={handleShare}
-                onTagClick={handleTagClick}
-                posts={trendingPosts}
-              />
-              <Pagination onPageChange={setTrendingPage} page={trendingPage} totalPages={trendingTotalPages} />
-            </TabsContent>
+        <TabsContent className="flex flex-col gap-6" value="trending">
+          <PostGrid
+            currentUserId={claims?.id}
+            emptyDescription="Posts with recent reactions show up here."
+            emptyTitle="No Trending Posts"
+            loading={loading}
+            onBookmark={handleBookmark}
+            onComment={handleComment}
+            onReact={handleReact}
+            onReport={handleReport}
+            onShare={handleShare}
+            onTagClick={handleTagClick}
+            posts={trendingPosts}
+          />
+          <Pagination onPageChange={setTrendingPage} page={trendingPage} totalPages={trendingTotalPages} />
+        </TabsContent>
 
-            <TabsContent className="mt-6 space-y-6" value="explore">
-              <PostGrid
-                currentUserId={claims?.id}
-                emptyDescription="Follow more people to see content here"
-                emptyTitle="Nothing to explore"
-                loading={loading}
-                onBookmark={handleBookmark}
-                onComment={handleComment}
-                onReact={handleReact}
-                onReport={handleReport}
-                onShare={handleShare}
-                onTagClick={handleTagClick}
-                posts={explorePosts}
-              />
-              <Pagination onPageChange={setExplorePage} page={explorePage} totalPages={exploreTotalPages} />
-            </TabsContent>
+        <TabsContent className="flex flex-col gap-6" value="explore">
+          <PostGrid
+            currentUserId={claims?.id}
+            emptyDescription="Follow more people to see their posts here."
+            emptyTitle="Nothing to Explore"
+            loading={loading}
+            onBookmark={handleBookmark}
+            onComment={handleComment}
+            onReact={handleReact}
+            onReport={handleReport}
+            onShare={handleShare}
+            onTagClick={handleTagClick}
+            posts={explorePosts}
+          />
+          <Pagination onPageChange={setExplorePage} page={explorePage} totalPages={exploreTotalPages} />
+        </TabsContent>
 
-            <TabsContent className="mt-6" value="my-posts">
-              <PostGrid
-                currentUserId={claims?.id}
-                emptyActionLabel="Create your first post"
-                emptyTitle="No posts yet"
-                onArchive={handleArchive}
-                onBookmark={handleBookmark}
-                onComment={handleComment}
-                onDelete={handleDelete}
-                onEmptyAction={() => setCreateDialogOpen(true)}
-                onReact={handleReact}
-                onReport={handleReport}
-                onShare={handleShare}
-                onTagClick={handleTagClick}
-                posts={myPosts}
-              />
-            </TabsContent>
+        <TabsContent value="my-posts">
+          <PostGrid
+            currentUserId={claims?.id}
+            emptyActionLabel="Create Your First Post"
+            emptyTitle="No Posts Yet"
+            onArchive={handleArchive}
+            onBookmark={handleBookmark}
+            onComment={handleComment}
+            onDelete={handleDelete}
+            onEmptyAction={() => setCreateDialogOpen(true)}
+            onReact={handleReact}
+            onReport={handleReport}
+            onShare={handleShare}
+            onTagClick={handleTagClick}
+            posts={myPosts}
+          />
+        </TabsContent>
 
-            <TabsContent className="mt-6" value="bookmarks">
-              {bookmarks.length === 0 ? (
-                <EmptyState
-                  description="Save posts you like to view them later"
-                  icon={BookmarkIcon}
-                  title="No bookmarks yet"
+        <TabsContent value="bookmarks">
+          {bookmarks.length === 0 ? (
+            <EmptyState description="Posts you bookmark are saved here." icon={BookmarkIcon} title="No Bookmarks Yet" />
+          ) : (
+            <div className="grid items-start gap-6 sm:grid-cols-2 xl:grid-cols-3">
+              {bookmarks.map((bookmark) => (
+                <PostCard
+                  isOwner={claims?.id === bookmark.post.authorId}
+                  key={bookmark.id}
+                  onArchive={handleArchive}
+                  onBookmark={handleBookmark}
+                  onComment={handleComment}
+                  onReact={handleReact}
+                  onReport={handleReport}
+                  onShare={handleShare}
+                  onTagClick={handleTagClick}
+                  post={bookmark.post}
                 />
-              ) : (
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                  {bookmarks.map((bookmark) => (
-                    <PostCard
-                      isOwner={claims?.id === bookmark.post.authorId}
-                      key={bookmark.id}
-                      onArchive={handleArchive}
-                      onBookmark={handleBookmark}
-                      onComment={handleComment}
-                      onReact={handleReact}
-                      onReport={handleReport}
-                      onShare={handleShare}
-                      onTagClick={handleTagClick}
-                      post={bookmark.post}
-                    />
-                  ))}
-                </div>
-              )}
-            </TabsContent>
-          </Tabs>
-        </div>
-
-        {/* Sidebar */}
-        <div className="space-y-6">
-          <StatsCard loading={statsLoading} stats={stats} />
-        </div>
-      </div>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
 
       {/* Dialogs */}
       <CreatePostDialog
@@ -402,7 +389,7 @@ function CommunityPage() {
         open={selectedPostId !== undefined}
         postId={selectedPostId ?? null}
       />
-    </div>
+    </Page>
   );
 }
 

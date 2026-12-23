@@ -55,7 +55,7 @@ export function PostGrid({
   }
 
   return (
-    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+    <div className="grid items-start gap-6 sm:grid-cols-2 xl:grid-cols-3">
       {posts.map((post) => (
         <PostCard
           isOwner={currentUserId?.toLowerCase() === post.authorId?.toLowerCase()}

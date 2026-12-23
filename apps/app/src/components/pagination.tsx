@@ -12,18 +12,18 @@ export function Pagination({ page, totalPages, onPageChange }: PaginationProps) 
   if (totalPages <= 1) return null;
 
   return (
-    <div className="flex items-center justify-center gap-2 pt-6">
+    <nav aria-label="Pagination" className="flex items-center justify-center gap-2">
       <Button disabled={page === 1} onClick={() => onPageChange(page - 1)} size="sm" variant="outline">
-        <ChevronLeftIcon className="mr-1 h-4 w-4" />
+        <ChevronLeftIcon data-icon="inline-start" />
         Previous
       </Button>
-      <span className="flex items-center px-4 text-sm text-muted-foreground">
+      <span className="flex items-center px-2 text-sm text-muted-foreground tabular-nums sm:px-4">
         Page {page} of {totalPages}
       </span>
       <Button disabled={page === totalPages} onClick={() => onPageChange(page + 1)} size="sm" variant="outline">
         Next
-        <ChevronRightIcon className="ml-1 h-4 w-4" />
+        <ChevronRightIcon data-icon="inline-end" />
       </Button>
-    </div>
+    </nav>
   );
 }

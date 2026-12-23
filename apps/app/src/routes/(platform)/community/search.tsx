@@ -3,9 +3,10 @@ import { CheckIcon, ClockIcon, LockIcon, SearchIcon, UserPlusIcon, UsersIcon, XI
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { Page, PageHeader } from "#/components/page";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent } from "#/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { Input } from "#/components/ui/input";
 import { Skeleton } from "#/components/ui/skeleton";
 import { useDebounce } from "#/hooks/use-debounce";
@@ -104,115 +105,102 @@ function UserSearchPage() {
     const isPrivate = user.isPrivate ?? false;
 
     return (
-      <Card key={user.id}>
-        <CardContent className="flex items-center gap-4 p-4">
-          <Link params={{ userId: user.id }} to="/user/$userId">
-            <Avatar className="h-12 w-12 cursor-pointer transition-opacity hover:opacity-80">
-              <AvatarFallback className="text-lg">
-                {extractUsername(user.userName).charAt(0).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-          </Link>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <Link className="truncate font-semibold hover:underline" params={{ userId: user.id }} to="/user/$userId">
-                {extractUsername(user.userName)}
-              </Link>
-              {isPrivate && <LockIcon className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />}
-            </div>
-            <p className="text-sm text-muted-foreground">
+      <li className="flex items-center gap-4 p-4" key={user.id}>
+        <Link
+          className="group flex min-w-0 flex-1 items-center gap-4 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          params={{ userId: user.id }}
+          to="/user/$userId"
+        >
+          <Avatar className="size-10">
+            <AvatarFallback>{extractUsername(user.userName).charAt(0).toUpperCase()}</AvatarFallback>
+          </Avatar>
+          <span className="flex min-w-0 flex-col">
+            <span className="flex items-center gap-2">
+              <span className="truncate font-semibold group-hover:underline">{extractUsername(user.userName)}</span>
+              {isPrivate && (
+                <LockIcon aria-label="Private Account" className="size-3.5 shrink-0 text-muted-foreground" />
+              )}
+            </span>
+            <span className="text-sm text-muted-foreground">
               {user.followerCount} {user.followerCount === 1 ? "follower" : "followers"}
-            </p>
-          </div>
-
-          <Button
-            disabled={actionLoading[user.id]}
-            onClick={() => handleFollow(user.id, isFollowing, hasPending)}
-            size="sm"
-            variant={isFollowing || hasPending ? "outline" : "default"}
-          >
-            {isFollowing ? (
-              <>
-                <CheckIcon className="mr-1.5 h-4 w-4" />
-                Following
-              </>
-            ) : hasPending ? (
-              <>
-                <ClockIcon className="mr-1.5 h-4 w-4" />
-                Requested
-              </>
-            ) : (
-              <>
-                <UserPlusIcon className="mr-1.5 h-4 w-4" />
-                Follow
-              </>
-            )}
-          </Button>
-        </CardContent>
-      </Card>
+            </span>
+          </span>
+        </Link>
+        <Button
+          disabled={actionLoading[user.id]}
+          onClick={() => handleFollow(user.id, isFollowing, hasPending)}
+          size="sm"
+          variant={isFollowing || hasPending ? "outline" : "default"}
+        >
+          {isFollowing ? (
+            <>
+              <CheckIcon data-icon="inline-start" />
+              Following
+            </>
+          ) : hasPending ? (
+            <>
+              <ClockIcon data-icon="inline-start" />
+              Requested
+            </>
+          ) : (
+            <>
+              <UserPlusIcon data-icon="inline-start" />
+              Follow
+            </>
+          )}
+        </Button>
+      </li>
     );
   };
 
   const hasSearchQuery = debouncedQuery.trim().length > 0;
 
   return (
-    <div className="container mx-auto max-w-2xl space-y-6 p-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold">Find Users</h1>
-        <p className="text-sm text-muted-foreground">Search for users to follow and connect with</p>
-      </div>
+    <Page width="narrow">
+      <PageHeader description="Search for people to follow." title="Find Users" />
 
       {/* Search Input */}
       <div className="relative">
-        <SearchIcon className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <SearchIcon aria-hidden className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
-          className="pr-9 pl-9"
+          aria-label="Search by Username"
+          className="pr-10 pl-9"
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by username..."
+          placeholder="Search by username…"
           value={query}
         />
         {query && (
           <Button
             aria-label="Clear"
-            className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2"
+            className="absolute top-1/2 right-1 -translate-y-1/2"
             onClick={() => setQuery("")}
-            size="icon"
+            size="icon-xs"
             variant="ghost"
           >
-            <XIcon className="h-4 w-4" />
+            <XIcon />
           </Button>
         )}
       </div>
 
       {/* Search Results */}
       {hasSearchQuery && (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Search Results</h2>
           {loading ? (
-            <div className="space-y-3">
-              {[...Array(3)].map((_, i) => (
-                <Card key={i}>
-                  <CardContent className="flex items-center gap-4 p-4">
-                    <Skeleton className="h-12 w-12 rounded-full" />
-                    <div className="flex-1 space-y-2">
-                      <Skeleton className="h-4 w-32" />
-                      <Skeleton className="h-3 w-20" />
-                    </div>
-                    <Skeleton className="h-9 w-24" />
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+            <ListSkeleton />
           ) : users.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-12">
-              <UsersIcon className="h-10 w-10 text-muted-foreground" />
-              <p className="text-muted-foreground">No users found for &quot;{debouncedQuery}&quot;</p>
-            </div>
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <UsersIcon />
+                </EmptyMedia>
+                <EmptyTitle>No Users Found</EmptyTitle>
+                <EmptyDescription>Nobody matches &quot;{debouncedQuery}&quot;.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : (
             <>
-              <div className="space-y-3">{users.map(renderUserCard)}</div>
+              <ul className={listStyle}>{users.map(renderUserCard)}</ul>
               {totalPages > 1 && (
                 <div className="flex items-center justify-center gap-2 pt-4">
                   <Button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} size="sm" variant="outline">
@@ -238,33 +226,43 @@ function UserSearchPage() {
 
       {/* Suggested Users (shown when not searching) */}
       {!hasSearchQuery && (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Suggested Users</h2>
           {suggestedLoading ? (
-            <div className="space-y-3">
-              {[...Array(5)].map((_, i) => (
-                <Card key={i}>
-                  <CardContent className="flex items-center gap-4 p-4">
-                    <Skeleton className="h-12 w-12 rounded-full" />
-                    <div className="flex-1 space-y-2">
-                      <Skeleton className="h-4 w-32" />
-                      <Skeleton className="h-3 w-20" />
-                    </div>
-                    <Skeleton className="h-9 w-24" />
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+            <ListSkeleton />
           ) : suggested.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-12">
-              <UsersIcon className="h-10 w-10 text-muted-foreground" />
-              <p className="text-muted-foreground">No suggestions right now</p>
-            </div>
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <UsersIcon />
+                </EmptyMedia>
+                <EmptyTitle>No Suggestions Right Now</EmptyTitle>
+              </EmptyHeader>
+            </Empty>
           ) : (
-            <div className="space-y-3">{suggested.map(renderUserCard)}</div>
+            <ul className={listStyle}>{suggested.map(renderUserCard)}</ul>
           )}
         </div>
       )}
+    </Page>
+  );
+}
+
+const listStyle = "flex flex-col divide-y overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10";
+
+function ListSkeleton() {
+  return (
+    <div aria-busy className={listStyle}>
+      {[...Array(4)].map((_, i) => (
+        <div className="flex items-center gap-4 p-4" key={i}>
+          <Skeleton className="size-10 rounded-full" />
+          <div className="flex flex-1 flex-col gap-2">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-3 w-20" />
+          </div>
+          <Skeleton className="h-8 w-24" />
+        </div>
+      ))}
     </div>
   );
 }

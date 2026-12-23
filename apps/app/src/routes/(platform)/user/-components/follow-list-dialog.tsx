@@ -1,10 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Loader2, UserIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "#/components/ui/dialog";
+import { Spinner } from "#/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { useServer } from "#/lib/providers/server";
 import type { FollowUserResponse } from "#/lib/server/community";
@@ -109,34 +109,29 @@ export function FollowListDialog({
     if (loading) {
       return (
         <div className="flex items-center justify-center py-8">
-          <Loader2 className="h-6 w-6 animate-spin" />
+          <Spinner aria-label="Loading Users" className="size-6" />
         </div>
       );
     }
 
     if (users.length === 0) {
-      return (
-        <div className="flex flex-col items-center justify-center gap-2 py-8">
-          <UserIcon className="h-10 w-10 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">No users to show</p>
-        </div>
-      );
+      return <p className="py-8 text-center text-sm text-muted-foreground">Nobody here yet.</p>;
     }
 
     return (
-      <div className="flex flex-col gap-1">
+      <div className="-mx-3 flex max-h-[60dvh] flex-col overflow-y-auto p-1">
         {users.map((user) => {
           const displayName = extractUsername(user.userName);
           return (
             <button
-              className="flex items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors hover:bg-muted"
+              className="flex items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
               key={user.userId}
               onClick={() => {
                 onOpenChange(false);
                 navigate({ to: "/user/$userId", params: { userId: user.userId } });
               }}
             >
-              <Avatar className="h-10 w-10">
+              <Avatar className="size-10">
                 <AvatarFallback>{displayName.charAt(0).toUpperCase()}</AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
@@ -168,19 +163,18 @@ export function FollowListDialog({
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>
-            <Tabs onValueChange={(v) => setActiveTab(v as Tab)} value={activeTab}>
-              <TabsList className="w-full">
-                <TabsTrigger className="flex-1" value="followers">
-                  Followers <span className="ml-1 text-xs text-muted-foreground">({followerCount})</span>
-                </TabsTrigger>
-                <TabsTrigger className="flex-1" value="following">
-                  Following <span className="ml-1 text-xs text-muted-foreground">({followingCount})</span>
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </DialogTitle>
+          <DialogTitle>Connections</DialogTitle>
         </DialogHeader>
+        <Tabs onValueChange={(v) => setActiveTab(v as Tab)} value={activeTab}>
+          <TabsList className="w-full">
+            <TabsTrigger className="flex-1" value="followers">
+              Followers <span className="ml-1 text-xs text-muted-foreground">({followerCount})</span>
+            </TabsTrigger>
+            <TabsTrigger className="flex-1" value="following">
+              Following <span className="ml-1 text-xs text-muted-foreground">({followingCount})</span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
         {activeTab === "followers"
           ? renderUserList(followers, loadingFollowers, followersPage, followersTotalPages, loadFollowers)

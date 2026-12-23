@@ -6,14 +6,12 @@ import {
   EyeIcon,
   EyeOffIcon,
   HeartIcon,
-  Loader2,
   LockIcon,
   MessageCircleIcon,
   MoreHorizontalIcon,
   SettingsIcon,
   Share2Icon,
   UserCheckIcon,
-  UserIcon,
   UserPlusIcon,
   UserXIcon,
   XIcon,
@@ -21,9 +19,10 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { Page } from "#/components/page";
+import { StatGroup } from "#/components/stat-card";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,6 +30,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
+import { Skeleton } from "#/components/ui/skeleton";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
 import type {
@@ -39,7 +39,7 @@ import type {
   ProfileStatsResponse,
   ReactionType,
 } from "#/lib/server/community";
-import { PostDetailDialog, PostGrid } from "#/routes/(platform)/community/-components";
+import { EmptyState, PostDetailDialog, PostGrid } from "#/routes/(platform)/community/-components";
 import { FollowListDialog } from "#/routes/(platform)/user/-components/follow-list-dialog";
 import { ManagedUsersCard } from "#/routes/(platform)/user/-components/managed-users-card";
 
@@ -174,9 +174,17 @@ function UserProfilePage() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
+      <Page aria-busy width="medium">
+        <div className="flex items-center gap-4 sm:gap-6">
+          <Skeleton className="size-20 shrink-0 rounded-full sm:size-28" />
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-8 w-40" />
+            <Skeleton className="h-10 w-56" />
+          </div>
+        </div>
+        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-80 rounded-xl" />
+      </Page>
     );
   }
 
@@ -185,326 +193,263 @@ function UserProfilePage() {
   const isPrivateAndNotFollowing = followStatus?.isPrivate && !isOwnProfile && !following;
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Profile Header */}
-      <div className="border-b">
-        <div className="container mx-auto max-w-4xl space-y-6 p-6">
-          {/* Profile Info */}
-          <div className="flex gap-8">
-            {/* Avatar */}
-            <div className="flex-shrink-0">
-              <Avatar className="h-32 w-32 md:h-40 md:w-40">
-                <AvatarFallback className="text-3xl">{username.charAt(0).toUpperCase()}</AvatarFallback>
-              </Avatar>
+    <Page width="medium">
+      <header className="flex flex-wrap items-center gap-x-6 gap-y-4">
+        <div className="flex min-w-0 flex-1 basis-72 items-center gap-4 sm:gap-6">
+          <Avatar className="size-20 sm:size-28">
+            <AvatarFallback className="text-3xl">{username.charAt(0).toUpperCase()}</AvatarFallback>
+          </Avatar>
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight wrap-anywhere md:text-3xl">{username}</h1>
+              {followStatus?.isPrivate && (
+                <LockIcon aria-label="Private Account" className="size-5 shrink-0 text-muted-foreground" />
+              )}
             </div>
-
-            {/* Profile Details */}
-            <div className="flex flex-1 flex-col justify-between">
-              <div>
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-2xl font-bold md:text-3xl">{username}</h1>
-                    {followStatus?.isPrivate && (
-                      <LockIcon aria-label="Private account" className="h-5 w-5 text-muted-foreground" />
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {isOwnProfile && (
-                      <Button onClick={() => navigate({ to: "/user/settings" })} size="lg" variant="outline">
-                        <SettingsIcon className="mr-2 h-4 w-4" />
-                        Settings
-                      </Button>
-                    )}
-                    {!isOwnProfile && (
-                      <>
-                        <Button
-                          onClick={handleFollow}
-                          size="lg"
-                          variant={following || followStatus?.hasPendingRequest ? "outline" : "default"}
-                        >
-                          {following ? (
-                            <>
-                              <CheckIcon className="mr-2 h-4 w-4" />
-                              Following
-                            </>
-                          ) : followStatus?.hasPendingRequest ? (
-                            <>
-                              <ClockIcon className="mr-2 h-4 w-4" />
-                              Requested
-                            </>
-                          ) : (
-                            <>
-                              <UserPlusIcon className="mr-2 h-4 w-4" />
-                              Follow
-                            </>
-                          )}
-                        </Button>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button aria-label="More Actions" size="icon" variant="outline">
-                              <MoreHorizontalIcon className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={handleMute}>
-                              {isMuted ? (
-                                <>
-                                  <EyeIcon className="mr-2 h-4 w-4" />
-                                  Unmute
-                                </>
-                              ) : (
-                                <>
-                                  <EyeOffIcon className="mr-2 h-4 w-4" />
-                                  Mute
-                                </>
-                              )}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem className="text-destructive" onClick={handleBlock}>
-                              {isBlocked ? (
-                                <>
-                                  <UserXIcon className="mr-2 h-4 w-4" />
-                                  Unblock
-                                </>
-                              ) : (
-                                <>
-                                  <BanIcon className="mr-2 h-4 w-4" />
-                                  Block
-                                </>
-                              )}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Stats */}
-              <div className="flex gap-8">
-                <div className="flex flex-col">
-                  <span className="text-xl font-bold md:text-2xl">{userPosts.length}</span>
-                  <span className="text-sm text-muted-foreground">Posts</span>
-                </div>
-                <button
-                  className="flex flex-col text-left transition-opacity hover:opacity-70"
+            <div className="-mx-2 flex flex-wrap items-center text-sm">
+              <span className="px-2 py-1">
+                <b className="font-semibold tabular-nums">{userPosts.length}</b>{" "}
+                <span className="text-muted-foreground">Posts</span>
+              </span>
+              {(
+                [
+                  { count: followerCount, label: "Followers", tab: "followers" },
+                  { count: followingCount, label: "Following", tab: "following" },
+                ] as const
+              ).map(({ count, label, tab }) => (
+                <Button
+                  className="h-8 gap-1 px-2"
+                  key={tab}
                   onClick={() => {
-                    setFollowListTab("followers");
+                    setFollowListTab(tab);
                     setFollowListOpen(true);
                   }}
+                  variant="ghost"
                 >
-                  <span className="text-xl font-bold md:text-2xl">{followerCount}</span>
-                  <span className="text-sm text-muted-foreground">Followers</span>
-                </button>
-                <button
-                  className="flex flex-col text-left transition-opacity hover:opacity-70"
-                  onClick={() => {
-                    setFollowListTab("following");
-                    setFollowListOpen(true);
-                  }}
-                >
-                  <span className="text-xl font-bold md:text-2xl">{followingCount}</span>
-                  <span className="text-sm text-muted-foreground">Following</span>
-                </button>
-              </div>
+                  <b className="font-semibold tabular-nums">{count}</b>
+                  <span className="font-normal text-muted-foreground">{label}</span>
+                </Button>
+              ))}
             </div>
           </div>
         </div>
-      </div>
+        <div className="flex items-center gap-2">
+          {isOwnProfile && (
+            <Button onClick={() => navigate({ to: "/user/settings" })} variant="outline">
+              <SettingsIcon data-icon="inline-start" />
+              Settings
+            </Button>
+          )}
+          {!isOwnProfile && (
+            <>
+              <Button
+                onClick={handleFollow}
+
+                variant={following || followStatus?.hasPendingRequest ? "outline" : "default"}
+              >
+                {following ? (
+                  <>
+                    <CheckIcon data-icon="inline-start" />
+                    Following
+                  </>
+                ) : followStatus?.hasPendingRequest ? (
+                  <>
+                    <ClockIcon data-icon="inline-start" />
+                    Requested
+                  </>
+                ) : (
+                  <>
+                    <UserPlusIcon data-icon="inline-start" />
+                    Follow
+                  </>
+                )}
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button aria-label="More Actions" size="icon" variant="outline">
+                    <MoreHorizontalIcon />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={handleMute}>
+                    {isMuted ? (
+                      <>
+                        <EyeIcon />
+                        Unmute
+                      </>
+                    ) : (
+                      <>
+                        <EyeOffIcon />
+                        Mute
+                      </>
+                    )}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-destructive" onClick={handleBlock}>
+                    {isBlocked ? (
+                      <>
+                        <UserXIcon />
+                        Unblock
+                      </>
+                    ) : (
+                      <>
+                        <BanIcon />
+                        Block
+                      </>
+                    )}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          )}
+        </div>
+      </header>
 
       {/* Follow Request Banner */}
       {followStatus?.incomingRequestId && !requestDismissed && (
-        <div className="border-b bg-blue-50 dark:bg-blue-950/30">
-          <div className="container mx-auto flex max-w-4xl items-center gap-3 px-6 py-3">
-            <UserPlusIcon className="h-5 w-5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
-            <p className="flex-1 text-sm font-medium">
-              <span className="font-semibold">{username}</span> has requested to follow you
-            </p>
-            <div className="flex items-center gap-2">
-              <Button
-                disabled={requestActionLoading}
-                onClick={async () => {
-                  setRequestActionLoading(true);
-                  try {
-                    await api.community.approveFollowRequest(followStatus.incomingRequestId!);
-                    toast.success("Follow request approved");
-                    await loadUserData();
-                  } catch (error) {
-                    toast.error(error instanceof Error ? error.message : "Failed to approve request");
-                  } finally {
-                    setRequestActionLoading(false);
-                  }
-                }}
-                size="sm"
-              >
-                <UserCheckIcon className="mr-1.5 h-4 w-4" />
-                Accept
-              </Button>
-              <Button
-                disabled={requestActionLoading}
-                onClick={async () => {
-                  setRequestActionLoading(true);
-                  try {
-                    await api.community.rejectFollowRequest(followStatus.incomingRequestId!);
-                    toast.success("Follow request declined");
-                    await loadUserData();
-                  } catch (error) {
-                    toast.error(error instanceof Error ? error.message : "Failed to decline request");
-                  } finally {
-                    setRequestActionLoading(false);
-                  }
-                }}
-                size="sm"
-                variant="outline"
-              >
-                Decline
-              </Button>
-              <Button
-                aria-label="Dismiss"
-                className="h-7 w-7"
-                onClick={() => setRequestDismissed(true)}
-                size="icon"
-                variant="ghost"
-              >
-                <XIcon className="h-4 w-4" />
-              </Button>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted p-3 pl-4">
+          <p className="text-sm">
+            <span className="font-semibold">{username}</span> has requested to follow you
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              disabled={requestActionLoading}
+              onClick={async () => {
+                setRequestActionLoading(true);
+                try {
+                  await api.community.approveFollowRequest(followStatus.incomingRequestId!);
+                  toast.success("Follow request approved");
+                  await loadUserData();
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "Failed to approve request");
+                } finally {
+                  setRequestActionLoading(false);
+                }
+              }}
+              size="sm"
+            >
+              <UserCheckIcon data-icon="inline-start" />
+              Accept
+            </Button>
+            <Button
+              disabled={requestActionLoading}
+              onClick={async () => {
+                setRequestActionLoading(true);
+                try {
+                  await api.community.rejectFollowRequest(followStatus.incomingRequestId!);
+                  toast.success("Follow request declined");
+                  await loadUserData();
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "Failed to decline request");
+                } finally {
+                  setRequestActionLoading(false);
+                }
+              }}
+              size="sm"
+              variant="outline"
+            >
+              Decline
+            </Button>
+            <Button aria-label="Dismiss" onClick={() => setRequestDismissed(true)} size="icon-sm" variant="ghost">
+              <XIcon />
+            </Button>
           </div>
         </div>
       )}
 
-      {/* Content */}
-      <div className="container mx-auto max-w-4xl space-y-6 p-6">
-        {/* Profile Stats Card */}
-        {profileStats && !isPrivateAndNotFollowing && (
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold">Profile Stats</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <div className="flex items-center gap-2">
-                  <EyeIcon className="h-4 w-4 text-muted-foreground" />
-                  <div>
-                    <p className="text-lg font-bold">{profileStats.totalViews}</p>
-                    <p className="text-xs text-muted-foreground">Views</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <HeartIcon className="h-4 w-4 text-muted-foreground" />
-                  <div>
-                    <p className="text-lg font-bold">{profileStats.totalReactions}</p>
-                    <p className="text-xs text-muted-foreground">Reactions</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <MessageCircleIcon className="h-4 w-4 text-muted-foreground" />
-                  <div>
-                    <p className="text-lg font-bold">{profileStats.totalComments}</p>
-                    <p className="text-xs text-muted-foreground">Comments</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Share2Icon className="h-4 w-4 text-muted-foreground" />
-                  <div>
-                    <p className="text-lg font-bold">{profileStats.totalShares}</p>
-                    <p className="text-xs text-muted-foreground">Shares</p>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+      {profileStats && !isPrivateAndNotFollowing && (
+        <StatGroup
+          stats={[
+            { icon: HeartIcon, label: "Reactions", value: profileStats.totalLikesReceived },
+            { icon: MessageCircleIcon, label: "Comments", value: profileStats.totalCommentsReceived },
+            { icon: Share2Icon, label: "Shares", value: profileStats.totalSharesReceived },
+          ]}
+        />
+      )}
 
-        {/* Muted & Blocked Users (own profile only) */}
-        {isOwnProfile && <ManagedUsersCard />}
+      {/* Pinned Posts */}
+      {pinnedPosts.length > 0 && !isPrivateAndNotFollowing && (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold">Pinned Posts</h2>
+          <PostGrid
+            currentUserId={claims?.id}
+            emptyTitle="No pinned posts"
+            onBookmark={async (postId: string) => {
+              try {
+                await api.community.toggleBookmark(postId);
+                loadUserData();
+              } catch {
+                toast.error("Failed to update bookmark");
+              }
+            }}
+            onComment={(postId: string) => {
+              setSelectedPostId(postId);
+              setPostDetailOpen(true);
+            }}
+            onReact={async (postId: string, reaction: ReactionType | null) => {
+              try {
+                if (reaction === null) {
+                  await api.community.deleteReaction(postId);
+                } else {
+                  await api.community.createOrUpdateReaction({ postId, reactionType: reaction });
+                }
+                loadUserData();
+              } catch {
+                toast.error("Failed to update reaction");
+              }
+            }}
+            onTagClick={handleTagClick}
+            posts={pinnedPosts}
+          />
+        </section>
+      )}
 
-        {/* Pinned Posts */}
-        {pinnedPosts.length > 0 && !isPrivateAndNotFollowing && (
-          <div className="space-y-3">
-            <h3 className="text-lg font-semibold">📌 Pinned Posts</h3>
-            <PostGrid
-              currentUserId={claims?.id}
-              emptyTitle="No pinned posts"
-              onBookmark={async (postId: string) => {
-                try {
-                  await api.community.toggleBookmark(postId);
-                  loadUserData();
-                } catch {
-                  toast.error("Failed to update bookmark");
+      {/* All Posts */}
+      {followStatus?.isPrivate && !isOwnProfile && !following ? (
+        <EmptyState
+          description="Follow this account to see its posts."
+          icon={LockIcon}
+          title="This Account Is Private"
+        />
+      ) : userPosts.length > 0 ? (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold">Posts</h2>
+          <PostGrid
+            currentUserId={claims?.id}
+            emptyTitle="No posts yet"
+            onBookmark={async (postId: string) => {
+              try {
+                await api.community.toggleBookmark(postId);
+                loadUserData();
+              } catch {
+                toast.error("Failed to update bookmark");
+              }
+            }}
+            onComment={(postId: string) => {
+              setSelectedPostId(postId);
+              setPostDetailOpen(true);
+            }}
+            onReact={async (postId: string, reaction: ReactionType | null) => {
+              try {
+                if (reaction === null) {
+                  await api.community.deleteReaction(postId);
+                } else {
+                  await api.community.createOrUpdateReaction({ postId, reactionType: reaction });
                 }
-              }}
-              onComment={(postId: string) => {
-                setSelectedPostId(postId);
-                setPostDetailOpen(true);
-              }}
-              onReact={async (postId: string, reaction: ReactionType | null) => {
-                try {
-                  if (reaction === null) {
-                    await api.community.deleteReaction(postId);
-                  } else {
-                    await api.community.createOrUpdateReaction({ postId, reactionType: reaction });
-                  }
-                  loadUserData();
-                } catch {
-                  toast.error("Failed to update reaction");
-                }
-              }}
-              onTagClick={handleTagClick}
-              posts={pinnedPosts}
-            />
-          </div>
-        )}
+                loadUserData();
+              } catch {
+                toast.error("Failed to update reaction");
+              }
+            }}
+            onTagClick={handleTagClick}
+            posts={userPosts}
+          />
+        </section>
+      ) : (
+        <EmptyState title="No Posts Yet" />
+      )}
 
-        {/* All Posts */}
-        {followStatus?.isPrivate && !isOwnProfile && !following ? (
-          <div className="flex flex-col items-center justify-center gap-4 py-16">
-            <LockIcon className="h-16 w-16 text-muted-foreground" />
-            <h3 className="text-xl font-semibold">This account is private</h3>
-            <p className="text-center text-sm text-muted-foreground">Follow this account to see their posts.</p>
-          </div>
-        ) : userPosts.length > 0 ? (
-          <div className="space-y-3">
-            <h3 className="text-lg font-semibold">Posts</h3>
-            <PostGrid
-              currentUserId={claims?.id}
-              emptyTitle="No posts yet"
-              onBookmark={async (postId: string) => {
-                try {
-                  await api.community.toggleBookmark(postId);
-                  loadUserData();
-                } catch {
-                  toast.error("Failed to update bookmark");
-                }
-              }}
-              onComment={(postId: string) => {
-                setSelectedPostId(postId);
-                setPostDetailOpen(true);
-              }}
-              onReact={async (postId: string, reaction: ReactionType | null) => {
-                try {
-                  if (reaction === null) {
-                    await api.community.deleteReaction(postId);
-                  } else {
-                    await api.community.createOrUpdateReaction({ postId, reactionType: reaction });
-                  }
-                  loadUserData();
-                } catch {
-                  toast.error("Failed to update reaction");
-                }
-              }}
-              onTagClick={handleTagClick}
-              posts={userPosts}
-            />
-          </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center gap-4 py-12">
-            <UserIcon className="h-12 w-12 text-muted-foreground" />
-            <p className="text-lg text-muted-foreground">No posts yet</p>
-          </div>
-        )}
-      </div>
+      {isOwnProfile && <ManagedUsersCard />}
 
       <PostDetailDialog
         onOpenChange={setPostDetailOpen}
@@ -522,7 +467,7 @@ function UserProfilePage() {
         open={followListOpen}
         userId={userId}
       />
-    </div>
+    </Page>
   );
 }
 

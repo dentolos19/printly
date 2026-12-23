@@ -6,7 +6,6 @@ import {
   EyeIcon,
   FlagIcon,
   HeartIcon,
-  Loader2,
   MessageCircleIcon,
   MoreHorizontalIcon,
   Share2Icon,
@@ -33,14 +32,16 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
-import { Label } from "#/components/ui/label";
+import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "#/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group";
+import { Spinner } from "#/components/ui/spinner";
 import { Textarea } from "#/components/ui/textarea";
 import {
   PostStatus,
   type PostSummaryResponse,
   ReactionType,
   ReactionTypeEmojis,
+  ReactionTypeLabels,
   type ReportReason,
   ReportReasonLabels,
 } from "#/lib/server/community";
@@ -99,35 +100,33 @@ export function PostCard({
   };
 
   return (
-    <Card className="overflow-hidden">
-      <CardHeader className="flex flex-row items-center gap-3 pb-2">
-        <Link params={{ userId: post.authorId }} to="/user/$userId">
-          <Avatar className="h-10 w-10 cursor-pointer transition-opacity hover:opacity-80">
+    <Card className="gap-4" size="sm">
+      <CardHeader className="flex items-center gap-3">
+        <Link
+          className="group flex min-w-0 flex-1 items-center gap-3 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          params={{ userId: post.authorId }}
+          to="/user/$userId"
+        >
+          <Avatar className="size-10">
             <AvatarFallback>{post.authorName.charAt(0).toUpperCase()}</AvatarFallback>
           </Avatar>
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate font-semibold group-hover:underline">{truncateUsername(post.authorName)}</span>
+            <span className="text-xs text-muted-foreground">
+              {new Date(post.createdAt).toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              })}
+            </span>
+          </span>
         </Link>
-        <div className="flex-1">
-          <Link params={{ userId: post.authorId }} to="/user/$userId">
-            <p className="cursor-pointer font-semibold hover:underline">{truncateUsername(post.authorName)}</p>
-          </Link>
-          <p className="text-xs text-muted-foreground">
-            {new Date(post.createdAt).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </p>
-        </div>
-        {post.isNsfw && (
-          <Badge className="text-xs" variant="destructive">
-            NSFW
-          </Badge>
-        )}
+        {post.isNsfw && <Badge variant="destructive">NSFW</Badge>}
         {isOwner && (onDelete || onArchive) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button aria-label="More Actions" className="h-8 w-8" size="icon" variant="ghost">
-                <MoreHorizontalIcon className="h-4 w-4" />
+              <Button aria-label="More Actions" size="icon-sm" variant="ghost">
+                <MoreHorizontalIcon />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -142,12 +141,12 @@ export function PostCard({
                 >
                   {post.postStatus === PostStatus.Published ? (
                     <>
-                      <ArchiveIcon className="mr-2 h-4 w-4" />
+                      <ArchiveIcon />
                       Archive
                     </>
                   ) : (
                     <>
-                      <UndoIcon className="mr-2 h-4 w-4" />
+                      <UndoIcon />
                       Publish
                     </>
                   )}
@@ -155,7 +154,7 @@ export function PostCard({
               )}
               {onDelete && (
                 <DropdownMenuItem className="text-destructive" onClick={() => onDelete(post.id)}>
-                  <TrashIcon className="mr-2 h-4 w-4" />
+                  <TrashIcon />
                   Delete
                 </DropdownMenuItem>
               )}
@@ -165,85 +164,85 @@ export function PostCard({
         {!isOwner && onReport && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button aria-label="More Actions" className="h-8 w-8" size="icon" variant="ghost">
-                <MoreHorizontalIcon className="h-4 w-4" />
+              <Button aria-label="More Actions" size="icon-sm" variant="ghost">
+                <MoreHorizontalIcon />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem className="text-destructive" onClick={() => setReportDialogOpen(true)}>
-                <FlagIcon className="mr-2 h-4 w-4" />
+                <FlagIcon />
                 Report
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         )}
       </CardHeader>
-      <CardContent className="space-y-3 pb-2">
-        {/* NSFW / Content Warning Overlay */}
-        {post.photoUrl && (
-          <div className="relative aspect-square w-full overflow-hidden rounded-lg">
-            <img
-              alt="Post"
-              className={cn(
-                "h-full w-full object-cover",
-                (post.isNsfw || post.contentWarning) && !nsfwRevealed && "blur-xl",
-              )}
-              src={post.photoUrl}
-            />
-            {(post.isNsfw || post.contentWarning) && !nsfwRevealed && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60">
-                <AlertTriangleIcon className="h-8 w-8 text-yellow-400" />
-                <p className="text-sm font-medium text-white">{post.contentWarning || "Sensitive Content"}</p>
-                <Button onClick={() => setNsfwRevealed(true)} size="sm" variant="secondary">
-                  Show Content
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
-        <p className="text-sm">{post.caption}</p>
+      {/* NSFW / Content Warning Overlay */}
+      {post.photoUrl && (
+        <div className="relative aspect-square w-full overflow-hidden bg-muted">
+          <img
+            alt={post.caption ? `Post: ${post.caption.slice(0, 100)}` : `Post by ${truncateUsername(post.authorName)}`}
+            className={cn("size-full object-cover", (post.isNsfw || post.contentWarning) && !nsfwRevealed && "blur-xl")}
+            src={post.photoUrl}
+          />
+          {(post.isNsfw || post.contentWarning) && !nsfwRevealed && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60">
+              <AlertTriangleIcon className="size-8 text-white" />
+              <p className="text-sm font-medium text-white">{post.contentWarning || "Sensitive Content"}</p>
+              <Button onClick={() => setNsfwRevealed(true)} size="sm" variant="secondary">
+                Show Content
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      <CardContent className="flex flex-col gap-3">
+        <p className="leading-relaxed wrap-anywhere">{post.caption}</p>
 
         {/* Tags */}
         {post.tags && post.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1.5 pointer-coarse:gap-3">
             {post.tags.map((tag) => (
-              <Badge
-                className="cursor-pointer text-xs hover:bg-primary/20"
-                key={tag}
-                onClick={() => onTagClick?.(tag)}
-                variant="secondary"
-              >
-                #{tag}
+              <Badge asChild className="cursor-pointer hover:bg-secondary/70" key={tag} variant="secondary">
+                <button onClick={() => onTagClick?.(tag)} type="button">
+                  #{tag}
+                </button>
               </Badge>
             ))}
           </div>
         )}
       </CardContent>
-      <CardFooter className="flex items-center justify-between border-t pt-3">
-        <div className="flex items-center gap-1">
+      <CardFooter className="mt-auto justify-between">
+        <div className="-ml-2 flex items-center">
           <div
             className="relative"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setShowReactions(false);
+            }}
+            onFocus={() => setShowReactions(true)}
             onMouseEnter={() => setShowReactions(true)}
             onMouseLeave={() => setShowReactions(false)}
           >
             <Button
               aria-label={`Like, ${post.reactionCount}`}
               aria-pressed={post.userReaction === ReactionType.Like}
-              className={cn("gap-1", post.userReaction !== null && "text-red-500")}
+              className={cn("gap-1", post.userReaction !== null && "text-destructive hover:text-destructive")}
               onClick={() => onReact(post.id, post.userReaction === ReactionType.Like ? null : ReactionType.Like)}
               size="sm"
               variant="ghost"
             >
-              <HeartIcon className={cn("h-4 w-4", post.userReaction === ReactionType.Like && "fill-current")} />
+              <HeartIcon className={cn(post.userReaction !== null && "fill-current")} />
               {post.reactionCount}
             </Button>
             {showReactions && (
-              <div className="absolute bottom-full left-0 pb-2">
-                <div className="flex gap-1 rounded-full border bg-popover p-1 shadow-lg">
+              <div className="absolute bottom-full left-0 z-10 pb-2">
+                <div className="flex gap-1 rounded-full border bg-popover p-1 shadow-md">
                   {Object.entries(ReactionTypeEmojis).map(([type, emoji]) => (
                     <button
+                      aria-label={ReactionTypeLabels[Number(type) as ReactionType]}
+                      aria-pressed={post.userReaction === Number(type)}
                       className={cn(
-                        "rounded-full p-1.5 text-lg transition-transform hover:scale-125",
+                        "flex size-9 items-center justify-center rounded-full text-lg outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-11",
                         post.userReaction === Number(type) && "bg-muted",
                       )}
                       key={type}
@@ -251,6 +250,7 @@ export function PostCard({
                         onReact(post.id, post.userReaction === Number(type) ? null : (Number(type) as ReactionType));
                         setShowReactions(false);
                       }}
+                      type="button"
                     >
                       {emoji}
                     </button>
@@ -266,7 +266,7 @@ export function PostCard({
             size="sm"
             variant="ghost"
           >
-            <MessageCircleIcon className="h-4 w-4" />
+            <MessageCircleIcon />
             {post.commentCount}
           </Button>
           {onShare && (
@@ -277,27 +277,27 @@ export function PostCard({
               size="sm"
               variant="ghost"
             >
-              <Share2Icon className="h-4 w-4" />
+              <Share2Icon />
               {post.shareCount > 0 && post.shareCount}
             </Button>
           )}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="-mr-2 flex items-center gap-1">
           {post.viewCount > 0 && (
-            <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <EyeIcon className="h-3.5 w-3.5" />
+            <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+              <EyeIcon aria-hidden className="size-3.5" />
               {post.viewCount}
+              <span className="sr-only">views</span>
             </span>
           )}
           <Button
             aria-label="Bookmark"
             aria-pressed={post.isBookmarked}
-            className={cn(post.isBookmarked && "text-yellow-500")}
             onClick={() => onBookmark(post.id)}
-            size="sm"
+            size="icon-sm"
             variant="ghost"
           >
-            <BookmarkIcon className={cn("h-4 w-4", post.isBookmarked && "fill-current")} />
+            <BookmarkIcon className={cn(post.isBookmarked && "fill-current")} />
           </Button>
         </div>
       </CardFooter>
@@ -307,38 +307,35 @@ export function PostCard({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Report Post</DialogTitle>
-            <DialogDescription>
-              Please select a reason for reporting this post. Our team will review your report.
-            </DialogDescription>
+            <DialogDescription>Our team will review your report.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label>Reason for reporting</Label>
+          <FieldGroup>
+            <FieldSet>
+              <FieldLegend variant="label">Reason for Reporting</FieldLegend>
               <RadioGroup
                 onValueChange={(value) => setReportReason(Number(value) as ReportReason)}
                 value={reportReason?.toString() ?? ""}
               >
                 {Object.entries(ReportReasonLabels).map(([value, label]) => (
-                  <div className="flex items-center space-x-2" key={value}>
+                  <Field key={value} orientation="horizontal">
                     <RadioGroupItem id={`reason-${value}`} value={value} />
-                    <Label className="cursor-pointer font-normal" htmlFor={`reason-${value}`}>
+                    <FieldLabel className="font-normal" htmlFor={`reason-${value}`}>
                       {label}
-                    </Label>
-                  </div>
+                    </FieldLabel>
+                  </Field>
                 ))}
               </RadioGroup>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="report-description">Additional details (optional)</Label>
+            </FieldSet>
+            <Field>
+              <FieldLabel htmlFor="report-description">Additional Details (Optional)</FieldLabel>
               <Textarea
                 id="report-description"
                 onChange={(e) => setReportDescription(e.target.value)}
-                placeholder="Provide any additional context about why you're reporting this post..."
                 rows={3}
                 value={reportDescription}
               />
-            </div>
-          </div>
+            </Field>
+          </FieldGroup>
           <DialogFooter>
             <Button onClick={() => setReportDialogOpen(false)} variant="outline">
               Cancel
@@ -348,7 +345,7 @@ export function PostCard({
               onClick={handleSubmitReport}
               variant="destructive"
             >
-              {isSubmittingReport && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isSubmittingReport && <Spinner data-icon="inline-start" />}
               Submit Report
             </Button>
           </DialogFooter>

@@ -1,6 +1,7 @@
-import { type LucideIcon, PlusIcon } from "lucide-react";
+import { ImagesIcon, type LucideIcon, PlusIcon } from "lucide-react";
 
 import { Button } from "#/components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 
 interface EmptyStateProps {
   icon?: LucideIcon;
@@ -10,18 +11,24 @@ interface EmptyStateProps {
   onAction?: () => void;
 }
 
-export function EmptyState({ icon: Icon, title, description, actionLabel, onAction }: EmptyStateProps) {
+export function EmptyState({ icon: Icon = ImagesIcon, title, description, actionLabel, onAction }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center py-12">
-      {Icon && <Icon className="h-12 w-12 text-muted-foreground" />}
-      <p className="mt-4 text-muted-foreground">{title}</p>
-      {description && <p className="text-sm text-muted-foreground">{description}</p>}
+    <Empty className="border">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Icon />
+        </EmptyMedia>
+        <EmptyTitle>{title}</EmptyTitle>
+        {description && <EmptyDescription>{description}</EmptyDescription>}
+      </EmptyHeader>
       {actionLabel && onAction && (
-        <Button className="mt-4" onClick={onAction}>
-          <PlusIcon className="mr-2 h-4 w-4" />
-          {actionLabel}
-        </Button>
+        <EmptyContent>
+          <Button onClick={onAction}>
+            <PlusIcon data-icon="inline-start" />
+            {actionLabel}
+          </Button>
+        </EmptyContent>
       )}
-    </div>
+    </Empty>
   );
 }

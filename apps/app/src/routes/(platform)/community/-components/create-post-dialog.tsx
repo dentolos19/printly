@@ -1,4 +1,4 @@
-import { Loader2, PlusIcon, SparklesIcon, XIcon } from "lucide-react";
+import { ImagePlusIcon, SparklesIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -14,6 +14,7 @@ import {
 } from "#/components/ui/dialog";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { Spinner } from "#/components/ui/spinner";
 import { Switch } from "#/components/ui/switch";
 import { Textarea } from "#/components/ui/textarea";
 import { useServer } from "#/lib/providers/server";
@@ -141,45 +142,44 @@ export function CreatePostDialog({ open, onOpenChange, onPostCreated }: CreatePo
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Create Post</DialogTitle>
-          <DialogDescription>Share something with the community</DialogDescription>
+          <DialogDescription>Share a design with the community.</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="flex flex-col gap-5">
           {/* Photo upload */}
-          <div className="space-y-2">
-            <Label>Photo</Label>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="post-photo">Photo</Label>
             {preview ? (
               <div className="relative">
-                <img alt="Preview" className="aspect-square w-full rounded-lg object-cover" src={preview} />
+                <img alt="Preview" className="max-h-80 w-full rounded-lg bg-muted object-contain" src={preview} />
                 <Button
                   aria-label="Remove Photo"
                   className="absolute top-2 right-2"
                   onClick={handleClearPhoto}
                   size="icon"
-                  variant="destructive"
+                  variant="secondary"
                 >
-                  <XIcon className="h-4 w-4" />
+                  <XIcon />
                 </Button>
               </div>
             ) : (
-              <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/25 transition-colors hover:border-muted-foreground/50">
-                <PlusIcon className="h-10 w-10 text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">Click to upload</span>
-                <input accept="image/*" className="hidden" onChange={handleFileChange} type="file" />
+              <label className="flex h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-input text-sm text-muted-foreground transition-colors hover:bg-muted has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+                <ImagePlusIcon aria-hidden className="size-6" />
+                Choose a photo
+                <input accept="image/*" className="sr-only" id="post-photo" onChange={handleFileChange} type="file" />
               </label>
             )}
           </div>
 
           {/* Caption */}
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <Label>Caption</Label>
+              <Label htmlFor="post-caption">Caption</Label>
               {uploadedAssetId && (
                 <Button
-                  className="gap-1.5 text-xs"
                   disabled={generatingCaption}
                   onClick={handleGenerateCaption}
                   size="sm"
@@ -188,46 +188,41 @@ export function CreatePostDialog({ open, onOpenChange, onPostCreated }: CreatePo
                 >
                   {generatingCaption ? (
                     <>
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                      Generating...
+                      <Spinner data-icon="inline-start" />
+                      Generating…
                     </>
                   ) : (
                     <>
-                      <SparklesIcon className="h-3 w-3" />
+                      <SparklesIcon data-icon="inline-start" />
                       Generate with AI
                     </>
                   )}
                 </Button>
               )}
             </div>
-            <Textarea
-              onChange={(e) => setCaption(e.target.value)}
-              placeholder="Write a caption..."
-              rows={3}
-              value={caption}
-            />
+            <Textarea onChange={(e) => setCaption(e.target.value)} id="post-caption" rows={3} value={caption} />
           </div>
 
           {/* AI Prompt (optional) */}
           {uploadedAssetId && (
-            <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">AI Guidance (optional)</Label>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="post-guidance">AI Guidance (Optional)</Label>
               <Input
-                className="text-sm"
+                id="post-guidance"
                 onChange={(e) => setAiPrompt(e.target.value)}
-                placeholder="e.g., Make it fun and casual, or professional tone..."
+                placeholder="Fun and casual"
                 value={aiPrompt}
               />
-              <p className="text-xs text-muted-foreground">Give the AI hints about what kind of caption you want</p>
+              <p className="text-xs text-muted-foreground">Describe the tone you want for the caption.</p>
             </div>
           )}
 
           {/* Tags */}
-          <div className="space-y-2">
-            <Label>Tags</Label>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="post-tags">Tags</Label>
             <div className="flex gap-2">
               <Input
-                className="text-sm"
+                id="post-tags"
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === ",") {
@@ -235,10 +230,9 @@ export function CreatePostDialog({ open, onOpenChange, onPostCreated }: CreatePo
                     handleAddTag();
                   }
                 }}
-                placeholder="Add a tag..."
                 value={tagInput}
               />
-              <Button disabled={!tagInput.trim()} onClick={handleAddTag} size="sm" type="button" variant="outline">
+              <Button disabled={!tagInput.trim()} onClick={handleAddTag} type="button" variant="outline">
                 Add
               </Button>
             </div>
@@ -247,8 +241,13 @@ export function CreatePostDialog({ open, onOpenChange, onPostCreated }: CreatePo
                 {tags.map((tag) => (
                   <Badge className="gap-1" key={tag} variant="secondary">
                     #{tag}
-                    <button className="ml-0.5 hover:text-destructive" onClick={() => handleRemoveTag(tag)}>
-                      <XIcon className="h-3 w-3" />
+                    <button
+                      aria-label={`Remove ${tag}`}
+                      className="-mr-1 flex size-4 items-center justify-center rounded-full outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => handleRemoveTag(tag)}
+                      type="button"
+                    >
+                      <XIcon className="size-3" />
                     </button>
                   </Badge>
                 ))}
@@ -258,21 +257,21 @@ export function CreatePostDialog({ open, onOpenChange, onPostCreated }: CreatePo
           </div>
 
           {/* NSFW & Content Warning */}
-          <div className="space-y-3">
+          <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
+              <div className="flex flex-col gap-1">
                 <Label htmlFor="nsfw-toggle">Mark as NSFW</Label>
-                <p className="text-xs text-muted-foreground">Content will be blurred by default</p>
+                <p className="text-xs text-muted-foreground">The photo is blurred until people choose to see it.</p>
               </div>
               <Switch checked={isNsfw} id="nsfw-toggle" onCheckedChange={setIsNsfw} />
             </div>
             {isNsfw && (
-              <div className="space-y-1">
-                <Label className="text-xs">Content Warning (optional)</Label>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="post-warning">Content Warning (Optional)</Label>
                 <Input
-                  className="text-sm"
+                  id="post-warning"
                   onChange={(e) => setContentWarning(e.target.value)}
-                  placeholder="e.g., Contains graphic content"
+                  placeholder="Contains graphic content"
                   value={contentWarning}
                 />
               </div>
@@ -285,7 +284,7 @@ export function CreatePostDialog({ open, onOpenChange, onPostCreated }: CreatePo
             Cancel
           </Button>
           <Button disabled={submitting || !uploadedAssetId || !caption.trim()} onClick={handleSubmit}>
-            {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {submitting && <Spinner data-icon="inline-start" />}
             Post
           </Button>
         </DialogFooter>

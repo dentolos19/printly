@@ -1,27 +1,24 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  CheckCircle2,
-  Clock,
-  CreditCard,
-  ExternalLink,
-  Eye,
-  Loader2,
-  MessageSquare,
-  Package,
-  Paintbrush,
-  RefreshCcw,
-  RotateCcw,
-  ShoppingBag,
-  Truck,
-  XCircle,
-} from "lucide-react";
+import { CreditCard, Package, ShoppingBag } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { OrderItemRow } from "#/components/order-item-row";
 import { OrderProgressTracker } from "#/components/order-progress-tracker";
+import { OrderTotals, RefundSummary } from "#/components/order-summary";
+import { Page, PageHeader } from "#/components/page";
+import { RefundRequestDialog } from "#/components/refund-request-dialog";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent } from "#/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "#/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -30,13 +27,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog";
-import { Input } from "#/components/ui/input";
-import { Label } from "#/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import { Separator } from "#/components/ui/separator";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
+import { Spinner } from "#/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
-import { Textarea } from "#/components/ui/textarea";
 import { useServer } from "#/lib/providers/server";
 import {
   type OrderResponse,
@@ -45,41 +39,31 @@ import {
   OrderStatusLabels,
   type OrderSummaryResponse,
 } from "#/lib/server/order";
-import { ProductSizeLabels } from "#/lib/server/product";
-import {
-  getAvailableRefundReasons,
-  type RefundReason,
-  RefundReasonLabels,
-  type RefundResponse,
-  RefundStatus,
-  RefundStatusColors,
-  RefundStatusLabels,
-} from "#/lib/server/refund";
+import { canRequestRefund, type RefundResponse } from "#/lib/server/refund";
 
-const StatusIcons: Record<OrderStatus, React.ElementType<{ className?: string }>> = {
-  [OrderStatus.PendingPayment]: Clock,
-  [OrderStatus.Paid]: CreditCard,
-  [OrderStatus.Processing]: Package,
-  [OrderStatus.Shipped]: Truck,
-  [OrderStatus.Delivered]: CheckCircle2,
-  [OrderStatus.Cancelled]: XCircle,
-  [OrderStatus.RefundRequested]: RotateCcw,
-  [OrderStatus.RefundApproved]: RefreshCcw,
-  [OrderStatus.Refunded]: CheckCircle2,
+const ORDER_TABS = ["all", "active", "completed", "cancelled"] as const;
+
+type OrderTab = (typeof ORDER_TABS)[number];
+
+const FINISHED_STATUSES: Partial<Record<OrderStatus, OrderTab>> = {
+  [OrderStatus.Cancelled]: "cancelled",
+  [OrderStatus.Delivered]: "completed",
+  [OrderStatus.Refunded]: "completed",
 };
+
+function isInTab(order: OrderSummaryResponse, tab: OrderTab) {
+  return tab === "all" || (FINISHED_STATUSES[order.status] ?? "active") === tab;
+}
 
 function OrdersSkeleton() {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {[1, 2, 3, 4].map((i) => (
-        <Card key={i}>
-          <CardContent className="p-6">
-            <Skeleton className="mb-4 h-6 w-32" />
-            <Skeleton className="mb-2 h-4 w-24" />
-            <Skeleton className="h-10 w-full" />
-          </CardContent>
-        </Card>
-      ))}
+    <div aria-busy className="flex flex-col gap-6">
+      <Skeleton className="h-9 w-full max-w-md" />
+      <div className="grid gap-4 md:grid-cols-2">
+        {[1, 2, 3, 4].map((i) => (
+          <Skeleton className="h-44 rounded-xl" key={i} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -97,74 +81,47 @@ function OrderCard({
   onPay: () => void;
   isPaying: boolean;
 }) {
-  const StatusIcon = StatusIcons[order.status];
-  const canCancel = order.status === OrderStatus.PendingPayment;
-  const canPay = order.status === OrderStatus.PendingPayment;
+  const isAwaitingPayment = order.status === OrderStatus.PendingPayment;
 
   return (
-    <Card className="group transition-all hover:shadow-md">
-      <CardContent className="p-0">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b p-4">
-          <div className="flex items-center gap-3">
-            <div
-              className={`rounded-full p-2 ${order.status === OrderStatus.Cancelled ? "bg-red-100 dark:bg-red-900/50" : order.status === OrderStatus.Delivered ? "bg-green-100 dark:bg-green-900/50" : "bg-primary/10"}`}
-            >
-              <StatusIcon
-                className={`h-4 w-4 ${order.status === OrderStatus.Cancelled ? "text-red-600 dark:text-red-400" : order.status === OrderStatus.Delivered ? "text-green-600 dark:text-green-400" : "text-primary"}`}
-              />
-            </div>
-            <div>
-              <p className="font-semibold">Order #{order.id.slice(0, 8)}</p>
-              <p className="text-xs text-muted-foreground">
-                {new Date(order.createdAt).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}
-              </p>
-            </div>
-          </div>
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>Order #{order.id.slice(0, 8)}</h2>
+        </CardTitle>
+        <CardDescription>
+          {new Date(order.createdAt).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })}
+        </CardDescription>
+        <CardAction>
           <Badge className={OrderStatusColors[order.status]}>{OrderStatusLabels[order.status]}</Badge>
-        </div>
-
-        {/* Content */}
-        <div className="p-4">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground">
-                {order.itemCount} {order.itemCount === 1 ? "item" : "items"}
-              </p>
-              <p className="text-xl font-bold">${order.totalAmount.toFixed(2)}</p>
-            </div>
-          </div>
-
-          {/* Actions */}
-          <div className="flex flex-wrap gap-2">
-            <Button className="flex-1" onClick={onViewDetails} size="sm" variant="outline">
-              <Eye className="mr-2 h-4 w-4" />
-              View Details
-            </Button>
-            {canPay && (
-              <Button className="flex-1" disabled={isPaying} onClick={onPay} size="sm">
-                <CreditCard className="mr-2 h-4 w-4" />
-                {isPaying ? "Processing..." : "Pay Now"}
-              </Button>
-            )}
-            {canCancel && (
-              <Button
-                aria-label="Cancel Order"
-                className="text-destructive hover:text-destructive"
-                onClick={onCancel}
-                size="sm"
-                variant="ghost"
-              >
-                <XCircle className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
-        </div>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex items-baseline justify-between gap-4">
+        <span className="text-sm text-muted-foreground">
+          {order.itemCount} {order.itemCount === 1 ? "item" : "items"}
+        </span>
+        <span className="text-xl font-semibold tracking-tight tabular-nums">${order.totalAmount.toFixed(2)}</span>
       </CardContent>
+      <CardFooter className="mt-auto flex-wrap gap-2">
+        {isAwaitingPayment && (
+          <Button className="flex-1" disabled={isPaying} onClick={onPay}>
+            {isPaying ? <Spinner data-icon="inline-start" /> : <CreditCard data-icon="inline-start" />}
+            {isPaying ? "Processing…" : "Pay Now"}
+          </Button>
+        )}
+        <Button className="flex-1" onClick={onViewDetails} variant="outline">
+          View Details
+        </Button>
+        {isAwaitingPayment && (
+          <Button className="text-destructive hover:text-destructive" onClick={onCancel} variant="ghost">
+            Cancel
+          </Button>
+        )}
+      </CardFooter>
     </Card>
   );
 }
@@ -186,176 +143,66 @@ function OrderDetailsDialog({
   onRequestRefund?: () => void;
   isLoadingRefund?: boolean;
 }) {
-  const StatusIcon = order ? StatusIcons[order.status] : Package;
-
-  // Check if order is eligible for refund
-  const canRequestRefund =
-    order && [OrderStatus.Paid, OrderStatus.Shipped, OrderStatus.Delivered].includes(order.status) && !refund;
-
-  // Check if there's an active refund request
-  const hasActiveRefund =
-    refund &&
-    [RefundStatus.Requested, RefundStatus.UnderReview, RefundStatus.Approved, RefundStatus.Processing].includes(
-      refund.status,
-    );
-
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-8">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <p className="mt-2 text-muted-foreground">Loading order details...</p>
+          <div aria-busy className="flex flex-col gap-4">
+            <DialogHeader>
+              <DialogTitle>Loading Order…</DialogTitle>
+              <DialogDescription className="sr-only">The order's items and total are loading.</DialogDescription>
+            </DialogHeader>
+            <Skeleton className="h-16" />
+            <Skeleton className="h-20" />
+            <Skeleton className="h-20" />
           </div>
         ) : !order ? (
-          <div className="flex flex-col items-center justify-center py-8">
-            <p className="text-muted-foreground">Order details not available</p>
-          </div>
+          <DialogHeader>
+            <DialogTitle>Order Unavailable</DialogTitle>
+            <DialogDescription>Its details could not be loaded. Close this and try again.</DialogDescription>
+          </DialogHeader>
         ) : (
           <>
             <DialogHeader>
-              <div className="flex items-center gap-3">
-                <div
-                  className={`rounded-full p-2 ${order.status === OrderStatus.Cancelled ? "bg-red-100 dark:bg-red-900/50" : order.status === OrderStatus.Delivered ? "bg-green-100 dark:bg-green-900/50" : "bg-primary/10"}`}
-                >
-                  <StatusIcon
-                    className={`h-5 w-5 ${order.status === OrderStatus.Cancelled ? "text-red-600 dark:text-red-400" : order.status === OrderStatus.Delivered ? "text-green-600 dark:text-green-400" : "text-primary"}`}
-                  />
-                </div>
-                <div>
-                  <DialogTitle>Order #{order.id.slice(0, 8)}</DialogTitle>
-                  <DialogDescription>
-                    {new Date(order.createdAt).toLocaleDateString("en-US", {
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </DialogDescription>
-                </div>
-              </div>
+              <DialogTitle>Order #{order.id.slice(0, 8)}</DialogTitle>
+              <DialogDescription>
+                {new Date(order.createdAt).toLocaleDateString("en-US", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-4">
-              {/* Order Progress Tracker */}
+            <div className="flex flex-col gap-6">
               <OrderProgressTracker status={order.status} />
-
-              {/* Refund Status Section */}
-              {refund && (
-                <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-4 dark:border-yellow-800 dark:bg-yellow-950/50">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <RefreshCcw className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
-                      <span className="font-medium text-yellow-800 dark:text-yellow-300">Refund Request</span>
-                    </div>
-                    <Badge className={RefundStatusColors[refund.status]}>{RefundStatusLabels[refund.status]}</Badge>
-                  </div>
-                  <div className="mt-2 text-sm text-yellow-700 dark:text-yellow-400">
-                    <p>Amount: ${refund.requestedAmount.toFixed(2)}</p>
-                    <p>Reason: {RefundReasonLabels[refund.reason]}</p>
-                    {refund.approvedAmount && (
-                      <p className="font-medium">Approved Amount: ${refund.approvedAmount.toFixed(2)}</p>
-                    )}
-                    {refund.adminNotes && <p className="mt-1 italic">Admin: {refund.adminNotes}</p>}
-                  </div>
-                  {hasActiveRefund && refund.conversationId && (
-                    <Button asChild className="mt-2" size="sm" variant="outline">
-                      <Link search={{ conversation: refund.conversationId }} to="/messages">
-                        <MessageSquare className="mr-2 h-4 w-4" />
-                        Continue in Chat
-                      </Link>
-                    </Button>
-                  )}
-                </div>
-              )}
-
-              <div className="space-y-3">
-                <h4 className="font-medium">Order Items</h4>
-                {order.items.map((item) => (
-                  <div className="rounded-lg border p-3" key={item.id}>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-muted">
-                          <Package className="h-6 w-6 text-muted-foreground" />
-                        </div>
-                        <div>
-                          <p className="font-medium">{item.productName}</p>
-                          <p className="text-sm text-muted-foreground">
-                            {ProductSizeLabels[item.size as keyof typeof ProductSizeLabels]} • {item.color}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            Qty: {item.quantity} × ${item.unitPrice.toFixed(2)}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="font-semibold">${item.subtotal.toFixed(2)}</span>
-                    </div>
-                    {/* Imprint Info */}
-                    {item.imprintId && (
-                      <div className="mt-2 flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-2 py-1.5 dark:border-blue-800 dark:bg-blue-950/50">
-                        <Paintbrush className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                        <span className="flex-1 text-sm text-blue-700 dark:text-blue-300">
-                          Custom Design: {item.imprintName || "Unnamed"}
-                          {item.customizationPrice > 0 && (
-                            <span className="ml-1 text-blue-600 dark:text-blue-400">
-                              (+${item.customizationPrice.toFixed(2)})
-                            </span>
-                          )}
-                        </span>
-                        <Link
-                          className="text-xs text-blue-600 hover:underline dark:text-blue-400"
-                          onClick={(e) => e.stopPropagation()}
-                          params={{ id: item.imprintId }}
-                          to="/imprinter/$id"
-                        >
-                          <ExternalLink className="h-3 w-3" />
-                        </Link>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              <Separator />
-
-              <div className="space-y-2 rounded-lg bg-muted/50 p-3">
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Subtotal</span>
-                  <span>${order.totalAmount.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Shipping</span>
-                  <span className="text-green-600 dark:text-green-400">Free</span>
-                </div>
-                <Separator />
-                <div className="flex justify-between text-lg font-bold">
-                  <span>Total</span>
-                  <span>${order.totalAmount.toFixed(2)}</span>
-                </div>
-              </div>
+              {refund && <RefundSummary refund={refund} />}
+              <section className="flex flex-col gap-3">
+                <h3 className="font-medium">Items</h3>
+                <ul className="flex flex-col divide-y">
+                  {order.items.map((item) => (
+                    <OrderItemRow item={item} key={item.id} />
+                  ))}
+                </ul>
+              </section>
+              <OrderTotals order={order} />
             </div>
 
-            <DialogFooter className="flex-col gap-2 sm:flex-row">
-              <Button asChild className="w-full sm:w-auto" variant="default">
-                <Link params={{ id: order.id }} to="/orders/$id">
-                  <ExternalLink className="mr-2 h-4 w-4" />
-                  View Full Details
-                </Link>
+            <DialogFooter>
+              <Button onClick={() => onOpenChange(false)} variant="outline">
+                Close
               </Button>
-              {canRequestRefund && (
-                <Button
-                  className="w-full sm:w-auto"
-                  disabled={isLoadingRefund}
-                  onClick={onRequestRefund}
-                  variant="outline"
-                >
-                  <RefreshCcw className="mr-2 h-4 w-4" />
-                  {isLoadingRefund ? "Loading..." : "Request Refund"}
+              {canRequestRefund(order.status, refund ?? null) && (
+                <Button disabled={isLoadingRefund} onClick={onRequestRefund} variant="outline">
+                  {isLoadingRefund ? "Loading…" : "Request Refund"}
                 </Button>
               )}
-              <Button className="w-full sm:w-auto" onClick={() => onOpenChange(false)} variant="outline">
-                Close
+              <Button asChild>
+                <Link params={{ id: order.id }} to="/orders/$id">
+                  View Full Details
+                </Link>
               </Button>
             </DialogFooter>
           </>
@@ -394,139 +241,7 @@ function CancelConfirmDialog({
             Keep Order
           </Button>
           <Button disabled={isLoading} onClick={onConfirm} variant="destructive">
-            {isLoading ? "Cancelling..." : "Cancel Order"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function RefundRequestDialog({
-  order,
-  open,
-  onOpenChange,
-  onConfirm,
-  isLoading,
-}: {
-  order: OrderResponse | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onConfirm: (data: { requestedAmount: number; reason: RefundReason; customerNotes?: string }) => void;
-  isLoading: boolean;
-}) {
-  const [requestedAmount, setRequestedAmount] = useState<string>("");
-  const [reason, setReason] = useState<RefundReason | "">("");
-  const [customerNotes, setCustomerNotes] = useState<string>("");
-
-  // Reset form when dialog opens
-  useEffect(() => {
-    if (open && order) {
-      setRequestedAmount(order.totalAmount.toFixed(2));
-      setReason("");
-      setCustomerNotes("");
-    }
-  }, [open, order]);
-
-  if (!order) return null;
-
-  const handleSubmit = () => {
-    if (reason === "") {
-      toast.error("Please select a reason for your refund request");
-      return;
-    }
-
-    const amount = parseFloat(requestedAmount);
-    if (isNaN(amount) || amount <= 0) {
-      toast.error("Please enter a valid refund amount");
-      return;
-    }
-
-    if (amount > order.totalAmount) {
-      toast.error("Refund amount cannot exceed the order total");
-      return;
-    }
-
-    onConfirm({
-      requestedAmount: amount,
-      reason: reason as RefundReason,
-      customerNotes: customerNotes.trim() || undefined,
-    });
-  };
-
-  return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Request Refund</DialogTitle>
-          <DialogDescription>
-            Request a refund for order #{order.id.slice(0, 8)}. Our team will review your request.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="refund-amount">Refund Amount ($)</Label>
-            <Input
-              id="refund-amount"
-              max={order.totalAmount}
-              min="0.01"
-              onChange={(e) => setRequestedAmount(e.target.value)}
-              placeholder={`Max: $${order.totalAmount.toFixed(2)}`}
-              step="0.01"
-              type="number"
-              value={requestedAmount}
-            />
-            <p className="text-xs text-muted-foreground">Order total: ${order.totalAmount.toFixed(2)}</p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="refund-reason">Reason for Refund *</Label>
-            <Select onValueChange={(v) => setReason(parseInt(v) as RefundReason)} value={reason.toString()}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select a reason" />
-              </SelectTrigger>
-              <SelectContent>
-                {getAvailableRefundReasons(order.status).map((reasonValue) => (
-                  <SelectItem key={reasonValue} value={reasonValue.toString()}>
-                    {RefundReasonLabels[reasonValue]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="customer-notes">Additional Details (Optional)</Label>
-            <Textarea
-              id="customer-notes"
-              onChange={(e) => setCustomerNotes(e.target.value)}
-              placeholder="Please provide any additional details about your refund request..."
-              rows={3}
-              value={customerNotes}
-            />
-          </div>
-
-          <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-700 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300">
-            <div className="flex items-center gap-2">
-              <MessageSquare className="h-4 w-4" />
-              <p className="font-medium">What happens next?</p>
-            </div>
-            <ul className="mt-1 list-inside list-disc text-xs">
-              <li>A support chat will be created for this refund request</li>
-              <li>You can discuss the refund with our support team via chat</li>
-              <li>Our team will review your request within 1-2 business days</li>
-              <li>Once approved, the refund will be processed to your original payment method</li>
-            </ul>
-          </div>
-        </div>
-
-        <DialogFooter>
-          <Button disabled={isLoading} onClick={() => onOpenChange(false)} variant="outline">
-            Cancel
-          </Button>
-          <Button disabled={isLoading || reason === ""} onClick={handleSubmit}>
-            {isLoading ? "Submitting..." : "Submit Request"}
+            {isLoading ? "Cancelling…" : "Cancel Order"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -536,18 +251,22 @@ function RefundRequestDialog({
 
 function EmptyOrders() {
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <div className="mb-4 rounded-full bg-muted p-6">
-        <ShoppingBag className="h-12 w-12 text-muted-foreground" />
-      </div>
-      <h2 className="mb-2 text-2xl font-bold">No orders yet</h2>
-      <p className="mb-6 max-w-sm text-muted-foreground">
-        When you place an order, it will appear here. Start shopping to see your orders!
-      </p>
-      <Button asChild>
-        <a href="/#products">Browse Products</a>
-      </Button>
-    </div>
+    <Empty className="border">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <ShoppingBag />
+        </EmptyMedia>
+        <EmptyTitle>No Orders Yet</EmptyTitle>
+        <EmptyDescription>Orders you place are tracked here.</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button asChild>
+          <Link hash="products" to="/">
+            Browse Products
+          </Link>
+        </Button>
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -562,11 +281,10 @@ function OrdersPage() {
   const [isCancelling, setIsCancelling] = useState(false);
   const [isPaying, setIsPaying] = useState<string | null>(null);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeTab, setActiveTab] = useState<OrderTab>("all");
 
   // Refund state
   const [refundOpen, setRefundOpen] = useState(false);
-  const [isRequestingRefund, setIsRequestingRefund] = useState(false);
   const [selectedOrderRefund, setSelectedOrderRefund] = useState<RefundResponse | null>(null);
   const [isLoadingRefund, setIsLoadingRefund] = useState(false);
 
@@ -588,34 +306,16 @@ function OrdersPage() {
     fetchOrders();
   }, [server, fetchOrders]);
 
-  const filteredOrders = useMemo(() => {
-    switch (activeTab) {
-      case "active":
-        return orders.filter((o) =>
-          [OrderStatus.PendingPayment, OrderStatus.Paid, OrderStatus.Processing, OrderStatus.Shipped].includes(
-            o.status,
-          ),
-        );
-      case "completed":
-        return orders.filter((o) => o.status === OrderStatus.Delivered);
-      case "cancelled":
-        return orders.filter((o) => o.status === OrderStatus.Cancelled);
-      default:
-        return orders;
-    }
-  }, [orders, activeTab]);
-
-  const orderCounts = useMemo(
-    () => ({
+  const orderCounts = useMemo(() => {
+    const count = (tab: OrderTab) => orders.filter((order) => isInTab(order, tab)).length;
+    return {
+      active: count("active"),
       all: orders.length,
-      active: orders.filter((o) =>
-        [OrderStatus.PendingPayment, OrderStatus.Paid, OrderStatus.Processing, OrderStatus.Shipped].includes(o.status),
-      ).length,
-      completed: orders.filter((o) => o.status === OrderStatus.Delivered).length,
-      cancelled: orders.filter((o) => o.status === OrderStatus.Cancelled).length,
-    }),
-    [orders],
-  );
+      cancelled: count("cancelled"),
+      completed: count("completed"),
+    };
+  }, [orders]);
+  const filteredOrders = useMemo(() => orders.filter((order) => isInTab(order, activeTab)), [orders, activeTab]);
 
   const handleViewDetails = async (order: OrderSummaryResponse) => {
     setSelectedOrder(order);
@@ -627,8 +327,8 @@ function OrdersPage() {
       const details = await server.api.order.getMyOrder(order.id);
       setSelectedOrderDetails(details);
 
-      // Also try to fetch refund info if order is eligible
-      if ([OrderStatus.Paid, OrderStatus.Shipped, OrderStatus.Delivered].includes(order.status)) {
+      // Only orders that were paid can have a refund
+      if (![OrderStatus.PendingPayment, OrderStatus.Cancelled].includes(order.status)) {
         setIsLoadingRefund(true);
         try {
           const refund = await server.api.refund.getRefundByOrder(order.id);
@@ -658,51 +358,6 @@ function OrdersPage() {
 
   const handleRequestRefund = () => {
     setRefundOpen(true);
-  };
-
-  const handleRefundSubmit = async (data: {
-    requestedAmount: number;
-    reason: RefundReason;
-    customerNotes?: string;
-  }) => {
-    if (!selectedOrderDetails) return;
-
-    setIsRequestingRefund(true);
-    try {
-      const refund = await server.api.refund.createRefundRequest({
-        orderId: selectedOrderDetails.id,
-        requestedAmount: data.requestedAmount,
-        reason: data.reason,
-        customerNotes: data.customerNotes,
-      });
-
-      setSelectedOrderRefund(refund);
-      setRefundOpen(false);
-
-      // Re-fetch orders to update the status
-      fetchOrders();
-
-      toast.success("Refund request submitted", {
-        description: refund.conversationId
-          ? "A support chat has been created for your refund request."
-          : "Our team will review your request and get back to you soon.",
-        action: refund.conversationId
-          ? {
-              label: "Open Chat",
-              onClick: () => {
-                window.location.href = `/messages?conversation=${refund.conversationId}`;
-              },
-            }
-          : undefined,
-      });
-    } catch (error) {
-      console.error("Failed to submit refund request:", error);
-      toast.error("Failed to submit refund request", {
-        description: error instanceof Error ? error.message : "Please try again.",
-      });
-    } finally {
-      setIsRequestingRefund(false);
-    }
   };
 
   const handlePayOrder = async (order: OrderSummaryResponse) => {
@@ -741,53 +396,34 @@ function OrdersPage() {
   };
 
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">My Orders</h1>
-        <p className="text-muted-foreground">Track and manage all your orders</p>
-      </div>
+    <Page>
+      <PageHeader description="Pay for, track, and manage your orders." title="My Orders" />
 
       {loading ? (
         <OrdersSkeleton />
       ) : orders.length === 0 ? (
         <EmptyOrders />
       ) : (
-        <Tabs onValueChange={setActiveTab} value={activeTab}>
-          <TabsList className="mb-6 w-full sm:grid sm:grid-cols-4">
-            <TabsTrigger value="all">
-              All{" "}
-              <Badge className="ml-2" variant="secondary">
-                {orderCounts.all}
-              </Badge>
-            </TabsTrigger>
-            <TabsTrigger value="active">
-              Active{" "}
-              <Badge className="ml-2" variant="secondary">
-                {orderCounts.active}
-              </Badge>
-            </TabsTrigger>
-            <TabsTrigger value="completed">
-              Completed{" "}
-              <Badge className="ml-2" variant="secondary">
-                {orderCounts.completed}
-              </Badge>
-            </TabsTrigger>
-            <TabsTrigger value="cancelled">
-              Cancelled{" "}
-              <Badge className="ml-2" variant="secondary">
-                {orderCounts.cancelled}
-              </Badge>
-            </TabsTrigger>
+        <Tabs className="gap-4" onValueChange={(tab) => setActiveTab(tab as OrderTab)} value={activeTab}>
+          <TabsList className="w-full sm:w-fit">
+            {ORDER_TABS.map((tab) => (
+              <TabsTrigger className="px-2 capitalize sm:px-4" key={tab} value={tab}>
+                {tab}
+                <span className="text-muted-foreground tabular-nums">{orderCounts[tab]}</span>
+              </TabsTrigger>
+            ))}
           </TabsList>
 
           <TabsContent value={activeTab}>
             {filteredOrders.length === 0 ? (
-              <Card>
-                <CardContent className="flex flex-col items-center justify-center py-12">
-                  <Package className="mb-4 h-12 w-12 text-muted-foreground" />
-                  <p className="text-muted-foreground">No {activeTab === "all" ? "" : activeTab} orders found</p>
-                </CardContent>
-              </Card>
+              <Empty className="border">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <Package />
+                  </EmptyMedia>
+                  <EmptyTitle className="capitalize">No {activeTab} Orders</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
                 {filteredOrders.map((order) => (
@@ -824,14 +460,20 @@ function OrdersPage() {
         order={selectedOrder}
       />
 
-      <RefundRequestDialog
-        isLoading={isRequestingRefund}
-        onConfirm={handleRefundSubmit}
-        onOpenChange={setRefundOpen}
-        open={refundOpen}
-        order={selectedOrderDetails}
-      />
-    </div>
+      {selectedOrderDetails && (
+        <RefundRequestDialog
+          onOpenChange={setRefundOpen}
+          onRequested={(refund) => {
+            setSelectedOrderRefund(refund);
+            setSelectedOrderDetails({ ...selectedOrderDetails, status: OrderStatus.RefundRequested });
+            setRefundOpen(false);
+            void fetchOrders();
+          }}
+          open={refundOpen}
+          order={selectedOrderDetails}
+        />
+      )}
+    </Page>
   );
 }
 
