@@ -64,7 +64,10 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
 function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) {
   return (
     <TabsPrimitive.Content
-      className={cn("flex-1 text-sm outline-none", className)}
+      className={cn(
+        "flex-1 rounded-lg text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        className,
+      )}
       data-slot="tabs-content"
       {...props}
     />

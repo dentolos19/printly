@@ -27,6 +27,7 @@ export type UpdateProfileDto = {
   location?: string | null;
   website?: string | null;
   dateOfBirth?: string | null;
+  removeDateOfBirth?: boolean;
   isPrivate?: boolean;
 };
 

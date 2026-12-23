@@ -88,7 +88,7 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.52 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
@@ -111,7 +111,7 @@
   --destructive-foreground: oklch(1 0 0);
   --font-sans: Inter, sans-serif;
   --font-serif: Source Serif 4, serif;
-  --font-mono: "Fira Mono", monospace;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --shadow-color: oklch(0 0 0);
   --shadow-opacity: 0.1;
   --shadow-blur: 3px;
@@ -199,16 +199,42 @@
 
 /* Fingers need larger targets than a mouse */
 @media (pointer: coarse) {
-  [data-slot="button"]:not([data-size="xs"], [data-size="icon-xs"]),
+  :is([data-slot="button"], [data-slot$="-trigger"][data-size]):not([data-size="xs"], [data-size="icon-xs"]),
   [data-slot="input"],
+  input[data-slot="form-control"],
   [data-slot="select-trigger"],
-  [data-slot="tabs-list"] {
-    min-height: 2.5rem;
+  [data-slot="toggle-group-item"],
+  [data-slot="sidebar-menu-button"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-sub-trigger"],
+  [data-slot="select-item"] {
+    min-height: 2.75rem;
   }
 
-  [data-slot="button"][data-size^="icon"]:not([data-size="icon-xs"]) {
-    min-width: 2.5rem;
+  /* The list's padding surrounds its tabs, so it needs a little more for each tab to reach 2.75rem. */
+  [data-slot="tabs-list"] {
+    min-height: 3.125rem;
   }
+
+  :is([data-slot="button"], [data-slot$="-trigger"])[data-size^="icon"]:not([data-size="icon-xs"]) {
+    min-width: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* Headings that a link jumps to stay clear of the fixed header. */
+section[id] {
+  scroll-margin-top: 4rem;
 }
 
 /* The concept notice stays on screen, so everything as tall as the screen leaves room for it. */

@@ -273,3 +273,13 @@ export default function initRefundController(fetch: ServerFetch) {
     },
   };
 }
+
+/**
+ * Whether the server takes a refund request for an order. A rejected or failed one can be made again.
+ */
+export function canRequestRefund(orderStatus: OrderStatus, refund: Pick<RefundResponse, "status"> | null) {
+  return (
+    [OrderStatus.Paid, OrderStatus.Shipped, OrderStatus.Delivered].includes(orderStatus) &&
+    (!refund || [RefundStatus.Rejected, RefundStatus.Failed].includes(refund.status))
+  );
+}

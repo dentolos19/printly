@@ -4,6 +4,8 @@ import * as React from "react";
 import { cn } from "#/lib/utils";
 
 function Slider({
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledby,
   className,
   defaultValue,
   value,
@@ -40,6 +42,8 @@ function Slider({
       </SliderPrimitive.Track>
       {Array.from({ length: _values.length }, (_, index) => (
         <SliderPrimitive.Thumb
+          aria-label={ariaLabel}
+          aria-labelledby={ariaLabelledby}
           className="block size-4 shrink-0 rounded-full border border-primary bg-white shadow-sm ring-ring/50 transition-[color,box-shadow] select-none hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
           data-slot="slider-thumb"
           key={index}

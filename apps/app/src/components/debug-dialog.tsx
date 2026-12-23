@@ -122,7 +122,7 @@ export default function DebugDialog() {
                 size="sm"
                 variant="outline"
               >
-                <ShuffleIcon className="mr-2 size-4" />
+                <ShuffleIcon data-icon="inline-start" />
                 {isTogglingRole ? "Toggling Role..." : "Toggle User Role"}
               </Button>
 
@@ -133,7 +133,7 @@ export default function DebugDialog() {
                 size="sm"
                 variant="outline"
               >
-                <RefreshCwIcon className="mr-2 size-4" />
+                <RefreshCwIcon data-icon="inline-start" />
                 {isRefreshingToken ? "Refreshing..." : "Refresh Access Token"}
               </Button>
 

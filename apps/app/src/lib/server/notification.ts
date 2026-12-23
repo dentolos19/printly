@@ -16,38 +16,16 @@ export enum NotificationType {
   RefundApproved = 10,
   RefundRejected = 11,
   RefundCompleted = 12,
-}
-
-// Icons for each notification type
-export const NotificationTypeIcons: Record<NotificationType, string> = {
-  [NotificationType.ConversationCreated]: "🎫",
-  [NotificationType.ConversationAssigned]: "👤",
-  [NotificationType.ConversationStatusChanged]: "🔄",
-  [NotificationType.ConversationPriorityChanged]: "⚡",
-  [NotificationType.NewMessage]: "💬",
-  [NotificationType.ConversationClosed]: "✅",
-  [NotificationType.MentionedInMessage]: "📣",
-  [NotificationType.AdminJoinedConversation]: "👋",
-  [NotificationType.BroadcastSent]: "📢",
-  [NotificationType.RefundRequested]: "🔄",
-  [NotificationType.RefundApproved]: "✅",
-  [NotificationType.RefundRejected]: "❌",
-  [NotificationType.RefundCompleted]: "💰",
-};
-
-// Helper to get icon from type (handles both number and string types)
-export function getNotificationIcon(type: NotificationType | string | number): string {
-  // If it's a string (from backend JSON), parse the enum
-  if (typeof type === "string") {
-    const typeKey = type as keyof typeof NotificationType;
-    const enumValue = NotificationType[typeKey];
-    if (typeof enumValue === "number") {
-      return NotificationTypeIcons[enumValue] || "🔔";
-    }
-    return "🔔";
-  }
-  // If it's a number, use directly
-  return NotificationTypeIcons[type as NotificationType] || "🔔";
+  // Community notifications
+  NewFollower = 20,
+  PostLiked = 21,
+  PostCommented = 22,
+  CommentReplied = 23,
+  Mentioned = 24,
+  FollowRequested = 25,
+  FollowRequestApproved = 26,
+  CommentReacted = 27,
+  PostShared = 28,
 }
 
 // Real-time notification from SignalR (may have slightly different format)

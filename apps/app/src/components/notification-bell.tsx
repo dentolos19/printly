@@ -1,19 +1,20 @@
 import * as signalR from "@microsoft/signalr";
 import { useNavigate } from "@tanstack/react-router";
-import { Archive, Bell, CheckCheck, Trash2 } from "lucide-react";
+import { Bell, CheckCheck } from "lucide-react";
 import { type ComponentProps, useCallback, useEffect, useState } from "react";
 
+import { NotificationItem } from "#/components/notification-item";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "#/components/ui/dropdown-menu";
-import { ScrollArea } from "#/components/ui/scroll-area";
 import { API_URL } from "#/environment";
 import { useAuth } from "#/lib/providers/auth";
-import { getNotificationIcon, type RealTimeNotification } from "#/lib/server/notification";
+import type { RealTimeNotification } from "#/lib/server/notification";
+import { cn } from "#/lib/utils";
 
 interface Notification {
   id: string;
-  type: string;
+  type: number | string;
   title: string;
   message: string;
   conversationId?: string | null;
@@ -25,7 +26,7 @@ interface Notification {
   createdAt: string;
 }
 
-export function NotificationBell(props: ComponentProps<typeof Button>) {
+export function NotificationBell({ className, ...props }: ComponentProps<typeof Button>) {
   const { tokens, isInitialized } = useAuth();
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -239,27 +240,12 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
     };
   }, [isInitialized, tokens?.accessToken]);
 
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffMins < 1) return "Just now";
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString();
-  };
-
   return (
     <DropdownMenu onOpenChange={setIsOpen} open={isOpen}>
       <DropdownMenuTrigger asChild>
         <Button
           aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
-          className="relative"
+          className={cn("relative", className)}
           size="icon"
           variant="ghost"
           {...props}
@@ -267,96 +253,54 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
           <Bell className="size-5" />
           {unreadCount > 0 && (
             <Badge
-              className="absolute -top-1 -right-1 flex size-5 items-center justify-center p-0 text-xs"
-              variant="destructive"
+              aria-hidden
+              className="absolute -top-0.5 -right-0.5 h-4 min-w-4 bg-destructive px-1 text-[0.625rem] text-background tabular-nums dark:bg-destructive"
             >
               {unreadCount > 9 ? "9+" : unreadCount}
             </Badge>
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-[400px] p-0">
-        <div className="flex items-center justify-between border-b p-4">
-          <h3 className="font-semibold">Notifications</h3>
+      <DropdownMenuContent align="end" className="w-[min(25rem,calc(100vw-1rem))] p-0">
+        <div className="flex min-h-14 items-center justify-between gap-2 border-b px-4 py-2">
+          <h2 className="font-semibold">Notifications</h2>
           {unreadCount > 0 && (
-            <Button className="text-xs" onClick={markAllAsRead} size="sm" variant="ghost">
-              <CheckCheck className="mr-1 size-4" />
-              Mark all read
+            <Button onClick={markAllAsRead} size="sm" variant="ghost">
+              <CheckCheck data-icon="inline-start" />
+              Mark All Read
             </Button>
           )}
         </div>
 
-        <ScrollArea className="h-[400px]">
-          {notifications.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-              <Bell className="mb-2 size-12 opacity-50" />
-              <p className="text-sm">No notifications</p>
-            </div>
-          ) : (
-            <div className="divide-y">
-              {notifications.map((notification) => (
-                <div
-                  className={`cursor-pointer p-4 transition-colors hover:bg-accent ${
-                    !notification.isRead ? "bg-blue-50 dark:bg-blue-950" : ""
-                  }`}
-                  key={notification.id}
-                  onClick={() => handleNotificationClick(notification)}
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="flex-shrink-0 text-2xl">{getNotificationIcon(notification.type)}</div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-medium">{notification.title}</p>
-                        {!notification.isRead && <div className="mt-1 size-2 flex-shrink-0 rounded-full bg-blue-500" />}
-                      </div>
-                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{notification.message}</p>
-                      <div className="mt-2 flex items-center gap-2">
-                        <span className="text-xs text-muted-foreground">{formatTime(notification.createdAt)}</span>
-                      </div>
-                    </div>
-                    <div className="flex flex-shrink-0 gap-1">
-                      <Button
-                        aria-label="Archive"
-                        className="size-7"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          archiveNotification(notification.id);
-                        }}
-                        size="icon"
-                        variant="ghost"
-                      >
-                        <Archive className="size-3.5" />
-                      </Button>
-                      <Button
-                        aria-label="Delete"
-                        className="size-7"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteNotification(notification.id);
-                        }}
-                        size="icon"
-                        variant="ghost"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </ScrollArea>
+        {notifications.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 px-4 py-12 text-center text-sm text-muted-foreground">
+            <Bell aria-hidden className="size-6" />
+            <p>No notifications yet.</p>
+          </div>
+        ) : (
+          <ul className="max-h-[min(25rem,60dvh)] divide-y overflow-y-auto overscroll-contain">
+            {notifications.map((notification) => (
+              <NotificationItem
+                key={notification.id}
+                notification={notification}
+                onArchive={() => archiveNotification(notification.id)}
+                onDelete={() => deleteNotification(notification.id)}
+                onOpen={() => handleNotificationClick(notification)}
+              />
+            ))}
+          </ul>
+        )}
 
         <div className="border-t p-2">
           <Button
-            className="w-full text-sm"
+            className="w-full"
             onClick={() => {
               navigate({ to: "/notifications" });
               setIsOpen(false);
             }}
             variant="ghost"
           >
-            View all notifications
+            View All Notifications
           </Button>
         </div>
       </DropdownMenuContent>

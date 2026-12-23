@@ -40,6 +40,20 @@ export const OrderStatusColors: Record<OrderStatus, string> = {
   [OrderStatus.Refunded]: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300",
 };
 
+/** The statuses staff can move an order to. The server checks these again. */
+export const OrderStatusTransitions: Record<OrderStatus, OrderStatus[]> = {
+  [OrderStatus.PendingPayment]: [OrderStatus.Paid, OrderStatus.Cancelled],
+  [OrderStatus.Paid]: [OrderStatus.Processing, OrderStatus.Shipped, OrderStatus.Cancelled],
+  [OrderStatus.Processing]: [OrderStatus.Shipped, OrderStatus.Cancelled],
+  [OrderStatus.Shipped]: [OrderStatus.Delivered],
+  [OrderStatus.Delivered]: [],
+  [OrderStatus.Cancelled]: [],
+  // Only for orders whose refund request was withdrawn. An open request decides the status itself.
+  [OrderStatus.RefundRequested]: [OrderStatus.Paid, OrderStatus.Cancelled],
+  [OrderStatus.RefundApproved]: [],
+  [OrderStatus.Refunded]: [],
+};
+
 // Types
 export type OrderItemResponse = {
   id: string;

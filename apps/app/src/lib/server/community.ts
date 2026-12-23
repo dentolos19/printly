@@ -74,6 +74,12 @@ export const ReactionTypeEmojis: Record<ReactionType, string> = {
   [ReactionType.Wow]: "😮",
 };
 
+export const ReactionTypeLabels: Record<ReactionType, string> = {
+  [ReactionType.Like]: "Like",
+  [ReactionType.Love]: "Love",
+  [ReactionType.Wow]: "Wow",
+};
+
 export const ReportReasonLabels: Record<ReportReason, string> = {
   [ReportReason.Spam]: "Spam",
   [ReportReason.Harassment]: "Harassment",
@@ -415,12 +421,11 @@ export type MuteListResponse = {
 
 export type ProfileStatsResponse = {
   totalPosts: number;
-  totalViews: number;
-  totalReactions: number;
-  totalComments: number;
-  totalShares: number;
-  totalFollowers: number;
-  totalFollowing: number;
+  totalLikesReceived: number;
+  totalCommentsReceived: number;
+  totalSharesReceived: number;
+  followerCount: number;
+  followingCount: number;
 };
 
 // Admin Types
@@ -430,6 +435,9 @@ export type AdminOverviewStatsResponse = {
   totalComments: number;
   totalReactions: number;
   totalReports: number;
+  pendingReports: number;
+  postsToday: number;
+  newUsersToday: number;
   flaggedPosts: number;
   bannedUsers: number;
 };
@@ -437,16 +445,15 @@ export type AdminOverviewStatsResponse = {
 export type AdminTrendingTagResponse = {
   name: string;
   postCount: number;
-  recentPostCount: number;
 };
 
 export type AdminUserResponse = {
   id: string;
   userName: string;
-  email: string;
-  isBanned: boolean;
-  banReason: string | null;
+  followerCount: number;
   postCount: number;
+  reportCount: number;
+  isBanned: boolean;
   createdAt: string;
 };
 
@@ -616,6 +623,12 @@ export default function initCommunityController(fetch: ServerFetch) {
     // Delete a comment
     deleteComment: async (id: string): Promise<void> => {
       const response = await fetch(`/community/comments/${id}`, { method: "DELETE" });
+      if (!response.ok) throw await buildError(response, "Failed to delete comment");
+    },
+
+    // [Admin] Delete anyone's comment
+    deleteCommentAsAdmin: async (id: string): Promise<void> => {
+      const response = await fetch(`/community/admin/comments/${id}`, { method: "DELETE" });
       if (!response.ok) throw await buildError(response, "Failed to delete comment");
     },
 
@@ -804,12 +817,12 @@ export default function initCommunityController(fetch: ServerFetch) {
     getAdminUsers: async (query?: {
       page?: number;
       pageSize?: number;
-      searchTerm?: string;
+      search?: string;
     }): Promise<AdminUserListResponse> => {
       const params = new URLSearchParams();
       if (query?.page) params.append("page", String(query.page));
       if (query?.pageSize) params.append("pageSize", String(query.pageSize));
-      if (query?.searchTerm) params.append("searchTerm", query.searchTerm);
+      if (query?.search) params.append("search", query.search);
 
       const url = `/community/admin/users${params.toString() ? `?${params}` : ""}`;
       const response = await fetch(url, { method: "GET" });

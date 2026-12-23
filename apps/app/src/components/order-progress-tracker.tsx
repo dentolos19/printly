@@ -1,199 +1,98 @@
-import { CheckCircle2, Clock, CreditCard, Package, RotateCcw, Truck, XCircle } from "lucide-react";
+import { CheckIcon, CircleCheckIcon, CircleXIcon, type LucideIcon, RotateCcwIcon } from "lucide-react";
 
+import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { OrderStatus } from "#/lib/server/order";
 import { cn } from "#/lib/utils";
 
-interface OrderProgressTrackerProps {
-  status: OrderStatus;
-  className?: string;
-}
-
-const orderStages = [
-  {
-    status: OrderStatus.PendingPayment,
-    label: "Payment",
-    icon: Clock,
-    description: "Awaiting payment",
-  },
-  {
-    status: OrderStatus.Paid,
-    label: "Paid",
-    icon: CreditCard,
-    description: "Payment received",
-  },
-  {
-    status: OrderStatus.Processing,
-    label: "Processing",
-    icon: Package,
-    description: "Preparing order",
-  },
-  {
-    status: OrderStatus.Shipped,
-    label: "Shipped",
-    icon: Truck,
-    description: "On the way",
-  },
-  {
-    status: OrderStatus.Delivered,
-    label: "Delivered",
-    icon: CheckCircle2,
-    description: "Order complete",
-  },
+const stages = [
+  { description: "Awaiting payment", label: "Payment", status: OrderStatus.PendingPayment },
+  { description: "Payment received", label: "Paid", status: OrderStatus.Paid },
+  { description: "Preparing order", label: "Processing", status: OrderStatus.Processing },
+  { description: "On the way", label: "Shipped", status: OrderStatus.Shipped },
+  { description: "Order complete", label: "Delivered", status: OrderStatus.Delivered },
 ];
 
-export function OrderProgressTracker({ status, className }: OrderProgressTrackerProps) {
-  // Handle cancelled orders
-  if (status === OrderStatus.Cancelled) {
+/** Orders in these statuses have left the normal path, so a message replaces the steps. */
+const outcomes: Partial<Record<OrderStatus, { description: string; icon: LucideIcon; title: string }>> = {
+  [OrderStatus.Cancelled]: {
+    description: "This order has been cancelled.",
+    icon: CircleXIcon,
+    title: "Order Cancelled",
+  },
+  [OrderStatus.RefundRequested]: {
+    description: "Your refund request is being reviewed.",
+    icon: RotateCcwIcon,
+    title: "Refund Requested",
+  },
+  [OrderStatus.RefundApproved]: {
+    description: "Your refund has been approved and is being processed.",
+    icon: CircleCheckIcon,
+    title: "Refund Approved",
+  },
+  [OrderStatus.Refunded]: {
+    description: "This order has been refunded.",
+    icon: CircleCheckIcon,
+    title: "Refunded",
+  },
+};
+
+export function OrderProgressTracker({ className, status }: { className?: string; status: OrderStatus }) {
+  const outcome = outcomes[status];
+
+  if (outcome) {
     return (
-      <div
-        className={cn(
-          "rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-950/50",
-          className,
-        )}
-      >
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/50">
-            <XCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
-          </div>
-          <div>
-            <p className="font-medium text-red-800 dark:text-red-300">Order Cancelled</p>
-            <p className="text-sm text-red-600 dark:text-red-400">This order has been cancelled</p>
-          </div>
-        </div>
-      </div>
+      <Alert className={className} role="status">
+        <outcome.icon />
+        <AlertTitle>{outcome.title}</AlertTitle>
+        <AlertDescription>{outcome.description}</AlertDescription>
+      </Alert>
     );
   }
 
-  // Handle refund-related statuses
-  if (status === OrderStatus.RefundRequested) {
-    return (
-      <div
-        className={cn(
-          "rounded-lg border border-orange-200 bg-orange-50 p-4 dark:border-orange-800 dark:bg-orange-950/50",
-          className,
-        )}
-      >
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/50">
-            <RotateCcw className="h-5 w-5 text-orange-600 dark:text-orange-400" />
-          </div>
-          <div>
-            <p className="font-medium text-orange-800 dark:text-orange-300">Refund Requested</p>
-            <p className="text-sm text-orange-600 dark:text-orange-400">Your refund request is being reviewed</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (status === OrderStatus.RefundApproved) {
-    return (
-      <div
-        className={cn(
-          "rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/50",
-          className,
-        )}
-      >
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/50">
-            <CheckCircle2 className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-          </div>
-          <div>
-            <p className="font-medium text-amber-800 dark:text-amber-300">Refund Approved</p>
-            <p className="text-sm text-amber-600 dark:text-amber-400">
-              Your refund has been approved and is being processed
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (status === OrderStatus.Refunded) {
-    return (
-      <div
-        className={cn(
-          "rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50",
-          className,
-        )}
-      >
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800">
-            <CheckCircle2 className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-          </div>
-          <div>
-            <p className="font-medium text-gray-800 dark:text-gray-200">Refunded</p>
-            <p className="text-sm text-gray-600 dark:text-gray-400">This order has been refunded</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Get current stage index
-  const currentStageIndex = orderStages.findIndex((stage) => stage.status === status);
+  const current = stages.findIndex((stage) => stage.status === status);
 
   return (
-    <div className={cn("rounded-lg border bg-card p-4", className)}>
-      <h4 className="mb-4 text-sm font-medium text-muted-foreground">Order Progress</h4>
-
-      {/* Progress bar */}
-      <div className="relative mb-6">
-        <div className="absolute top-1/2 left-0 h-1 w-full -translate-y-1/2 rounded-full bg-muted" />
-        <div
-          className="absolute top-1/2 left-0 h-1 -translate-y-1/2 rounded-full bg-primary transition-all duration-500"
-          style={{
-            width: `${(currentStageIndex / (orderStages.length - 1)) * 100}%`,
-          }}
-        />
-
-        {/* Stage markers */}
-        <div className="relative flex justify-between">
-          {orderStages.map((stage, index) => {
-            const isCompleted = index < currentStageIndex;
-            const isCurrent = index === currentStageIndex;
-            const isPending = index > currentStageIndex;
-            const StageIcon = stage.icon;
-
-            return (
-              <div className="flex flex-col items-center" key={stage.status}>
-                <div
-                  className={cn(
-                    "flex h-8 w-8 items-center justify-center rounded-full border-2 transition-all duration-300",
-                    isCompleted && "border-primary bg-primary text-primary-foreground",
-                    isCurrent && "border-primary bg-primary text-primary-foreground ring-4 ring-primary/20",
-                    isPending && "border-muted-foreground/30 bg-background text-muted-foreground/50",
-                  )}
-                >
-                  {isCompleted ? <CheckCircle2 className="h-4 w-4" /> : <StageIcon className="h-4 w-4" />}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Stage labels */}
-      <div className="flex justify-between">
-        {orderStages.map((stage, index) => {
-          const isCompleted = index < currentStageIndex;
-          const isCurrent = index === currentStageIndex;
-
-          return (
-            <div className="flex flex-col items-center text-center" key={stage.status} style={{ width: "60px" }}>
+    <div className={cn("flex flex-col gap-3", className)}>
+      <ol aria-label="Order Progress" className="isolate grid grid-cols-5">
+        {stages.map((stage, index) => (
+          <li
+            aria-current={index === current ? "step" : undefined}
+            className="relative flex flex-col items-center gap-2 text-center"
+            key={stage.status}
+          >
+            {index > 0 && (
               <span
+                aria-hidden
                 className={cn(
-                  "text-xs font-medium transition-colors",
-                  isCompleted || isCurrent ? "text-foreground" : "text-muted-foreground/50",
+                  "absolute top-3 right-1/2 -z-10 h-0.5 w-full -translate-y-1/2",
+                  index <= current ? "bg-primary" : "bg-border",
                 )}
-              >
-                {stage.label}
-              </span>
-              {isCurrent && <span className="mt-0.5 text-[10px] text-muted-foreground">{stage.description}</span>}
-            </div>
-          );
-        })}
-      </div>
+              />
+            )}
+            <span
+              aria-hidden
+              className={cn(
+                "relative flex size-6 items-center justify-center rounded-full border-2",
+                index <= current ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card",
+                index === current && "ring-4 ring-primary/15",
+              )}
+            >
+              {index <= current && <CheckIcon className="size-3.5" strokeWidth={3} />}
+            </span>
+            <span
+              className={cn(
+                "text-xs sm:text-sm",
+                // The narrowest phones have no room for five names, so only the current one shows
+                index === current ? "font-semibold" : "max-[22rem]:sr-only",
+                index > current && "text-muted-foreground",
+              )}
+            >
+              {stage.label}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-center text-sm text-muted-foreground">{stages[current]?.description}</p>
     </div>
   );
 }
