@@ -36,6 +36,9 @@ public class RefundController(
         if (string.IsNullOrEmpty(userId))
             return Unauthorized();
 
+        await using var transaction = await Context.Database.BeginTransactionAsync();
+        await LockOrderAsync(request.OrderId);
+
         // Get the order with payment
         var order = await Context
             .Orders.Include(o => o.Items)
@@ -149,6 +152,7 @@ public class RefundController(
             Status = RefundStatus.Requested,
             RequestedAt = DateTime.UtcNow,
             ConversationId = conversation.Id,
+            PreviousOrderStatus = order.Status,
         };
 
         Context.Refunds.Add(refund);
@@ -157,12 +161,13 @@ public class RefundController(
         order.Status = OrderStatus.RefundRequested;
 
         await Context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         // Notify admins about the new refund request
         await _notificationService.NotifyAdminsAsync(
             NotificationType.ConversationCreated,
             "New Refund Request",
-            $"{currentUser.UserName ?? currentUser.Email} requested a refund for Order #{order.Id.ToString()[..8]} - ${request.RequestedAmount:F2}",
+            $"{currentUser.DisplayName ?? currentUser.Email} requested a refund for Order #{order.Id.ToString()[..8]} - ${request.RequestedAmount:F2}",
             conversation.Id,
             NotificationPriority.High
         );
@@ -240,10 +245,10 @@ public class RefundController(
         if (string.IsNullOrEmpty(userId))
             return Unauthorized();
 
-        var refund = await Context
-            .Refunds.Include(r => r.RequestedByUser)
-            .Include(r => r.ProcessedByUser)
-            .FirstOrDefaultAsync(r => r.Id == id);
+        await using var transaction = await Context.Database.BeginTransactionAsync();
+        await LockRefundOrderAsync(id);
+
+        var refund = await Context.Refunds.Include(r => r.Order).FirstOrDefaultAsync(r => r.Id == id);
 
         if (refund == null)
             return NotFound(new { message = "Refund not found" });
@@ -256,8 +261,10 @@ public class RefundController(
             return BadRequest(new { message = "Can only cancel refunds that are still in 'Requested' status" });
 
         // Remove the refund request
+        refund.Order.Status = refund.PreviousOrderStatus ?? OrderStatus.Paid;
         Context.Refunds.Remove(refund);
         await Context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return NoContent();
     }
@@ -290,9 +297,9 @@ public class RefundController(
                 r.PaymentId,
                 r.OrderId,
                 r.RequestedByUserId,
-                r.RequestedByUser.UserName ?? r.RequestedByUser.Email ?? "Unknown",
+                r.RequestedByUser.DisplayName ?? r.RequestedByUser.Email ?? "Unknown",
                 r.ProcessedByUserId,
-                r.ProcessedByUser != null ? r.ProcessedByUser.UserName ?? r.ProcessedByUser.Email : null,
+                r.ProcessedByUser != null ? r.ProcessedByUser.PublicName : null,
                 r.RequestedAmount,
                 r.ApprovedAmount,
                 (RefundReasonDto)r.Reason,
@@ -374,6 +381,9 @@ public class RefundController(
         if (string.IsNullOrEmpty(userId))
             return Unauthorized();
 
+        await using var transaction = await Context.Database.BeginTransactionAsync();
+        await LockRefundOrderAsync(id);
+
         var refund = await Context
             .Refunds.Include(r => r.RequestedByUser)
             .Include(r => r.ProcessedByUser)
@@ -406,6 +416,7 @@ public class RefundController(
         refund.Order.Status = OrderStatus.RefundApproved;
 
         await Context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         // Send notification to customer
         await _notificationService.CreateNotificationAsync(
@@ -444,6 +455,9 @@ public class RefundController(
         if (string.IsNullOrEmpty(userId))
             return Unauthorized();
 
+        await using var transaction = await Context.Database.BeginTransactionAsync();
+        await LockRefundOrderAsync(id);
+
         var refund = await Context
             .Refunds.Include(r => r.RequestedByUser)
             .Include(r => r.ProcessedByUser)
@@ -461,11 +475,11 @@ public class RefundController(
         refund.ProcessedByUserId = userId;
         refund.ProcessedAt = DateTime.UtcNow;
 
-        // Restore order status based on payment status (default to Paid)
-        // This could be improved to track the previous status
-        refund.Order.Status = OrderStatus.Paid;
+        // Older requests did not record the status they replaced
+        refund.Order.Status = refund.PreviousOrderStatus ?? OrderStatus.Paid;
 
         await Context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         // Send notification to customer
         await _notificationService.CreateNotificationAsync(
@@ -505,6 +519,9 @@ public class RefundController(
         if (string.IsNullOrEmpty(userId))
             return Unauthorized();
 
+        await using var transaction = await Context.Database.BeginTransactionAsync();
+        await LockRefundOrderAsync(id);
+
         var refund = await Context
             .Refunds.Include(r => r.RequestedByUser)
             .Include(r => r.ProcessedByUser)
@@ -527,6 +544,7 @@ public class RefundController(
         refund.ProcessedByUserId = userId;
         refund.Status = RefundStatus.Completed;
         await Context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         await _notificationService.CreateNotificationAsync(
             refund.RequestedByUserId,
@@ -582,6 +600,13 @@ public class RefundController(
         return Ok(MapToRefundResponse(refund));
     }
 
+    private Task LockRefundOrderAsync(Guid refundId) =>
+        Context.Database.ExecuteSqlAsync(
+            $"""
+            SELECT 1 FROM "Orders" WHERE "Id" = (SELECT "OrderId" FROM "Refunds" WHERE "Id" = {refundId}) FOR UPDATE
+            """
+        );
+
     /// <summary>
     /// Add a system message to a conversation (for refund status updates)
     /// </summary>
@@ -589,15 +614,26 @@ public class RefundController(
     {
         var conversation = await Context
             .Conversations.Include(c => c.Participants)
+                .ThenInclude(p => p.User)
             .FirstOrDefaultAsync(c => c.Id == conversationId);
 
         if (conversation == null)
             return;
 
-        // Find the first admin participant, or the customer if no admin
-        var participant = conversation.Participants.FirstOrDefault();
+        // The decision comes from staff, so the member of staff who made it sends the message
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var participant = conversation.Participants.FirstOrDefault(p => p.UserId == userId);
         if (participant == null)
-            return;
+        {
+            participant = new ConversationParticipant
+            {
+                ConversationId = conversationId,
+                UserId = userId,
+                User = (await Context.Users.FindAsync(userId))!,
+                Role = ConversationParticipantRole.Admin,
+            };
+            Context.ConversationParticipants.Add(participant);
+        }
 
         var message = new ConversationMessage
         {
@@ -609,23 +645,32 @@ public class RefundController(
 
         Context.ConversationMessages.Add(message);
         conversation.LastMessageAt = DateTime.UtcNow;
-        conversation.UnreadCount += 1;
 
         await Context.SaveChangesAsync();
 
         // Notify via SignalR
         await _hubContext
-            .Clients.Group($"conversation:{conversationId}")
+            .Clients.Group(ConversationHub.ConversationGroupName(conversationId))
             .SendAsync(
-                "ReceiveMessage",
-                new
-                {
-                    Id = message.Id,
-                    ConversationId = conversationId,
-                    Content = content,
-                    SenderName = "System",
-                    CreatedAt = DateTime.UtcNow,
-                }
+                "ConversationMessageReceived",
+                new ConversationHub.ConversationMessageResponse(
+                    message.Id,
+                    conversationId,
+                    participant.Id,
+                    participant.UserId,
+                    participant.User.PublicName,
+                    content,
+                    IsRead: false,
+                    ReadAt: null,
+                    IsEdited: false,
+                    EditedAt: null,
+                    IsDeleted: false,
+                    DeletedAt: null,
+                    message.CreatedAt,
+                    ReplyToMessageId: null,
+                    ReplyToContent: null,
+                    ReplyToSenderName: null
+                )
             );
     }
 
@@ -635,9 +680,9 @@ public class RefundController(
             refund.PaymentId,
             refund.OrderId,
             refund.RequestedByUserId,
-            refund.RequestedByUser?.UserName ?? refund.RequestedByUser?.Email ?? "Unknown",
+            refund.RequestedByUser?.DisplayName ?? refund.RequestedByUser?.Email ?? "Unknown",
             refund.ProcessedByUserId,
-            refund.ProcessedByUser?.UserName ?? refund.ProcessedByUser?.Email,
+            refund.ProcessedByUser?.PublicName,
             refund.RequestedAmount,
             refund.ApprovedAmount,
             (RefundReasonDto)refund.Reason,

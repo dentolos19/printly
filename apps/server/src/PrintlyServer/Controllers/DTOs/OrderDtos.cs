@@ -48,7 +48,10 @@ public record OrderItemResponse(
 /// DTO for creating an order with items
 /// </summary>
 public record CreateOrderDto(
-    [Required][MinLength(1, ErrorMessage = "Order must have at least one item")] List<CreateOrderItemDto> Items
+    [Required]
+    [MinLength(1, ErrorMessage = "Order must have at least one item")]
+    [MaxLength(100, ErrorMessage = "Order can have at most 100 items")]
+        List<CreateOrderItemDto> Items
 );
 
 /// <summary>
@@ -58,18 +61,21 @@ public record CreateOrderItemDto(
     [Required] Guid VariantId,
     Guid? RequestId,
     Guid? ImprintId,
-    [Required][Range(1, int.MaxValue, ErrorMessage = "Quantity must be at least 1")] int Quantity
+    [Required][Range(1, 1000, ErrorMessage = "Quantity must be between 1 and 1000")] int Quantity
 );
 
 /// <summary>
 /// DTO for admin to update order status
 /// </summary>
-public record UpdateOrderStatusDto([Required] OrderStatus Status);
+public record UpdateOrderStatusDto([Required][EnumDataType(typeof(OrderStatus))] OrderStatus Status);
 
 /// <summary>
 /// DTO for admin to update order details
 /// </summary>
-public record AdminUpdateOrderDto(OrderStatus? Status, decimal? TotalAmount);
+public record AdminUpdateOrderDto(
+    [EnumDataType(typeof(OrderStatus))] OrderStatus? Status,
+    [Range(0, 99_999_999)] decimal? TotalAmount
+);
 
 /// <summary>
 /// DTO for adding items to an existing order (admin only)
@@ -78,17 +84,17 @@ public record AddOrderItemDto(
     [Required] Guid VariantId,
     Guid? RequestId,
     Guid? ImprintId,
-    [Required][Range(1, int.MaxValue)] int Quantity,
-    [Required][Range(0.01, double.MaxValue)] decimal UnitPrice,
-    [Range(0, double.MaxValue)] decimal CustomizationPrice = 0
+    [Required][Range(1, 1000)] int Quantity,
+    [Required][Range(0.01, 99_999)] decimal UnitPrice,
+    [Range(0, 99_999)] decimal CustomizationPrice = 0
 );
 
 /// <summary>
 /// DTO for updating an order item (admin only)
 /// </summary>
 public record UpdateOrderItemDto(
-    [Range(1, int.MaxValue)] int? Quantity,
-    [Range(0.01, double.MaxValue)] decimal? UnitPrice,
+    [Range(1, 1000)] int? Quantity,
+    [Range(0.01, 99_999)] decimal? UnitPrice,
     Guid? RequestId,
     Guid? ImprintId
 );

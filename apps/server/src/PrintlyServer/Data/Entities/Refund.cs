@@ -78,6 +78,9 @@ public class Refund : BaseEntity
     [Required]
     public RefundStatus Status { get; set; } = RefundStatus.Requested;
 
+    // The order's status before the request, restored when the request is withdrawn or rejected
+    public OrderStatus? PreviousOrderStatus { get; set; }
+
     // Timestamps
     public DateTime RequestedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ProcessedAt { get; set; }

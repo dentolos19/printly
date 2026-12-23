@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using PrintlyServer.Data.Entities;
 
 namespace PrintlyServer.Controllers.Dtos;
@@ -37,11 +38,16 @@ public enum RefundReasonDto
 }
 
 // Request DTOs
-public record CreateRefundRequest(Guid OrderId, decimal RequestedAmount, RefundReasonDto Reason, string? CustomerNotes);
+public record CreateRefundRequest(
+    Guid OrderId,
+    decimal RequestedAmount,
+    [EnumDataType(typeof(RefundReasonDto))] RefundReasonDto Reason,
+    [StringLength(1000)] string? CustomerNotes
+);
 
-public record ApproveRefundRequest(decimal? ApprovedAmount, string? AdminNotes);
+public record ApproveRefundRequest(decimal? ApprovedAmount, [StringLength(1000)] string? AdminNotes);
 
-public record RejectRefundRequest(string? AdminNotes);
+public record RejectRefundRequest([StringLength(1000)] string? AdminNotes);
 
 // Response DTOs
 public record RefundResponse(

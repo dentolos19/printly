@@ -35,7 +35,7 @@ public class ConversationHub(
     private static readonly ConcurrentDictionary<string, ConcurrentDictionary<Guid, byte>> _connectionConversations =
         new();
 
-    private static string ConversationGroupName(Guid conversationId) => $"conversation-{conversationId}";
+    public static string ConversationGroupName(Guid conversationId) => $"conversation-{conversationId}";
 
     private const string StaffGroupName = "staff";
 

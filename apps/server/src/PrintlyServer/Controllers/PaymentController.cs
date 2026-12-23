@@ -26,6 +26,9 @@ public class PaymentController(DatabaseContext context, IConfiguration configura
         if (string.IsNullOrEmpty(userId))
             return Unauthorized();
 
+        await using var transaction = await Context.Database.BeginTransactionAsync();
+        await LockOrderAsync(request.OrderId);
+
         var order = await Context.Orders.FirstOrDefaultAsync(o => o.Id == request.OrderId && o.UserId == userId);
         if (order == null)
             return NotFound(new { message = "Order not found" });
@@ -55,6 +58,7 @@ public class PaymentController(DatabaseContext context, IConfiguration configura
         payment.Currency = "sgd";
         payment.Status = PaymentStatus.Pending;
         await Context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return Ok(new CheckoutResponse($"{_frontendUrl}/checkout/{payment.Id}"));
     }
@@ -76,15 +80,25 @@ public class PaymentController(DatabaseContext context, IConfiguration configura
         if (payment.Order.UserId != userId)
             return Forbid();
 
+        // Cancelling and refunding change the same rows, so read them again once no one else can
+        await using var transaction = await Context.Database.BeginTransactionAsync();
+        await LockOrderAsync(payment.OrderId);
+        await Context.Entry(payment).ReloadAsync();
+        await Context.Entry(payment.Order).ReloadAsync();
+
         if (payment.Status == PaymentStatus.Paid)
             return Ok(MapToPaymentResponse(payment));
 
         if (payment.Status != PaymentStatus.Pending || payment.Order.Status != OrderStatus.PendingPayment)
             return BadRequest(new { message = "Payment can no longer be completed" });
 
+        if (payment.Amount != payment.Order.TotalAmount)
+            return BadRequest(new { message = "The order total changed. Please start the checkout again." });
+
         payment.Status = PaymentStatus.Paid;
         payment.Order.Status = OrderStatus.Paid;
         await Context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return Ok(MapToPaymentResponse(payment));
     }
@@ -201,6 +215,13 @@ public class PaymentController(DatabaseContext context, IConfiguration configura
 
         if (payment.Status != PaymentStatus.Paid)
             return BadRequest(new { message = "Only paid payments can be refunded" });
+
+        if (
+            await Context.Refunds.AnyAsync(r =>
+                r.OrderId == payment.OrderId && r.Status != RefundStatus.Rejected && r.Status != RefundStatus.Failed
+            )
+        )
+            return BadRequest(new { message = "This order has a refund request. Process the request instead." });
 
         payment.Status = PaymentStatus.Refunded;
         payment.Order.Status = OrderStatus.Refunded;

@@ -23,7 +23,10 @@ public class OrderController(DatabaseContext context) : BaseController(context)
         if (string.IsNullOrEmpty(userId))
             return Unauthorized();
 
-        var orders = await Context.Orders.Where(o => o.UserId == userId).Include(o => o.Items).ToListAsync();
+        var orders = await Context
+            .Orders.Where(o => o.UserId == userId)
+            .Select(o => new { o.Status, o.TotalAmount })
+            .ToListAsync();
 
         var activeStatuses = new[]
         {
@@ -123,7 +126,8 @@ public class OrderController(DatabaseContext context) : BaseController(context)
             var orderItems = new List<OrderItem>();
             decimal totalAmount = 0;
 
-            foreach (var item in dto.Items)
+            // The same order for everyone, so two orders for the same variants cannot block each other
+            foreach (var item in dto.Items.OrderBy(i => i.VariantId))
             {
                 // Validate variant exists and get product info
                 var variant = await Context
@@ -156,7 +160,15 @@ public class OrderController(DatabaseContext context) : BaseController(context)
                     return Conflict(new { message = $"No inventory record for variant {item.VariantId}" });
                 }
 
-                if (variant.Inventory.Quantity < item.Quantity)
+                // Checks and deducts in one statement, so two buyers cannot take the same stock
+                var deducted = await Context
+                    .Inventories.Where(i => i.VariantId == item.VariantId && i.Quantity >= item.Quantity)
+                    .ExecuteUpdateAsync(set =>
+                        set.SetProperty(i => i.Quantity, i => i.Quantity - item.Quantity)
+                            .SetProperty(i => i.UpdatedAt, DateTime.UtcNow)
+                    );
+
+                if (deducted == 0)
                 {
                     await transaction.RollbackAsync();
                     return Conflict(
@@ -198,9 +210,6 @@ public class OrderController(DatabaseContext context) : BaseController(context)
                 // Calculate total price including customization
                 decimal itemTotalPrice = unitPrice + customizationPrice;
                 decimal subtotal = itemTotalPrice * item.Quantity;
-
-                // Deduct stock
-                variant.Inventory.Quantity -= item.Quantity;
 
                 // Create order item
                 var orderItem = new OrderItem
@@ -263,11 +272,11 @@ public class OrderController(DatabaseContext context) : BaseController(context)
 
         try
         {
+            await LockOrderAsync(id);
+
             var order = await Context
                 .Orders.Include(o => o.User)
                 .Include(o => o.Items)
-                    .ThenInclude(i => i.Variant)
-                        .ThenInclude(v => v.Inventory)
                 .FirstOrDefaultAsync(o => o.Id == id && o.UserId == userId);
 
             if (order == null)
@@ -282,14 +291,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
                 return BadRequest(new { message = "Only pending payment orders can be cancelled by the user" });
             }
 
-            // Restore inventory
-            foreach (var item in order.Items)
-            {
-                if (item.Variant.Inventory != null)
-                {
-                    item.Variant.Inventory.Quantity += item.Quantity;
-                }
-            }
+            await RestockAsync(order);
 
             order.Status = OrderStatus.Cancelled;
             await Context.SaveChangesAsync();
@@ -314,35 +316,6 @@ public class OrderController(DatabaseContext context) : BaseController(context)
         }
     }
 
-    /// <summary>
-    /// Pay for an order (user can only pay for their own PendingPayment orders)
-    /// </summary>
-    [HttpPost("my/{id:guid}/pay")]
-    public async Task<ActionResult<OrderResponse>> PayMyOrder(Guid id)
-    {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrEmpty(userId))
-            return Unauthorized();
-
-        var order = await Context
-            .Orders.Include(o => o.User)
-            .Include(o => o.Items)
-                .ThenInclude(i => i.Variant)
-                    .ThenInclude(v => v.Product)
-            .FirstOrDefaultAsync(o => o.Id == id && o.UserId == userId);
-
-        if (order == null)
-            return NotFound(new { message = "Order not found" });
-
-        if (order.Status != OrderStatus.PendingPayment)
-            return BadRequest(new { message = "Only pending payment orders can be paid" });
-
-        order.Status = OrderStatus.Paid;
-        await Context.SaveChangesAsync();
-
-        return Ok(MapToOrderResponse(order));
-    }
-
     // ==================== Admin Endpoints ====================
 
     /// <summary>
@@ -352,7 +325,14 @@ public class OrderController(DatabaseContext context) : BaseController(context)
     [Authorize(Roles = Roles.Admin)]
     public async Task<ActionResult<AdminOrderStatsResponse>> GetAdminOrderStats()
     {
-        var orders = await Context.Orders.ToListAsync();
+        var orders = await Context
+            .Orders.Select(o => new
+            {
+                o.Status,
+                o.TotalAmount,
+                o.CreatedAt,
+            })
+            .ToListAsync();
 
         // Calculate stats
         var totalOrders = orders.Count;
@@ -479,11 +459,11 @@ public class OrderController(DatabaseContext context) : BaseController(context)
 
         try
         {
+            await LockOrderAsync(id);
+
             var order = await Context
                 .Orders.Include(o => o.User)
                 .Include(o => o.Items)
-                    .ThenInclude(i => i.Variant)
-                        .ThenInclude(v => v.Inventory)
                 .FirstOrDefaultAsync(o => o.Id == id);
 
             if (order == null)
@@ -493,7 +473,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
             }
 
             // Validate status transition
-            var validationResult = ValidateStatusTransition(order.Status, dto.Status);
+            var validationResult = await ValidateStatusTransitionAsync(order, dto.Status);
             if (validationResult != null)
             {
                 await transaction.RollbackAsync();
@@ -503,13 +483,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
             // If cancelling, restore inventory
             if (dto.Status == OrderStatus.Cancelled && order.Status != OrderStatus.Cancelled)
             {
-                foreach (var item in order.Items)
-                {
-                    if (item.Variant.Inventory != null)
-                    {
-                        item.Variant.Inventory.Quantity += item.Quantity;
-                    }
-                }
+                await RestockAsync(order);
             }
 
             order.Status = dto.Status;
@@ -546,11 +520,11 @@ public class OrderController(DatabaseContext context) : BaseController(context)
 
         try
         {
+            await LockOrderAsync(id);
+
             var order = await Context
                 .Orders.Include(o => o.User)
                 .Include(o => o.Items)
-                    .ThenInclude(i => i.Variant)
-                        .ThenInclude(v => v.Inventory)
                 .FirstOrDefaultAsync(o => o.Id == id);
 
             if (order == null)
@@ -567,7 +541,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
 
             if (dto.Status.HasValue)
             {
-                var validationResult = ValidateStatusTransition(order.Status, dto.Status.Value);
+                var validationResult = await ValidateStatusTransitionAsync(order, dto.Status.Value);
                 if (validationResult != null)
                 {
                     await transaction.RollbackAsync();
@@ -577,13 +551,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
                 // If cancelling, restore inventory
                 if (dto.Status.Value == OrderStatus.Cancelled)
                 {
-                    foreach (var item in order.Items)
-                    {
-                        if (item.Variant.Inventory != null)
-                        {
-                            item.Variant.Inventory.Quantity += item.Quantity;
-                        }
-                    }
+                    await RestockAsync(order);
                 }
 
                 order.Status = dto.Status.Value;
@@ -615,7 +583,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
     }
 
     /// <summary>
-    /// Delete an order (admin only, soft delete by setting status to Cancelled)
+    /// Delete an unpaid order (admin only)
     /// </summary>
     [HttpDelete("{id:guid}")]
     [Authorize(Roles = Roles.Admin)]
@@ -625,10 +593,10 @@ public class OrderController(DatabaseContext context) : BaseController(context)
 
         try
         {
+            await LockOrderAsync(id);
+
             var order = await Context
                 .Orders.Include(o => o.Items)
-                    .ThenInclude(i => i.Variant)
-                        .ThenInclude(v => v.Inventory)
                 .FirstOrDefaultAsync(o => o.Id == id);
 
             if (order == null)
@@ -637,16 +605,17 @@ public class OrderController(DatabaseContext context) : BaseController(context)
                 return NotFound(new { message = "Order not found" });
             }
 
+            // Payments and refunds are records that outlive the order's usefulness
+            if (await Context.Payments.AnyAsync(p => p.OrderId == id))
+            {
+                await transaction.RollbackAsync();
+                return Conflict(new { message = "Orders with a payment cannot be deleted. Cancel the order instead." });
+            }
+
             // Restore inventory if not already cancelled
             if (order.Status != OrderStatus.Cancelled)
             {
-                foreach (var item in order.Items)
-                {
-                    if (item.Variant.Inventory != null)
-                    {
-                        item.Variant.Inventory.Quantity += item.Quantity;
-                    }
-                }
+                await RestockAsync(order);
             }
 
             // Hard delete the order and its items
@@ -665,8 +634,36 @@ public class OrderController(DatabaseContext context) : BaseController(context)
 
     // ==================== Helper Methods ====================
 
-    private static string? ValidateStatusTransition(OrderStatus currentStatus, OrderStatus newStatus)
+    private async Task RestockAsync(Order order)
     {
+        foreach (var item in order.Items.OrderBy(i => i.VariantId))
+        {
+            await Context
+                .Inventories.Where(i => i.VariantId == item.VariantId)
+                .ExecuteUpdateAsync(set =>
+                    set.SetProperty(i => i.Quantity, i => i.Quantity + item.Quantity)
+                        .SetProperty(i => i.UpdatedAt, DateTime.UtcNow)
+                );
+        }
+    }
+
+    private async Task<string?> ValidateStatusTransitionAsync(Order order, OrderStatus newStatus)
+    {
+        var currentStatus = order.Status;
+
+        // Refunds move the order themselves. Orders whose request was withdrawn before that restored the status are
+        // still marked as requested, so staff can put those back.
+        if (currentStatus is OrderStatus.RefundRequested or OrderStatus.RefundApproved or OrderStatus.Refunded)
+        {
+            var hasRefund = await Context.Refunds.AnyAsync(r => r.OrderId == order.Id);
+            if (hasRefund || currentStatus != OrderStatus.RefundRequested)
+                return "The refund decides the status of this order";
+
+            if (newStatus is OrderStatus.Paid or OrderStatus.Delivered)
+                return null;
+            currentStatus = OrderStatus.Paid;
+        }
+
         // Cancelled is terminal - cannot transition from cancelled
         if (currentStatus == OrderStatus.Cancelled)
             return "Cannot change status of a cancelled order";
@@ -674,10 +671,6 @@ public class OrderController(DatabaseContext context) : BaseController(context)
         // Delivered is terminal - cannot transition from delivered
         if (currentStatus == OrderStatus.Delivered)
             return "Cannot change status of a delivered order";
-
-        // Allow cancellation from any non-terminal state
-        if (newStatus == OrderStatus.Cancelled)
-            return null;
 
         // Define valid forward transitions
         var validTransitions = new Dictionary<OrderStatus, OrderStatus[]>
