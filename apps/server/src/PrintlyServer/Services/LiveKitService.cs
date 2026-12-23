@@ -9,17 +9,14 @@ public interface ILiveKitService
 
 public class LiveKitService : ILiveKitService
 {
-    private readonly string _apiKey;
-    private readonly string _apiSecret;
+    private readonly string? _apiKey;
+    private readonly string? _apiSecret;
     private readonly ILogger<LiveKitService> _logger;
 
     public LiveKitService(IConfiguration configuration, ILogger<LiveKitService> logger)
     {
-        _apiKey =
-            configuration["LIVEKIT_API_KEY"] ?? throw new InvalidOperationException("LIVEKIT_API_KEY not configured");
-        _apiSecret =
-            configuration["LIVEKIT_API_SECRET"]
-            ?? throw new InvalidOperationException("LIVEKIT_API_SECRET not configured");
+        _apiKey = configuration["LIVEKIT_API_KEY"];
+        _apiSecret = configuration["LIVEKIT_API_SECRET"];
         _logger = logger;
     }
 

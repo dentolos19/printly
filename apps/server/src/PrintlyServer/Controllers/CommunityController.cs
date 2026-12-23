@@ -1868,16 +1868,18 @@ public class CommunityController(
     public async Task<ActionResult<List<TagSummaryResponse>>> GetPopularTags([FromQuery] int limit = 20)
     {
         var tags = await Context
-            .Tags.Select(t => new TagSummaryResponse(
+            .Tags.Select(t => new
+            {
                 t.Name,
-                t.PostTags.Count(p =>
+                PostCount = t.PostTags.Count(p =>
                     p.Post.Visibility == PostVisibility.Visible
                     && p.Post.PostStatus == PostStatus.Published
                     && !p.Post.Author.IsPrivate
-                )
-            ))
+                ),
+            })
             .OrderByDescending(t => t.PostCount)
             .Take(Math.Clamp(limit, 1, 100))
+            .Select(t => new TagSummaryResponse(t.Name, t.PostCount))
             .ToListAsync();
 
         return Ok(tags);
@@ -2630,16 +2632,18 @@ public class CommunityController(
     public async Task<ActionResult<List<TagSummaryResponse>>> GetAdminTrendingTags([FromQuery] int limit = 20)
     {
         var tags = await Context
-            .Tags.Select(t => new TagSummaryResponse(
+            .Tags.Select(t => new
+            {
                 t.Name,
-                t.PostTags.Count(p =>
+                PostCount = t.PostTags.Count(p =>
                     p.Post.Visibility == PostVisibility.Visible
                     && p.Post.PostStatus == PostStatus.Published
                     && !p.Post.Author.IsPrivate
-                )
-            ))
+                ),
+            })
             .OrderByDescending(t => t.PostCount)
             .Take(Math.Clamp(limit, 1, 100))
+            .Select(t => new TagSummaryResponse(t.Name, t.PostCount))
             .ToListAsync();
 
         return Ok(tags);

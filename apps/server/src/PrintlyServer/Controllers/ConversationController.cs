@@ -676,6 +676,10 @@ public class ConversationController(
         if (string.IsNullOrEmpty(callLog.LiveKitRoomName))
             return BadRequest("Call room not initialized");
 
+        var wsUrl = configuration["LIVEKIT_URL"];
+        if (string.IsNullOrEmpty(wsUrl))
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "Calls are not available." });
+
         var user = await Context.Users.FindAsync(currentUserId);
         var userName = user?.PublicName ?? "Unknown";
 
@@ -684,8 +688,6 @@ public class ConversationController(
             participantName: userName,
             roomName: callLog.LiveKitRoomName
         );
-
-        var wsUrl = configuration["LIVEKIT_URL"] ?? throw new InvalidOperationException("LIVEKIT_URL not configured");
 
         return Ok(new CallTokenResponse(token, callLog.LiveKitRoomName, wsUrl));
     }

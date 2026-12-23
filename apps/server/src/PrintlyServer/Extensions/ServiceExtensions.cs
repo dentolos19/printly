@@ -96,14 +96,14 @@ public static class ServiceExtensions
     {
         // Load environment variables
         var secretKey = Environment.GetEnvironmentVariable("SECRET_KEY");
-        var googleClientId = Environment.GetEnvironmentVariable("GOOGLE_CLIENT_ID")!;
-        var googleClientSecret = Environment.GetEnvironmentVariable("GOOGLE_CLIENT_SECRET")!;
+        var googleClientId = Environment.GetEnvironmentVariable("GOOGLE_CLIENT_ID");
+        var googleClientSecret = Environment.GetEnvironmentVariable("GOOGLE_CLIENT_SECRET");
 
         // Without a key, anyone could sign a token for any user
         if (string.IsNullOrWhiteSpace(secretKey) && !environment.IsDevelopment())
             throw new InvalidOperationException("SECRET_KEY is required.");
 
-        services
+        var authentication = services
             .AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -111,15 +111,6 @@ public static class ServiceExtensions
                 options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
             })
             .AddCookie()
-            .AddGoogle(options =>
-            {
-                options.ClientId = googleClientId;
-                options.ClientSecret = googleClientSecret;
-                options.SignInScheme = IdentityConstants.ExternalScheme;
-                options.CallbackPath = "/auth/google/callback";
-                options.CorrelationCookie.SameSite = SameSiteMode.Lax;
-                options.ClaimActions.MapJsonKey(AuthController.GoogleEmailVerifiedClaim, "email_verified");
-            })
             .AddJwtBearer(options =>
             {
                 // CRITICAL: Disable claim type mapping so "sub" stays as "sub"
@@ -153,6 +144,20 @@ public static class ServiceExtensions
                     OnTokenValidated = ApplyCurrentUserAsync,
                 };
             });
+
+        // Google rejects every request when its credentials are missing, so local development runs without it
+        if (!string.IsNullOrEmpty(googleClientId) && !string.IsNullOrEmpty(googleClientSecret))
+        {
+            authentication.AddGoogle(options =>
+            {
+                options.ClientId = googleClientId;
+                options.ClientSecret = googleClientSecret;
+                options.SignInScheme = IdentityConstants.ExternalScheme;
+                options.CallbackPath = "/auth/google/callback";
+                options.CorrelationCookie.SameSite = SameSiteMode.Lax;
+                options.ClaimActions.MapJsonKey(AuthController.GoogleEmailVerifiedClaim, "email_verified");
+            });
+        }
 
         services
             .AddAuthorizationBuilder()

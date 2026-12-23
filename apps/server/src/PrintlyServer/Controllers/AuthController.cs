@@ -81,10 +81,17 @@ public class AuthController(
 
     [HttpGet]
     [Route("google")]
-    public IActionResult LoginGoogle([FromQuery] string returnUrl)
+    public async Task<IActionResult> LoginGoogle(
+        [FromQuery] string returnUrl,
+        [FromServices] IAuthenticationSchemeProvider schemes
+    )
     {
         if (!IsAppUrl(returnUrl))
             return BadRequest();
+
+        // Without Google credentials, the app shows that the sign-in failed
+        if (await schemes.GetSchemeAsync(GoogleDefaults.AuthenticationScheme) == null)
+            return Redirect(returnUrl);
 
         var url = Url.Action(nameof(LoginGoogleSuccess), "Auth", new { returnUrl }, HttpContext.Request.Scheme);
         var properties = new AuthenticationProperties { RedirectUri = url };

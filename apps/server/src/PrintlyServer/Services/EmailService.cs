@@ -10,24 +10,31 @@ public interface IEmailService
 
 public class EmailService : IEmailService
 {
-    private readonly IResend _resend;
+    private readonly IResend? _resend;
     private readonly ILogger<EmailService> _logger;
     private readonly string _fromEmail;
     private readonly string _appUrl;
 
     public EmailService(IConfiguration configuration, ILogger<EmailService> logger)
     {
-        var apiKey =
-            configuration["RESEND_API_KEY"] ?? throw new InvalidOperationException("RESEND_API_KEY not configured");
+        var apiKey = configuration["RESEND_API_KEY"];
 
         _fromEmail = "apps@dennise.me";
         _appUrl = (configuration["APP_URL"] ?? "http://localhost:3000").TrimEnd('/');
-        _resend = ResendClient.Create(new ResendClientOptions { ApiToken = apiKey });
+        _resend = string.IsNullOrEmpty(apiKey)
+            ? null
+            : ResendClient.Create(new ResendClientOptions { ApiToken = apiKey });
         _logger = logger;
     }
 
     public async Task SendUnreadDigestAsync(string toEmail, string userName, int unreadCount)
     {
+        if (_resend == null)
+        {
+            _logger.LogWarning("[EmailService] RESEND_API_KEY is not set, so no email was sent");
+            return;
+        }
+
         try
         {
             var message = new EmailMessage

@@ -160,6 +160,29 @@ public class CommunityTests(ServerFixture server)
     }
 
     [Fact]
+    public async Task TagsAreListedByUse()
+    {
+        var author = await server.SignUp();
+        var tag = $"tag{Guid.NewGuid():N}"[..20];
+        for (var i = 0; i < 2; i++)
+        {
+            var created = await author.Client.PostAsJsonAsync(
+                "community/posts",
+                new { caption = "Tagged", photoId = (await Photo(author)).Id, tags = new[] { tag } },
+                Cancel
+            );
+            Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync(Cancel));
+        }
+
+        var admin = await server.SignUpAdmin();
+        foreach (var path in new[] { "community/tags/popular", "community/admin/stats/trending-tags" })
+        {
+            var tags = await admin.Client.GetFromJsonAsync<JsonElement>($"{path}?limit=100", Cancel);
+            Assert.Contains(tags.EnumerateArray(), t => t.GetProperty("name").GetString() == tag && t.GetProperty("postCount").GetInt32() == 2);
+        }
+    }
+
+    [Fact]
     public async Task ThreadsAreDeletedWithTheirReplies()
     {
         var author = await server.SignUp();
