@@ -146,6 +146,7 @@ export function ToolbarHeader({ className }: ToolbarHeaderProps) {
     <header className={cn("flex h-12 items-center justify-between border-b bg-background px-4", className)}>
       <div className="flex items-center gap-2">
         <Button
+          aria-label="Go to Library"
           className="h-8 w-8"
           onClick={() => navigateWithGuard("/library?tab=imprints")}
           size="icon"

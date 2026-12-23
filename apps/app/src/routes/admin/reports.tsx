@@ -255,7 +255,7 @@ function AdminReportsPage() {
                     </Badge>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button className="h-8 w-8" size="icon" variant="ghost">
+                        <Button aria-label="More Actions" className="h-8 w-8" size="icon" variant="ghost">
                           <MoreHorizontalIcon className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>

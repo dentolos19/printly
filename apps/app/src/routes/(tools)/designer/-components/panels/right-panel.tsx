@@ -106,6 +106,7 @@ export function RightPanel({ className }: RightPanelProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
+                aria-label="Expand Panel"
                 className={"h-10 w-10"}
                 onClick={() => setIsExpanded(true)}
                 size={"icon"}
@@ -123,6 +124,7 @@ export function RightPanel({ className }: RightPanelProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
+                aria-label="Layers"
                 className={"h-10 w-10"}
                 onClick={() => {
                   setIsExpanded(true);
@@ -141,6 +143,7 @@ export function RightPanel({ className }: RightPanelProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
+                aria-label="Properties"
                 className={"h-10 w-10"}
                 onClick={() => {
                   setIsExpanded(true);
@@ -159,6 +162,7 @@ export function RightPanel({ className }: RightPanelProps) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
+                aria-label="Adjustments"
                 className={"h-10 w-10"}
                 onClick={() => {
                   setIsExpanded(true);
@@ -188,6 +192,7 @@ export function RightPanel({ className }: RightPanelProps) {
       <div className={"flex shrink-0 items-center justify-between border-b px-3 py-2"}>
         <span className={"text-sm font-medium"}>Manage</span>
         <Button
+          aria-label="Collapse Panel"
           className={"h-7 w-7"}
           onClick={() => setIsExpanded(false)}
           size={"icon"}
@@ -411,6 +416,7 @@ function LayersSection() {
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
+              aria-label="Rename Layer"
               className={"h-7 w-7"}
               disabled={!selectedLayer}
               onClick={() => selectedLayer && startRenaming(selectedLayer)}
@@ -426,6 +432,7 @@ function LayersSection() {
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
+              aria-label="Delete"
               className={"h-7 w-7"}
               disabled={selectedObjects.length === 0}
               onClick={deleteSelected}
@@ -992,6 +999,7 @@ function PropertiesSection() {
               <Label className={"text-xs text-muted-foreground"}>Style</Label>
               <div className={"flex items-center gap-2"}>
                 <Button
+                  aria-label="Italic"
                   className={"h-8 flex-1"}
                   onClick={() => {
                     handlePropertyChange("fontStyle", properties.fontStyle === "italic" ? "normal" : "italic");
@@ -1004,6 +1012,7 @@ function PropertiesSection() {
                   <Italic className={"h-3.5 w-3.5"} />
                 </Button>
                 <Button
+                  aria-label="Underline"
                   className={"h-8 flex-1"}
                   onClick={() => {
                     handlePropertyChange("underline", !properties.underline);
@@ -1016,6 +1025,7 @@ function PropertiesSection() {
                   <Underline className={"h-3.5 w-3.5"} />
                 </Button>
                 <Button
+                  aria-label="Strikethrough"
                   className={"h-8 flex-1"}
                   onClick={() => {
                     handlePropertyChange("linethrough", !properties.linethrough);

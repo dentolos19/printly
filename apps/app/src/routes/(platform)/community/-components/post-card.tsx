@@ -126,7 +126,7 @@ export function PostCard({
         {isOwner && (onDelete || onArchive) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button className="h-8 w-8" size="icon" variant="ghost">
+              <Button aria-label="More Actions" className="h-8 w-8" size="icon" variant="ghost">
                 <MoreHorizontalIcon className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -165,7 +165,7 @@ export function PostCard({
         {!isOwner && onReport && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button className="h-8 w-8" size="icon" variant="ghost">
+              <Button aria-label="More Actions" className="h-8 w-8" size="icon" variant="ghost">
                 <MoreHorizontalIcon className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -227,6 +227,8 @@ export function PostCard({
             onMouseLeave={() => setShowReactions(false)}
           >
             <Button
+              aria-label={`Like, ${post.reactionCount}`}
+              aria-pressed={post.userReaction === ReactionType.Like}
               className={cn("gap-1", post.userReaction !== null && "text-red-500")}
               onClick={() => onReact(post.id, post.userReaction === ReactionType.Like ? null : ReactionType.Like)}
               size="sm"
@@ -257,12 +259,24 @@ export function PostCard({
               </div>
             )}
           </div>
-          <Button className="gap-1" onClick={() => onComment(post.id)} size="sm" variant="ghost">
+          <Button
+            aria-label={`Comments, ${post.commentCount}`}
+            className="gap-1"
+            onClick={() => onComment(post.id)}
+            size="sm"
+            variant="ghost"
+          >
             <MessageCircleIcon className="h-4 w-4" />
             {post.commentCount}
           </Button>
           {onShare && (
-            <Button className="gap-1" onClick={() => onShare(post.id)} size="sm" variant="ghost">
+            <Button
+              aria-label={`Share, ${post.shareCount}`}
+              className="gap-1"
+              onClick={() => onShare(post.id)}
+              size="sm"
+              variant="ghost"
+            >
               <Share2Icon className="h-4 w-4" />
               {post.shareCount > 0 && post.shareCount}
             </Button>
@@ -276,6 +290,8 @@ export function PostCard({
             </span>
           )}
           <Button
+            aria-label="Bookmark"
+            aria-pressed={post.isBookmarked}
             className={cn(post.isBookmarked && "text-yellow-500")}
             onClick={() => onBookmark(post.id)}
             size="sm"

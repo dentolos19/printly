@@ -52,6 +52,7 @@ export function StatusBar({ className }: StatusBarProps) {
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
+              aria-label="Zoom Out"
               className={"h-6 w-6"}
               disabled={zoom <= 0.1}
               onClick={handleZoomOut}
@@ -111,6 +112,7 @@ export function StatusBar({ className }: StatusBarProps) {
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
+              aria-label="Undo"
               className={"h-6 w-6"}
               disabled={!canUndo}
               onClick={undo}
@@ -127,6 +129,7 @@ export function StatusBar({ className }: StatusBarProps) {
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
+              aria-label="Redo"
               className={"h-6 w-6"}
               disabled={!canRedo}
               onClick={redo}
@@ -144,7 +147,14 @@ export function StatusBar({ className }: StatusBarProps) {
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button className={"h-6 w-6"} onClick={handleFitToScreen} size={"icon"} type={"button"} variant={"ghost"}>
+            <Button
+              aria-label="Fit to Screen"
+              className={"h-6 w-6"}
+              onClick={handleFitToScreen}
+              size={"icon"}
+              type={"button"}
+              variant={"ghost"}
+            >
               <RotateCcw className={"h-3.5 w-3.5"} />
             </Button>
           </TooltipTrigger>

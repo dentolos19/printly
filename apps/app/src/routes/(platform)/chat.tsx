@@ -118,6 +118,12 @@ function ChatPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  /** Opens a conversation. Small screens have room for only the list or the messages, so the list closes. */
+  const openConversation = useCallback((id: string) => {
+    setSelectedConversationId(id);
+    if (window.innerWidth < 768) setSidebarCollapsed(true);
+  }, []);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [aiAssistantOpen, setAiAssistantOpen] = useState(false);
 
@@ -144,8 +150,8 @@ function ChatPage() {
   const currentUserId = auth.claims?.id ?? null;
 
   useEffect(() => {
-    if (linkedConversationId) setSelectedConversationId(linkedConversationId);
-  }, [linkedConversationId]);
+    if (linkedConversationId) openConversation(linkedConversationId);
+  }, [linkedConversationId, openConversation]);
 
   useEffect(() => {
     selectedConversationRef.current = selectedConversationId;
@@ -985,7 +991,7 @@ function ChatPage() {
       if (response.ok) {
         const conversation = (await response.json()) as ConversationSummary;
         setConversations((prev) => [conversation, ...prev]);
-        setSelectedConversationId(conversation.id);
+        openConversation(conversation.id);
         setNewConversationOpen(false);
         setNewSubject("");
         setNewMessage("");
@@ -995,7 +1001,7 @@ function ChatPage() {
     } finally {
       setIsCreating(false);
     }
-  }, [newSubject, newMessage, authorizedFetch]);
+  }, [newSubject, newMessage, authorizedFetch, openConversation]);
 
   const groupedMessages = useMemo(() => {
     const groups: { date: string; messages: ConversationMessage[] }[] = [];
@@ -1049,7 +1055,13 @@ function ChatPage() {
                   : "Disconnected"}
             </span>
           </Badge>
-          <Button disabled={isLoadingConversations} onClick={fetchConversations} size="icon" variant="ghost">
+          <Button
+            aria-label="Refresh"
+            disabled={isLoadingConversations}
+            onClick={fetchConversations}
+            size="icon"
+            variant="ghost"
+          >
             <RefreshCw className={cn("h-4 w-4", isLoadingConversations && "animate-spin")} />
           </Button>
           <Dialog onOpenChange={setNewConversationOpen} open={newConversationOpen}>
@@ -1128,18 +1140,18 @@ function ChatPage() {
         <Card
           className={cn(
             "flex shrink-0 flex-col overflow-hidden transition-all duration-300 ease-in-out",
-            sidebarCollapsed ? "w-0 overflow-hidden border-0 opacity-0" : "w-80 lg:w-80",
+            sidebarCollapsed ? "w-0 overflow-hidden border-0 opacity-0" : "w-full md:w-80",
           )}
         >
           <CardHeader className="border-b px-3 py-2">
             <CardTitle className="text-sm font-medium">Conversations</CardTitle>
           </CardHeader>
-          <ScrollArea className="min-h-0 flex-1">
+          <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:*:block!">
             <ConversationList
               conversations={conversations}
               emptyMessage="No conversations yet. Start one!"
               isLoading={isLoadingConversations}
-              onSelect={setSelectedConversationId}
+              onSelect={openConversation}
               selectedId={selectedConversationId}
               showFilter={true}
               showHeader={true}
@@ -1151,18 +1163,18 @@ function ChatPage() {
         </Card>
 
         {/* Chat Area - Expands when sidebar collapses */}
-        <Card className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <Card className={cn("min-w-0 flex-1 flex-col overflow-hidden", sidebarCollapsed ? "flex" : "hidden md:flex")}>
           {selectedConversation ? (
             <>
               <CardHeader className="shrink-0 gap-0 space-y-0 border-b px-3 py-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 basis-60 items-center gap-2">
                     {(() => {
                       const StatusIcon = STATUS_ICONS[selectedConversation.status] || Circle;
                       return (
                         <StatusIcon
                           className={cn(
-                            "h-5 w-5",
+                            "h-5 w-5 shrink-0",
                             selectedConversation.status === 0
                               ? "text-amber-500"
                               : selectedConversation.status === 1

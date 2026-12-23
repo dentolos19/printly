@@ -6,28 +6,28 @@ import { Button } from "#/components/ui/button";
 
 export function HeroSection() {
   return (
-    <section className="relative flex min-h-[90dvh] items-center overflow-hidden">
+    <section className="relative flex min-h-[90dvh] items-center overflow-hidden pt-28 pb-12">
       {/* Background Image with Overlay */}
       <div className="absolute inset-0 z-0">
         <Image
           alt="Apparel Studio"
-          className="w-full scale-105 object-cover"
+          className="h-full! w-full scale-105 object-cover"
           fetchpriority="high"
           height={1080}
           layout="fullWidth"
           loading="eager"
           src="/assets/hero.png"
         />
-        <div className="absolute inset-0 bg-linear-to-r from-background via-background/90 to-transparent" />
+        <div className="absolute inset-0 bg-linear-to-r from-background via-background/90 to-background/60 sm:to-transparent" />
         <div className="absolute inset-0 bg-linear-to-t from-background via-transparent to-transparent" />
       </div>
 
       <div className="relative z-10 container mx-auto px-6 lg:px-12">
         <div className="max-w-2xl animate-in space-y-8 duration-1000 fade-in slide-in-from-left">
-          <h2 className="text-5xl font-extrabold tracking-tight lg:text-7xl">
+          <h1 className="text-5xl font-extrabold tracking-tight lg:text-7xl">
             Your Brand, <br />
             <span className="text-primary italic">Perfectly</span> Printed.
-          </h2>
+          </h1>
 
           <p className="text-xl leading-relaxed text-muted-foreground md:text-2xl">
             Elevate your team's look with premium custom apparel. High-quality prints, sustainable fabrics, and expert

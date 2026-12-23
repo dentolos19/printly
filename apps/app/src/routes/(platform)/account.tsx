@@ -281,7 +281,7 @@ function Page() {
       </div>
 
       <Tabs className="space-y-6" defaultValue="profile">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="w-full sm:grid sm:grid-cols-3">
           <TabsTrigger className="gap-2" value="profile">
             <UserIcon className="h-4 w-4" />
             Profile
@@ -325,6 +325,7 @@ function Page() {
                           type="file"
                         />
                         <Button
+                          aria-label="Change Photo"
                           className="absolute -right-1 -bottom-1 h-8 w-8 rounded-full shadow-md"
                           disabled={isUploadingAvatar || isSaving}
                           onClick={() => avatarInputRef.current?.click()}
@@ -480,7 +481,7 @@ function Page() {
                     Change Email
                   </CardTitle>
                   <CardDescription>
-                    Update your email address. You will need to log in again after changing.
+                    Update your email address. You will need to sign in again after changing.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>

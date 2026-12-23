@@ -44,6 +44,7 @@ function CartItemRow({
       </div>
       <div className="flex items-center gap-2">
         <Button
+          aria-label="Decrease Quantity"
           className="h-8 w-8"
           disabled={item.quantity <= 1}
           onClick={() => onUpdateQuantity(item.quantity - 1)}
@@ -54,6 +55,7 @@ function CartItemRow({
         </Button>
         <span className="w-8 text-center font-medium">{item.quantity}</span>
         <Button
+          aria-label="Increase Quantity"
           className="h-8 w-8"
           disabled={item.quantity >= item.maxStock}
           onClick={() => onUpdateQuantity(item.quantity + 1)}
@@ -64,7 +66,13 @@ function CartItemRow({
         </Button>
       </div>
       <div className="w-24 text-right font-medium">${(itemPrice * item.quantity).toFixed(2)}</div>
-      <Button className="text-destructive hover:text-destructive" onClick={onRemove} size="icon" variant="ghost">
+      <Button
+        aria-label="Remove Item"
+        className="text-destructive hover:text-destructive"
+        onClick={onRemove}
+        size="icon"
+        variant="ghost"
+      >
         <Trash2 className="h-4 w-4" />
       </Button>
     </div>
@@ -101,8 +109,8 @@ function CartPage() {
 
   const handleCheckout = async () => {
     if (!claims) {
-      toast.error("Please log in", {
-        description: "You need to be logged in to place an order.",
+      toast.error("Sign In to Continue", {
+        description: "You need an account to place an order.",
       });
       navigate({ to: "/auth" });
       return;
@@ -158,7 +166,7 @@ function CartPage() {
         <div className="flex items-center gap-2">
           <Link className="flex items-center gap-2" to="/">
             <Image alt="Printly Logo" className="size-6" height={24} src={"/icon.png"} width={24} />
-            <h1 className="font-mono text-xl font-bold">Printly</h1>
+            <span className="font-mono text-xl font-bold">Printly</span>
           </Link>
         </div>
         <div className="flex items-center gap-2">
@@ -170,7 +178,7 @@ function CartPage() {
           </LoggedIn>
           <LoggedOut>
             <Button asChild variant="default">
-              <Link to="/auth">Login</Link>
+              <Link to="/auth">Sign In</Link>
             </Button>
           </LoggedOut>
         </div>
@@ -260,7 +268,7 @@ function CartPage() {
               {!claims && (
                 <p className="mt-4 text-center text-sm text-muted-foreground">
                   <Link className="text-primary underline" to="/auth">
-                    Log in
+                    Sign in
                   </Link>{" "}
                   to complete your purchase
                 </p>

@@ -770,10 +770,15 @@ function ProductDetailPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-1">
-                        <Button onClick={() => openEditPrintArea(area)} size="icon" variant="ghost">
+                        <Button aria-label="Edit" onClick={() => openEditPrintArea(area)} size="icon" variant="ghost">
                           <Edit className="size-4" />
                         </Button>
-                        <Button onClick={() => openDeletePrintArea(area)} size="icon" variant="ghost">
+                        <Button
+                          aria-label="Delete"
+                          onClick={() => openDeletePrintArea(area)}
+                          size="icon"
+                          variant="ghost"
+                        >
                           <Trash2 className="size-4" />
                         </Button>
                       </div>

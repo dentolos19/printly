@@ -17,6 +17,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "#/components/confirm-dialog";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent } from "#/components/ui/card";
 import {
@@ -83,6 +84,9 @@ function LibraryPage() {
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadDescription, setUploadDescription] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<
+    { kind: "imprint"; item: Imprint } | { kind: "asset"; item: Asset } | null
+  >(null);
 
   // Load designs
   const loadDesigns = useCallback(
@@ -247,8 +251,6 @@ function LibraryPage() {
 
   // Imprint handlers
   const handleDeleteImprint = async (imprint: Imprint) => {
-    if (!confirm("Are you sure you want to delete this imprint?")) return;
-
     try {
       await api.imprint.deleteImprint(imprint.id);
       setImprints((prev) => prev.filter((i) => i.id !== imprint.id));
@@ -289,8 +291,6 @@ function LibraryPage() {
   };
 
   const handleDeleteAsset = async (asset: Asset) => {
-    if (!confirm("Are you sure you want to delete this asset?")) return;
-
     try {
       await api.asset.deleteAsset(asset.id);
       setAssets((prev) => prev.filter((a) => a.id !== asset.id));
@@ -447,7 +447,7 @@ function LibraryPage() {
                       <h3 className="line-clamp-1 font-semibold">{design.name}</h3>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                          <Button className="h-8 w-8 shrink-0" size="icon" variant="ghost">
+                          <Button aria-label="More Actions" className="h-8 w-8 shrink-0" size="icon" variant="ghost">
                             <MoreVertical className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -580,7 +580,7 @@ function LibraryPage() {
                       </div>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                          <Button className="h-8 w-8 shrink-0" size="icon" variant="ghost">
+                          <Button aria-label="More Actions" className="h-8 w-8 shrink-0" size="icon" variant="ghost">
                             <MoreVertical className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -596,7 +596,7 @@ function LibraryPage() {
                             className="text-destructive"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleDeleteImprint(imprint);
+                              setPendingDelete({ kind: "imprint", item: imprint });
                             }}
                           >
                             <Trash2 className="mr-2 h-4 w-4" />
@@ -689,7 +689,7 @@ function LibraryPage() {
                       <h3 className="line-clamp-1 font-semibold">{asset.name}</h3>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                          <Button className="h-8 w-8 shrink-0" size="icon" variant="ghost">
+                          <Button aria-label="More Actions" className="h-8 w-8 shrink-0" size="icon" variant="ghost">
                             <MoreVertical className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -705,7 +705,7 @@ function LibraryPage() {
                             className="text-destructive"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleDeleteAsset(asset);
+                              setPendingDelete({ kind: "asset", item: asset });
                             }}
                           >
                             <Trash2 className="mr-2 h-4 w-4" />
@@ -767,25 +767,28 @@ function LibraryPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Dialog */}
-      <Dialog onOpenChange={setDeleteDialogOpen} open={deleteDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete Design</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete "{selectedDesign?.name}"? This action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button onClick={() => setDeleteDialogOpen(false)} variant="outline">
-              Cancel
-            </Button>
-            <Button onClick={handleDeleteDesign} variant="destructive">
-              Delete
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        action="Delete"
+        description={`"${selectedDesign?.name}" will be deleted. This cannot be undone.`}
+        onConfirm={handleDeleteDesign}
+        onOpenChange={setDeleteDialogOpen}
+        open={deleteDialogOpen}
+        title="Delete Design"
+      />
+
+      <ConfirmDialog
+        action="Delete"
+        description={`"${pendingDelete?.item.name}" will be deleted. This cannot be undone.`}
+        onConfirm={() => {
+          if (pendingDelete?.kind === "imprint") void handleDeleteImprint(pendingDelete.item);
+          else if (pendingDelete) void handleDeleteAsset(pendingDelete.item);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        open={pendingDelete !== null}
+        title={pendingDelete?.kind === "imprint" ? "Delete Imprint" : "Delete Asset"}
+      />
 
       {/* Upload Dialog */}
       <Dialog onOpenChange={setUploadDialogOpen} open={uploadDialogOpen}>

@@ -326,7 +326,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                 {claims?.id === post.authorId && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button className="h-8 w-8" size="icon" variant="ghost">
+                      <Button aria-label="More Actions" className="h-8 w-8" size="icon" variant="ghost">
                         <MoreHorizontalIcon className="h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>
@@ -406,7 +406,13 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                   ))}
                 </div>
                 <div className="flex-1" />
-                <Button className="gap-1" onClick={handleShare} size="sm" variant="ghost">
+                <Button
+                  aria-label={`Share, ${post.shareCount}`}
+                  className="gap-1"
+                  onClick={handleShare}
+                  size="sm"
+                  variant="ghost"
+                >
                   <Share2Icon className="h-4 w-4" />
                   {post.shareCount > 0 && post.shareCount}
                 </Button>
@@ -417,6 +423,8 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                   </span>
                 )}
                 <Button
+                  aria-label="Bookmark"
+                  aria-pressed={post.isBookmarked}
                   className={cn(post.isBookmarked && "text-yellow-500")}
                   onClick={handleBookmark}
                   size="sm"
@@ -449,7 +457,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                     placeholder="Add a comment..."
                     value={newComment}
                   />
-                  <Button disabled={submitting || !newComment.trim()} onClick={handleAddComment}>
+                  <Button aria-label="Send" disabled={submitting || !newComment.trim()} onClick={handleAddComment}>
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendIcon className="h-4 w-4" />}
                   </Button>
                 </div>
@@ -490,6 +498,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                             </div>
                             {claims?.id === comment.authorId && (
                               <Button
+                                aria-label="Delete"
                                 className="h-8 w-8"
                                 onClick={() => handleDeleteComment(comment.id)}
                                 size="icon"
@@ -585,6 +594,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                                   </div>
                                   {claims?.id === reply.authorId && (
                                     <Button
+                                      aria-label="Delete"
                                       className="h-6 w-6"
                                       onClick={() => handleDeleteComment(reply.id)}
                                       size="icon"
@@ -640,6 +650,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
                               value={replyContent}
                             />
                             <Button
+                              aria-label="Send"
                               className="h-8"
                               disabled={replySubmitting || !replyContent.trim()}
                               onClick={() => handleSubmitReply(comment.id)}

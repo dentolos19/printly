@@ -256,7 +256,7 @@ function CommunityPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
         {/* Main content */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Tabs onValueChange={setActiveTab} value={activeTab}>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <TabsList>

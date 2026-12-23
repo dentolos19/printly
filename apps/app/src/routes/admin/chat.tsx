@@ -91,6 +91,12 @@ function AdminChatPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  /** Opens a conversation. Small screens have room for only the list or the messages, so the list closes. */
+  const openConversation = useCallback((id: string) => {
+    setSelectedConversationId(id);
+    if (window.innerWidth < 768) setSidebarCollapsed(true);
+  }, []);
   const [summaryOpen, setSummaryOpen] = useState(false);
 
   // Call state
@@ -116,8 +122,8 @@ function AdminChatPage() {
   const currentUserId = auth.claims?.id ?? null;
 
   useEffect(() => {
-    if (linkedConversationId) setSelectedConversationId(linkedConversationId);
-  }, [linkedConversationId]);
+    if (linkedConversationId) openConversation(linkedConversationId);
+  }, [linkedConversationId, openConversation]);
 
   useEffect(() => {
     selectedConversationRef.current = selectedConversationId;
@@ -1043,6 +1049,7 @@ function AdminChatPage() {
             {connectionState === "connected" ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
           </Badge>
           <Button
+            aria-label="Refresh"
             className="h-7 w-7 hover:bg-accent"
             disabled={isLoadingConversations}
             onClick={fetchConversations}
@@ -1060,7 +1067,7 @@ function AdminChatPage() {
         <Card
           className={cn(
             "flex shrink-0 flex-col overflow-hidden shadow-sm transition-all duration-300 ease-in-out",
-            sidebarCollapsed ? "w-0 overflow-hidden border-0 opacity-0" : "w-80 lg:w-80",
+            sidebarCollapsed ? "w-0 overflow-hidden border-0 opacity-0" : "w-full md:w-80",
           )}
         >
           <CardHeader className="border-b px-3 py-2">
@@ -1087,12 +1094,12 @@ function AdminChatPage() {
               </TabsList>
             </Tabs>
           </div>
-          <ScrollArea className="min-h-0 flex-1">
+          <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:*:block!">
             <ConversationList
               conversations={filteredConversations}
               emptyMessage="No support conversations found"
               isLoading={isLoadingConversations}
-              onSelect={setSelectedConversationId}
+              onSelect={openConversation}
               selectedId={selectedConversationId}
               showAssignment
               showCustomerName
@@ -1104,12 +1111,17 @@ function AdminChatPage() {
         </Card>
 
         {/* Chat Area - Expands when sidebar collapses */}
-        <Card className="flex min-w-0 flex-1 flex-col overflow-hidden shadow-sm">
+        <Card
+          className={cn(
+            "min-w-0 flex-1 flex-col overflow-hidden shadow-sm",
+            sidebarCollapsed ? "flex" : "hidden md:flex",
+          )}
+        >
           {selectedConversation ? (
             <>
               <CardHeader className="shrink-0 gap-0 space-y-0 border-b bg-muted/30 px-3 py-1.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 flex-1 items-start gap-2">
+                <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 basis-60 items-start gap-2">
                     <StatusIcon
                       className={cn("mt-0.5 h-4 w-4 shrink-0", PRIORITY_COLORS[selectedConversation.priority])}
                     />
@@ -1130,7 +1142,7 @@ function AdminChatPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Select
                       onValueChange={(v) => {
                         const statusValue = parseInt(v, 10) as ConversationStatus;
@@ -1142,6 +1154,9 @@ function AdminChatPage() {
                         <SelectValue placeholder="Status" />
                       </SelectTrigger>
                       <SelectContent>
+                        <SelectItem disabled value="0">
+                          Pending
+                        </SelectItem>
                         <SelectItem value="1">Active</SelectItem>
                         <SelectItem value="2">Resolved</SelectItem>
                         <SelectItem value="3">Closed</SelectItem>

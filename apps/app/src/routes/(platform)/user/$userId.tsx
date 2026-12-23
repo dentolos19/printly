@@ -241,7 +241,7 @@ function UserProfilePage() {
                         </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button size="icon" variant="outline">
+                            <Button aria-label="More Actions" size="icon" variant="outline">
                               <MoreHorizontalIcon className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
@@ -360,7 +360,13 @@ function UserProfilePage() {
               >
                 Decline
               </Button>
-              <Button className="h-7 w-7" onClick={() => setRequestDismissed(true)} size="icon" variant="ghost">
+              <Button
+                aria-label="Dismiss"
+                className="h-7 w-7"
+                onClick={() => setRequestDismissed(true)}
+                size="icon"
+                variant="ghost"
+              >
                 <XIcon className="h-4 w-4" />
               </Button>
             </div>

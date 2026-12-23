@@ -146,6 +146,7 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
+            aria-label="Go to Library"
             className={"mr-2 h-8 w-8"}
             onClick={() => navigateWithGuard("/library?tab=designs")}
             size={"icon"}

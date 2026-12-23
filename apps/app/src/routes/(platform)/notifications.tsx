@@ -1,8 +1,9 @@
 import * as signalR from "@microsoft/signalr";
 import { createFileRoute } from "@tanstack/react-router";
 import { Archive, ArchiveIcon, Bell, CheckCheck, Inbox, RefreshCw, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
+import { ConfirmDialog } from "#/components/confirm-dialog";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
@@ -31,7 +32,6 @@ function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [archivedNotifications, setArchivedNotifications] = useState<Notification[]>([]);
   const [activeTab, setActiveTab] = useState("all");
-  const connectionRef = useRef<signalR.HubConnection | null>(null);
 
   const fetchNotifications = useCallback(
     async (includeArchived = false) => {
@@ -123,7 +123,6 @@ function NotificationsPage() {
 
   const deleteAll = async () => {
     if (!tokens?.accessToken) return;
-    if (!confirm("Delete all notifications? This cannot be undone.")) return;
 
     try {
       await fetch(`${API_URL}/notification/all`, {
@@ -163,7 +162,6 @@ function NotificationsPage() {
   // Real-time notifications via SignalR
   useEffect(() => {
     if (!isInitialized || !tokens?.accessToken) return;
-    if (connectionRef.current) return;
 
     const connection = new signalR.HubConnectionBuilder()
       .withUrl(`${API_URL}/hubs/conversation`, {
@@ -190,20 +188,12 @@ function NotificationsPage() {
       setNotifications((prev) => [formattedNotification, ...prev]);
     });
 
-    connection
-      .start()
-      .then(() => {
-        connectionRef.current = connection;
-      })
-      .catch((err) => {
-        console.error("[Notifications] SignalR connection error:", err);
-      });
+    const started = connection.start().catch((err) => {
+      console.error("[Notifications] SignalR connection error:", err);
+    });
 
     return () => {
-      if (connectionRef.current) {
-        connectionRef.current.stop();
-        connectionRef.current = null;
-      }
+      void started.then(() => connection.stop());
     };
   }, [isInitialized, tokens?.accessToken]);
 
@@ -214,6 +204,7 @@ function NotificationsPage() {
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isConfirmingDelete, setConfirmingDelete] = useState(false);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -252,6 +243,7 @@ function NotificationsPage() {
                 e.stopPropagation();
                 archiveNotification(notification.id);
               }}
+              aria-label="Archive"
               size="icon"
               variant="ghost"
             >
@@ -263,6 +255,7 @@ function NotificationsPage() {
               e.stopPropagation();
               deleteNotification(notification.id);
             }}
+            aria-label="Delete"
             size="icon"
             variant="ghost"
           >
@@ -277,13 +270,13 @@ function NotificationsPage() {
     <div className="container mx-auto max-w-4xl p-6">
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2">
               <Bell className="size-5" />
-              Notifications
+              <h1>Notifications</h1>
               {unreadCount > 0 && <Badge variant="destructive">{unreadCount}</Badge>}
             </CardTitle>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button disabled={isRefreshing} onClick={handleRefresh} size="sm" variant="outline">
                 <RefreshCw className={`mr-2 size-4 ${isRefreshing ? "animate-spin" : ""}`} />
                 Refresh
@@ -291,12 +284,17 @@ function NotificationsPage() {
               {unreadCount > 0 && (
                 <Button onClick={markAllAsRead} size="sm" variant="outline">
                   <CheckCheck className="mr-2 size-4" />
-                  Mark all read
+                  Mark All Read
                 </Button>
               )}
-              <Button onClick={deleteAll} size="sm" variant="outline">
+              <Button
+                disabled={notifications.length + archivedNotifications.length === 0}
+                onClick={() => setConfirmingDelete(true)}
+                size="sm"
+                variant="outline"
+              >
                 <Trash2 className="mr-2 size-4" />
-                Delete all
+                Delete All
               </Button>
             </div>
           </div>
@@ -346,6 +344,15 @@ function NotificationsPage() {
           </Tabs>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        action="Delete All"
+        description="All notifications, archived ones included, will be deleted. This cannot be undone."
+        onConfirm={deleteAll}
+        onOpenChange={setConfirmingDelete}
+        open={isConfirmingDelete}
+        title="Delete All Notifications"
+      />
     </div>
   );
 }

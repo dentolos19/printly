@@ -35,6 +35,8 @@ export function IconToolbar({ className }: IconToolbarProps) {
       <Tooltip key={item.view}>
         <TooltipTrigger asChild>
           <Button
+            aria-label={item.label}
+            aria-pressed={isActive}
             className={cn("h-10 w-10 rounded-md", isActive && "bg-accent text-accent-foreground")}
             onClick={() => handlePanelToggle(item.view)}
             size="icon"

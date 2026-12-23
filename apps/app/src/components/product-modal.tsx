@@ -142,7 +142,7 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
             <Label>Size</Label>
             <Select
               onValueChange={(value) => setSelectedSize(Number(value) as ProductSize)}
-              value={selectedSize !== null ? String(selectedSize) : undefined}
+              value={selectedSize !== null ? String(selectedSize) : ""}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Select size" />
@@ -160,7 +160,7 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
           {/* Color Selection */}
           <div className="space-y-2">
             <Label>Color</Label>
-            <Select onValueChange={(value) => setSelectedColor(value)} value={selectedColor ?? undefined}>
+            <Select onValueChange={(value) => setSelectedColor(value)} value={selectedColor ?? ""}>
               <SelectTrigger>
                 <SelectValue placeholder="Select color" />
               </SelectTrigger>
@@ -179,11 +179,23 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
             <div className="space-y-2">
               <Label>Quantity</Label>
               <div className="flex items-center gap-2">
-                <Button disabled={quantity <= 1} onClick={decrementQuantity} size="icon" variant="outline">
+                <Button
+                  aria-label="Decrease Quantity"
+                  disabled={quantity <= 1}
+                  onClick={decrementQuantity}
+                  size="icon"
+                  variant="outline"
+                >
                   <Minus className="h-4 w-4" />
                 </Button>
                 <span className="w-12 text-center font-medium">{quantity}</span>
-                <Button disabled={quantity >= stock} onClick={incrementQuantity} size="icon" variant="outline">
+                <Button
+                  aria-label="Increase Quantity"
+                  disabled={quantity >= stock}
+                  onClick={incrementQuantity}
+                  size="icon"
+                  variant="outline"
+                >
                   <Plus className="h-4 w-4" />
                 </Button>
                 <span className="text-sm text-muted-foreground">({stock} available)</span>

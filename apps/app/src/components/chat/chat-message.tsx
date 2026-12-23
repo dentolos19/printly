@@ -187,7 +187,7 @@ export const ChatMessage = forwardRef<HTMLDivElement, ChatMessageProps>(
                           isDeleted
                             ? "bg-muted text-muted-foreground italic"
                             : isCurrentUser
-                              ? "bg-primary text-primary-foreground"
+                              ? "bg-primary text-primary-foreground **:text-inherit!"
                               : "bg-muted",
                         )}
                       >
@@ -249,6 +249,7 @@ export const ChatMessage = forwardRef<HTMLDivElement, ChatMessageProps>(
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
+                          aria-label="More Actions"
                           className="h-6 w-6 opacity-0 transition-opacity group-hover:opacity-100"
                           size="icon"
                           variant="ghost"

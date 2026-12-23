@@ -1,5 +1,6 @@
 import { CornerUpLeft, File, Mic, Paperclip, Send, X } from "lucide-react";
 import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "#/components/ui/button";
 import { Textarea } from "#/components/ui/textarea";
@@ -138,7 +139,8 @@ export const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(
 
       // Check file size
       if (file.size > maxFileSizeMB * 1024 * 1024) {
-        alert(`File size must be less than ${maxFileSizeMB}MB`);
+        toast.error(`Choose a file smaller than ${maxFileSizeMB} MB.`);
+        e.target.value = "";
         return;
       }
 
@@ -351,6 +353,7 @@ export const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
+                      aria-label="Attach File"
                       className="h-10 w-10 shrink-0"
                       disabled={disabled}
                       onClick={() => fileInputRef.current?.click()}
@@ -389,6 +392,7 @@ export const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
+                      aria-label="Record Voice Message"
                       className="h-10 w-10 shrink-0"
                       disabled={disabled}
                       onClick={startRecording}
@@ -405,6 +409,7 @@ export const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(
 
             {canSend && (
               <Button
+                aria-label="Send"
                 className="h-10 w-10 shrink-0 rounded-full bg-blue-600 hover:bg-blue-700"
                 disabled={disabled}
                 onClick={handleSend}

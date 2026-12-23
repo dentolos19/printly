@@ -94,7 +94,7 @@ function TagPage() {
       {/* Header */}
       <div className="flex items-center gap-4">
         <Link to="/community">
-          <Button size="icon" variant="ghost">
+          <Button aria-label="Go Back" size="icon" variant="ghost">
             <ArrowLeftIcon className="h-5 w-5" />
           </Button>
         </Link>

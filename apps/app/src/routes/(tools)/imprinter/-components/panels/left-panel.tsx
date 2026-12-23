@@ -115,7 +115,7 @@ function PanelHeader({ view, onClose }: PanelHeaderProps) {
   return (
     <div className="flex shrink-0 items-center justify-between border-b px-3 py-2">
       <span className="text-sm font-medium">{titles[view]}</span>
-      <Button className="h-7 w-7" onClick={onClose} size="icon" variant="ghost">
+      <Button aria-label="Close Panel" className="h-7 w-7" onClick={onClose} size="icon" variant="ghost">
         <ChevronLeft className="h-4 w-4" />
       </Button>
     </div>

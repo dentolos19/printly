@@ -197,19 +197,23 @@ function Page() {
   }
 
   return (
-    <div className={"h-dvh w-dvw"}>
-      <TooltipProvider delayDuration={300}>
-        <DesignerProvider
-          initialDesignId={initialDesignId}
-          initialDesignName={initialDesignName}
-          initialGeneratedImages={initialGeneratedImages}
-          onGenerateImage={handleGenerateImage}
-          onLoad={handleLoad}
-          onSave={handleSave}
-        >
-          <DesignerContent className={"size-full"} />
-        </DesignerProvider>
-      </TooltipProvider>
+    // The panels need this much room, so small screens scroll sideways inside the tool
+    <div className="h-dvh w-dvw overflow-x-auto overflow-y-hidden">
+      <div className="h-full min-w-4xl">
+        <h1 className="sr-only">Designer</h1>
+        <TooltipProvider delayDuration={300}>
+          <DesignerProvider
+            initialDesignId={initialDesignId}
+            initialDesignName={initialDesignName}
+            initialGeneratedImages={initialGeneratedImages}
+            onGenerateImage={handleGenerateImage}
+            onLoad={handleLoad}
+            onSave={handleSave}
+          >
+            <DesignerContent className={"size-full"} />
+          </DesignerProvider>
+        </TooltipProvider>
+      </div>
     </div>
   );
 }

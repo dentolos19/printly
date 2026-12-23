@@ -13,7 +13,7 @@ import { Input } from "#/components/ui/input";
 import { useAuth } from "#/lib/providers/auth";
 
 const registerSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters").max(100, "Name is too long"),
+  name: z.string().min(2, "Name must be at least 2 characters").max(50, "Name must be at most 50 characters"),
   email: z.string().min(1, "Email is required").email("Please enter a valid email address"),
   password: z
     .string()
@@ -66,7 +66,7 @@ function RegistrationPage() {
     setIsLoading(true);
     try {
       await auth.register(data.name, data.email, data.password);
-      toast.success("Account created successfully! Please log in.");
+      toast.success("Account created successfully! You can sign in now.");
       navigate({ to: "/auth" });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to create your account. Please try again.");
@@ -80,7 +80,9 @@ function RegistrationPage() {
       <form className={"grid h-dvh place-items-center p-4"} onSubmit={handleSubmit}>
         <Card className={"w-full max-w-md"}>
           <CardHeader className={"space-y-1"}>
-            <CardTitle className={"text-2xl"}>Create an account</CardTitle>
+            <CardTitle className={"text-2xl"}>
+              <h1>Create an Account</h1>
+            </CardTitle>
             <CardDescription>Enter your details to get started with Printly</CardDescription>
           </CardHeader>
           <CardContent className={"space-y-4"}>
@@ -91,7 +93,7 @@ function RegistrationPage() {
                 <FormItem>
                   <FormLabel>Full Name</FormLabel>
                   <FormControl>
-                    <Input {...field} disabled={isLoading} placeholder={"John Doe"} type={"text"} />
+                    <Input {...field} disabled={isLoading} autoComplete="name" placeholder={"John Doe"} type={"text"} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -104,7 +106,13 @@ function RegistrationPage() {
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input {...field} disabled={isLoading} placeholder={"john@example.com"} type={"email"} />
+                    <Input
+                      {...field}
+                      disabled={isLoading}
+                      autoComplete="email"
+                      placeholder={"john@example.com"}
+                      type={"email"}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -117,9 +125,15 @@ function RegistrationPage() {
                 <FormItem>
                   <FormLabel>Password</FormLabel>
                   <FormControl>
-                    <Input {...field} disabled={isLoading} placeholder={"Create a strong password"} type={"password"} />
+                    <Input
+                      {...field}
+                      disabled={isLoading}
+                      autoComplete="new-password"
+                      placeholder={"Create a strong password"}
+                      type={"password"}
+                    />
                   </FormControl>
-                  <FormDescription>
+                  <FormDescription asChild>
                     <div className={"mt-2 space-y-1"}>
                       <PasswordRequirement met={passwordRequirements.length} text={"At least 8 characters"} />
                       <PasswordRequirement met={passwordRequirements.lowercase} text={"One lowercase letter"} />
@@ -138,16 +152,16 @@ function RegistrationPage() {
               {isLoading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Creating account...
+                  Creating Account...
                 </>
               ) : (
-                "Create account"
+                "Sign Up"
               )}
             </Button>
             <p className={"text-center text-sm text-muted-foreground"}>
               Already have an account?{" "}
               <Link className={"font-medium underline underline-offset-4 hover:text-foreground"} to="/auth">
-                Login
+                Sign In
               </Link>
             </p>
           </CardFooter>

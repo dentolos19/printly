@@ -392,7 +392,7 @@ function ProductsPage() {
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button size="icon" variant="ghost">
+                          <Button aria-label="More Actions" size="icon" variant="ghost">
                             <MoreHorizontal className="size-4" />
                           </Button>
                         </DropdownMenuTrigger>

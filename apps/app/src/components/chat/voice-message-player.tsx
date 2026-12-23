@@ -76,7 +76,14 @@ export function VoiceMessagePlayer({ url, duration, className }: VoiceMessagePla
 
   return (
     <div className={cn("flex items-center gap-3 rounded-lg bg-muted/50 p-3", className)}>
-      <Button className="h-9 w-9 shrink-0" disabled={!isLoaded} onClick={handlePlayPause} size="icon" variant="ghost">
+      <Button
+        aria-label={isPlaying ? "Pause" : "Play"}
+        className="h-9 w-9 shrink-0"
+        disabled={!isLoaded}
+        onClick={handlePlayPause}
+        size="icon"
+        variant="ghost"
+      >
         {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
       </Button>
 

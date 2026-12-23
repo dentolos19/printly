@@ -90,6 +90,7 @@ export function ColorPicker({ color, onChange, label, className }: ColorPickerPr
               </div>
               {"EyeDropper" in window && (
                 <Button
+                  aria-label="Pick Color From Screen"
                   className={"h-8 w-8"}
                   onClick={handleEyeDropper}
                   size={"icon"}

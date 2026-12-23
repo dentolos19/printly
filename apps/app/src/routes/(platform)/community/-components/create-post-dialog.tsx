@@ -154,7 +154,13 @@ export function CreatePostDialog({ open, onOpenChange, onPostCreated }: CreatePo
             {preview ? (
               <div className="relative">
                 <img alt="Preview" className="aspect-square w-full rounded-lg object-cover" src={preview} />
-                <Button className="absolute top-2 right-2" onClick={handleClearPhoto} size="icon" variant="destructive">
+                <Button
+                  aria-label="Remove Photo"
+                  className="absolute top-2 right-2"
+                  onClick={handleClearPhoto}
+                  size="icon"
+                  variant="destructive"
+                >
                   <XIcon className="h-4 w-4" />
                 </Button>
               </div>

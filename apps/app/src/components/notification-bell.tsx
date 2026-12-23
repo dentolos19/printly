@@ -1,7 +1,7 @@
 import * as signalR from "@microsoft/signalr";
 import { useNavigate } from "@tanstack/react-router";
 import { Archive, Bell, CheckCheck, Trash2 } from "lucide-react";
-import { type ComponentProps, useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useEffect, useState } from "react";
 
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -179,13 +179,8 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
   }, [fetchNotifications, fetchUnreadCount]);
 
   // Setup SignalR for real-time notifications
-  const connectionRef = useRef<signalR.HubConnection | null>(null);
-
   useEffect(() => {
     if (!isInitialized || !tokens?.accessToken) return;
-
-    // Don't create duplicate connections
-    if (connectionRef.current) return;
 
     const connection = new signalR.HubConnectionBuilder()
       .withUrl(`${API_URL}/hubs/conversation`, {
@@ -229,26 +224,18 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
         if (Notification.permission === "granted") {
           new window.Notification(notification.title, {
             body: notification.message,
-            icon: "/logo.png",
+            icon: "/icon.png",
           });
         }
       }
     });
 
-    connection
-      .start()
-      .then(() => {
-        connectionRef.current = connection;
-      })
-      .catch((err) => {
-        console.error("[NotificationBell] SignalR connection error:", err);
-      });
+    const started = connection.start().catch((err) => {
+      console.error("[NotificationBell] SignalR connection error:", err);
+    });
 
     return () => {
-      if (connectionRef.current) {
-        connectionRef.current.stop();
-        connectionRef.current = null;
-      }
+      void started.then(() => connection.stop());
     };
   }, [isInitialized, tokens?.accessToken]);
 
@@ -270,7 +257,13 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
   return (
     <DropdownMenu onOpenChange={setIsOpen} open={isOpen}>
       <DropdownMenuTrigger asChild>
-        <Button className="relative" size="icon" variant="ghost" {...props}>
+        <Button
+          aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
+          className="relative"
+          size="icon"
+          variant="ghost"
+          {...props}
+        >
           <Bell className="size-5" />
           {unreadCount > 0 && (
             <Badge
@@ -323,6 +316,7 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
                     </div>
                     <div className="flex flex-shrink-0 gap-1">
                       <Button
+                        aria-label="Archive"
                         className="size-7"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -334,6 +328,7 @@ export function NotificationBell(props: ComponentProps<typeof Button>) {
                         <Archive className="size-3.5" />
                       </Button>
                       <Button
+                        aria-label="Delete"
                         className="size-7"
                         onClick={(e) => {
                           e.stopPropagation();

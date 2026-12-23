@@ -234,7 +234,13 @@ export const ConversationList = forwardRef<HTMLDivElement, ConversationListProps
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-sm font-semibold">Messages</h2>
               {onCreateNew && (
-                <Button className="h-7 w-7 rounded-full" onClick={onCreateNew} size="icon" variant="default">
+                <Button
+                  aria-label="New Conversation"
+                  className="h-7 w-7 rounded-full"
+                  onClick={onCreateNew}
+                  size="icon"
+                  variant="default"
+                >
                   <Plus className="h-3 w-3" />
                 </Button>
               )}
@@ -279,7 +285,7 @@ export const ConversationList = forwardRef<HTMLDivElement, ConversationListProps
             </p>
           </div>
         ) : (
-          <ScrollArea className="flex-1" ref={ref}>
+          <ScrollArea className="flex-1 *:data-[slot=scroll-area-viewport]:*:block!" ref={ref}>
             <div className="flex flex-col">
               {filteredConversations.map((conversation) => {
                 const isSelected = selectedId === conversation.id;

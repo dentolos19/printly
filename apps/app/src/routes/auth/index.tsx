@@ -40,7 +40,7 @@ function LoginPage() {
     setIsLoading(true);
     try {
       await auth.login(data.email, data.password);
-      toast.success("Welcome back! Logging you in...");
+      toast.success("Welcome back!");
       navigate({ to: "/dashboard" });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to sign in. Please try again.");
@@ -59,7 +59,9 @@ function LoginPage() {
       <form className={"grid h-dvh place-items-center p-4"} onSubmit={handleSubmit}>
         <Card className={"w-full max-w-md"}>
           <CardHeader className={"space-y-1"}>
-            <CardTitle className={"text-2xl"}>Welcome back</CardTitle>
+            <CardTitle className={"text-2xl"}>
+              <h1>Welcome Back</h1>
+            </CardTitle>
             <CardDescription>Enter your email and password to access your account</CardDescription>
           </CardHeader>
           <CardContent className={"space-y-4"}>
@@ -70,7 +72,13 @@ function LoginPage() {
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input {...field} disabled={isLoading} placeholder={"john@example.com"} type={"email"} />
+                    <Input
+                      {...field}
+                      disabled={isLoading}
+                      autoComplete="email"
+                      placeholder={"john@example.com"}
+                      type={"email"}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -83,7 +91,7 @@ function LoginPage() {
                 <FormItem>
                   <FormLabel>Password</FormLabel>
                   <FormControl>
-                    <Input {...field} disabled={isLoading} placeholder={"••••••••••••"} type={"password"} />
+                    <Input {...field} disabled={isLoading} autoComplete="current-password" type={"password"} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -95,10 +103,10 @@ function LoginPage() {
               {isLoading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Logging in...
+                  Signing In...
                 </>
               ) : (
-                "Login"
+                "Sign In"
               )}
             </Button>
             <div className={"relative w-full"}>
@@ -139,7 +147,7 @@ function LoginPage() {
             <p className={"text-center text-sm text-muted-foreground"}>
               Don't have an account?{" "}
               <Link className={"font-medium underline underline-offset-4 hover:text-foreground"} to="/auth/new">
-                Sign up
+                Sign Up
               </Link>
             </p>
           </CardFooter>

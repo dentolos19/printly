@@ -30,6 +30,7 @@ export function SearchBar({ placeholder = "Search posts...", onSearch, debounceM
       <Input className="pr-9 pl-9" onChange={(e) => setValue(e.target.value)} placeholder={placeholder} value={value} />
       {value && (
         <Button
+          aria-label="Clear"
           className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2"
           onClick={handleClear}
           size="icon"

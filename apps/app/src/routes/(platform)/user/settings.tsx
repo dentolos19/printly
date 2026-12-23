@@ -72,7 +72,7 @@ function UserSettingsPage() {
     <div className="container mx-auto max-w-2xl space-y-6 p-6">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Button onClick={() => window.history.back()} size="icon" variant="ghost">
+        <Button aria-label="Go Back" onClick={() => window.history.back()} size="icon" variant="ghost">
           <ArrowLeftIcon className="h-5 w-5" />
         </Button>
         <h1 className="text-2xl font-bold">Settings</h1>

@@ -297,7 +297,7 @@ function CallChat({ participantName, isOpen, onClose, onUnreadChange }: CallChat
                 placeholder="Type a message..."
                 value={input}
               />
-              <Button className="shrink-0" disabled={!input.trim()} onClick={sendMessage} size="icon">
+              <Button aria-label="Send" className="shrink-0" disabled={!input.trim()} onClick={sendMessage} size="icon">
                 <Send className="h-4 w-4" />
               </Button>
             </div>

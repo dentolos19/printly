@@ -162,26 +162,30 @@ function Page() {
   }
 
   return (
-    <div className="h-dvh w-dvw">
-      <TooltipProvider delayDuration={300}>
-        <ImprinterProvider
-          initialDesignId={initialDesignId}
-          initialImprintId={initialImprintId}
-          initialImprintName={initialImprintName}
-          initialProductId={initialProductId}
-          initialVariantId={initialVariantId}
-          needsProductSelection={needsProductSelection}
-          onLoad={handleLoad}
-          onLoadDesign={handleLoadDesign}
-          onLoadPrintAreas={handleLoadPrintAreas}
-          onLoadProducts={handleLoadProducts}
-          onProductSelected={() => setNeedsProductSelection(false)}
-          onSave={handleSave}
-          onUploadPreview={handleUploadPreview}
-        >
-          <ImprinterContent />
-        </ImprinterProvider>
-      </TooltipProvider>
+    // The panels need this much room, so small screens scroll sideways inside the tool
+    <div className="h-dvh w-dvw overflow-x-auto overflow-y-hidden">
+      <div className="h-full min-w-4xl">
+        <h1 className="sr-only">Imprinter</h1>
+        <TooltipProvider delayDuration={300}>
+          <ImprinterProvider
+            initialDesignId={initialDesignId}
+            initialImprintId={initialImprintId}
+            initialImprintName={initialImprintName}
+            initialProductId={initialProductId}
+            initialVariantId={initialVariantId}
+            needsProductSelection={needsProductSelection}
+            onLoad={handleLoad}
+            onLoadDesign={handleLoadDesign}
+            onLoadPrintAreas={handleLoadPrintAreas}
+            onLoadProducts={handleLoadProducts}
+            onProductSelected={() => setNeedsProductSelection(false)}
+            onSave={handleSave}
+            onUploadPreview={handleUploadPreview}
+          >
+            <ImprinterContent />
+          </ImprinterProvider>
+        </TooltipProvider>
+      </div>
     </div>
   );
 }

@@ -122,7 +122,14 @@ function PanelHeader({ tool, onClose }: PanelHeaderProps) {
   return (
     <div className={"flex shrink-0 items-center justify-between border-b px-3 py-2"}>
       <span className={"text-sm font-medium"}>{titles[tool] || "Panel"}</span>
-      <Button className={"h-7 w-7"} onClick={onClose} size={"icon"} type={"button"} variant={"ghost"}>
+      <Button
+        aria-label="Close Panel"
+        className={"h-7 w-7"}
+        onClick={onClose}
+        size={"icon"}
+        type={"button"}
+        variant={"ghost"}
+      >
         <ChevronLeft className={"h-4 w-4"} />
       </Button>
     </div>
@@ -605,6 +612,7 @@ function AssetsPanel() {
                   value={imageUrl}
                 />
                 <Button
+                  aria-label="Add Image From URL"
                   disabled={!imageUrl.trim() || isUploading}
                   onClick={handleUrlSubmit}
                   size={"icon"}

@@ -24,7 +24,7 @@ export function HeaderButtons() {
         <Button asChild className="rounded-full px-6 font-bold shadow-lg shadow-primary/20" variant="default">
           <Link className="flex items-center gap-2" to="/auth">
             <LogIn className="size-4" />
-            Join
+            Sign In
           </Link>
         </Button>
       </LoggedOut>

@@ -59,7 +59,9 @@ function CheckoutSuccessContent() {
               <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/50">
                 <CircleAlert className="size-10 text-amber-600 dark:text-amber-400" />
               </div>
-              <CardTitle className="text-2xl">Payment Not Confirmed</CardTitle>
+              <CardTitle className="text-2xl">
+                <h1>Payment Not Confirmed</h1>
+              </CardTitle>
               <CardDescription>
                 We could not confirm this payment. Check your orders to see its status before you pay again.
               </CardDescription>
@@ -69,7 +71,9 @@ function CheckoutSuccessContent() {
               <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/50">
                 <CheckCircle2 className="size-10 text-green-600 dark:text-green-400" />
               </div>
-              <CardTitle className="text-2xl">Payment Successful!</CardTitle>
+              <CardTitle className="text-2xl">
+                <h1>Payment Successful</h1>
+              </CardTitle>
               <CardDescription>Thank you for your purchase. Your order is now being processed.</CardDescription>
             </>
           )}

@@ -392,7 +392,12 @@ function InventoryPage() {
                         </TableCell>
                         <TableCell>
                           <div className="flex gap-1">
-                            <Button onClick={() => openAdjustDialog(item)} size="sm" variant="outline">
+                            <Button
+                              aria-label="Adjust Stock"
+                              onClick={() => openAdjustDialog(item)}
+                              size="sm"
+                              variant="outline"
+                            >
                               <Plus className="mr-1 size-3" />
                               <Minus className="size-3" />
                             </Button>

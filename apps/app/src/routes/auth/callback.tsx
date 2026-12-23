@@ -25,10 +25,10 @@ function AuthCallbackPage() {
 
     if (accessToken && refreshToken) {
       auth.loginWithToken(accessToken, refreshToken);
-      toast.success("Logged in successfully with Google!");
+      toast.success("Signed in with Google.");
       navigate({ to: "/dashboard" });
     } else {
-      toast.error("Failed to login with Google!");
+      toast.error("Could not sign in with Google.");
       navigate({ to: "/auth" });
     }
   }, [auth, navigate]);

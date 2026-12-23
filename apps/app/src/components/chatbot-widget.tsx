@@ -319,6 +319,7 @@ export function ChatbotWidget() {
             </div>
             <div className="flex items-center gap-1">
               <Button
+                aria-label="Minimize"
                 className="text-primary-foreground hover:bg-primary-foreground/20"
                 onClick={() => setIsMinimized(!isMinimized)}
                 size="icon-sm"
@@ -549,6 +550,7 @@ export function ChatbotWidget() {
                     </div>
                   )}
                   <Button
+                    aria-label="Send"
                     className="shrink-0"
                     disabled={!inputValue.trim() || isLoading}
                     onClick={sendMessage}
