@@ -1,14 +1,22 @@
-import type { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
+
+import ErrorPage from "#/components/error";
+import Loading from "#/components/loading";
+import NotFound from "#/components/not-found";
 
 import { routeTree } from "./routeTree.gen";
 
-export function getRouter(queryClient: QueryClient) {
+export function getRouter() {
   const router = createRouter({
     routeTree,
-    context: { queryClient },
     scrollRestoration: true,
     defaultPreload: "intent",
+    defaultPreloadStaleTime: 0,
+    defaultPendingComponent: Loading,
+    defaultPendingMs: 150,
+    defaultPendingMinMs: 300,
+    defaultErrorComponent: ErrorPage,
+    defaultNotFoundComponent: NotFound,
   });
 
   return router;

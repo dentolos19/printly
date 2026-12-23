@@ -2,8 +2,8 @@ import { Spinner } from "#/components/ui/spinner";
 
 export default function Loading() {
   return (
-    <div className={"flex size-full items-center justify-center"}>
-      <Spinner className={"size-8"} />
-    </div>
+    <main className="flex min-h-dvh items-center justify-center">
+      <Spinner className="size-8 motion-reduce:animate-none" />
+    </main>
   );
 }
