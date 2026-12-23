@@ -36,7 +36,7 @@ public class VariantController(DatabaseContext context, StorageService storageSe
             query = query.Where(v => v.Size == size.Value);
 
         if (!string.IsNullOrWhiteSpace(color))
-            query = query.Where(v => string.Equals(v.Color, color, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(v => v.Color.ToLower() == color.ToLower());
 
         var variants = await query.OrderBy(v => v.Product.Name).ThenBy(v => v.Size).ThenBy(v => v.Color).ToListAsync();
 
@@ -141,7 +141,7 @@ public class VariantController(DatabaseContext context, StorageService storageSe
 
         // Check for duplicate variant
         var existingVariant = await Context.ProductVariants.FirstOrDefaultAsync(v =>
-            v.ProductId == dto.ProductId && v.Size == dto.Size && string.Equals(v.Color, dto.Color, StringComparison.OrdinalIgnoreCase)
+            v.ProductId == dto.ProductId && v.Size == dto.Size && v.Color.ToLower() == dto.Color.ToLower()
         );
 
         if (existingVariant is not null)
@@ -173,7 +173,7 @@ public class VariantController(DatabaseContext context, StorageService storageSe
     /// </summary>
     [HttpPost("{id:guid}/image")]
     [Authorize(Roles = "Admin")]
-    [RequestSizeLimit(10_000_000)] // 10 MB
+    [RequestSizeLimit(11_000_000)] // A 10 MB image and its form
     public async Task<ActionResult<ProductVariantWithProductResponse>> UploadVariantImage(Guid id, IFormFile file)
     {
         var variant = await Context.ProductVariants.Include(v => v.Image).FirstOrDefaultAsync(v => v.Id == id);
@@ -184,26 +184,15 @@ public class VariantController(DatabaseContext context, StorageService storageSe
         if (file is null || file.Length == 0)
             return BadRequest(new { message = "No image file provided" });
 
-        // Validate file type
-        var allowedTypes = new[] { "image/jpeg", "image/png", "image/gif", "image/webp" };
-        if (!allowedTypes.Contains(file.ContentType, StringComparer.OrdinalIgnoreCase))
-        {
+        if (!IsImage(file))
             return BadRequest(new { message = "Invalid file type. Only JPEG, PNG, GIF, and WebP images are allowed." });
-        }
 
-        // Delete old image if exists
-        if (variant.Image != null)
-        {
-            await storageService.DeleteFileAsync(variant.Image);
-        }
-
-        // Upload new image
         await using var stream = file.OpenReadStream();
         var asset = await storageService.UploadFileAsync(stream, file.FileName);
+        if (variant.Image != null)
+            await storageService.DeleteFileAsync(variant.Image);
 
-        // Associate the asset with the variant
         variant.ImageId = asset.Id;
-        variant.UpdatedAt = DateTime.UtcNow;
         await Context.SaveChangesAsync();
 
         return await GetVariant(id);
@@ -257,7 +246,7 @@ public class VariantController(DatabaseContext context, StorageService storageSe
                 v.Id != id
                 && v.ProductId == variant.ProductId
                 && v.Size == newSize
-                && string.Equals(v.Color, newColor, StringComparison.OrdinalIgnoreCase)
+                && v.Color.ToLower() == newColor.ToLower()
             );
 
             if (existingVariant is not null)
@@ -295,14 +284,13 @@ public class VariantController(DatabaseContext context, StorageService storageSe
         if (variant is null)
             return NotFound(new { message = "Variant not found" });
 
-        // Delete associated image if exists
-        if (variant.Image != null)
-        {
-            await storageService.DeleteFileAsync(variant.Image);
-        }
+        if (await Context.OrderItems.AnyAsync(i => i.VariantId == id))
+            return Conflict(new { message = "This variant was ordered, so it cannot be deleted" });
 
         Context.ProductVariants.Remove(variant);
         await Context.SaveChangesAsync();
+        if (variant.Image != null)
+            await storageService.DeleteFileAsync(variant.Image);
 
         return NoContent();
     }

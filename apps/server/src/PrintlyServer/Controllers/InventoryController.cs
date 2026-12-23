@@ -3,19 +3,19 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PrintlyServer.Controllers.Dtos;
 using PrintlyServer.Data;
+using PrintlyServer.Data.Auth;
 using PrintlyServer.Data.Entities;
 
 namespace PrintlyServer.Controllers;
 
 [Route("inventory")]
-[Authorize]
+[Authorize(Roles = Roles.Admin)]
 public class InventoryController(DatabaseContext context) : BaseController(context)
 {
     /// <summary>
     /// Gets all inventory records.
     /// </summary>
     [HttpGet]
-    [AllowAnonymous]
     public async Task<ActionResult<IEnumerable<InventoryWithVariantResponse>>> GetAllInventory()
     {
         var inventory = await Context
@@ -45,7 +45,6 @@ public class InventoryController(DatabaseContext context) : BaseController(conte
     /// Gets inventory for a specific variant.
     /// </summary>
     [HttpGet("variant/{variantId:guid}")]
-    [AllowAnonymous]
     public async Task<ActionResult<InventoryWithVariantResponse>> GetInventoryByVariant(Guid variantId)
     {
         var inventory = await Context
@@ -76,7 +75,6 @@ public class InventoryController(DatabaseContext context) : BaseController(conte
     /// Gets inventory for all variants of a product.
     /// </summary>
     [HttpGet("product/{productId:guid}")]
-    [AllowAnonymous]
     public async Task<ActionResult<IEnumerable<InventoryWithVariantResponse>>> GetInventoryByProduct(Guid productId)
     {
         // Verify product exists
@@ -111,7 +109,6 @@ public class InventoryController(DatabaseContext context) : BaseController(conte
     /// Gets a specific inventory record by ID - May be redundant.
     /// </summary>
     [HttpGet("{id:guid}")]
-    [AllowAnonymous]
     public async Task<ActionResult<InventoryWithVariantResponse>> GetInventory(Guid id)
     {
         var inventory = await Context
@@ -142,7 +139,6 @@ public class InventoryController(DatabaseContext context) : BaseController(conte
     /// Creates inventory for a variant.
     /// </summary>
     [HttpPost]
-    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<InventoryWithVariantResponse>> CreateInventory([FromBody] CreateInventoryDto dto)
     {
         // Verify variant exists
@@ -174,7 +170,6 @@ public class InventoryController(DatabaseContext context) : BaseController(conte
     /// Updates inventory for a variant.
     /// </summary>
     [HttpPut("variant/{variantId:guid}")]
-    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<InventoryWithVariantResponse>> UpdateInventoryByVariant(
         Guid variantId,
         [FromBody] UpdateInventoryDto dto
@@ -200,7 +195,6 @@ public class InventoryController(DatabaseContext context) : BaseController(conte
     /// Updates inventory by inventory ID - May be redundant.
     /// </summary>
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<InventoryWithVariantResponse>> UpdateInventory(
         Guid id,
         [FromBody] UpdateInventoryDto dto
@@ -226,7 +220,6 @@ public class InventoryController(DatabaseContext context) : BaseController(conte
     /// Deletes inventory for a variant - May be redundant (inventory is cascaded with variant).
     /// </summary>
     [HttpDelete("{id:guid}")]
-    [Authorize(Roles = "Admin")]
     public async Task<ActionResult> DeleteInventory(Guid id)
     {
         var inventory = await Context.Inventories.FindAsync(id);
@@ -245,24 +238,22 @@ public class InventoryController(DatabaseContext context) : BaseController(conte
     /// Useful for stock adjustments without knowing the current quantity.
     /// </summary>
     [HttpPost("variant/{variantId:guid}/adjust")]
-    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<InventoryWithVariantResponse>> AdjustInventory(
         Guid variantId,
         [FromBody] AdjustInventoryDto dto
     )
     {
-        var inventory = await Context.Inventories.FirstOrDefaultAsync(i => i.VariantId == variantId);
+        var inventory = await Context.Inventories.AsNoTracking().FirstOrDefaultAsync(i => i.VariantId == variantId);
 
         if (inventory is null)
             return NotFound(new { message = "Inventory not found for this variant" });
 
-        var newQuantity = inventory.Quantity + dto.Adjustment;
-
-        if (newQuantity < 0)
+        // One statement, because an order may change the same quantity at the same time
+        var adjusted = await Context
+            .Inventories.Where(i => i.Id == inventory.Id && i.Quantity + dto.Adjustment >= 0)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.Quantity, i => i.Quantity + dto.Adjustment));
+        if (adjusted == 0)
             return BadRequest(new { message = "Adjustment would result in negative inventory" });
-
-        inventory.Quantity = newQuantity;
-        await Context.SaveChangesAsync();
 
         return await GetInventory(inventory.Id);
     }
@@ -271,7 +262,6 @@ public class InventoryController(DatabaseContext context) : BaseController(conte
     /// Gets all inventory items that are at or below reorder level.
     /// </summary>
     [HttpGet("low-stock")]
-    [AllowAnonymous]
     public async Task<ActionResult<IEnumerable<LowStockAlertResponse>>> GetLowStockItems()
     {
         var lowStockItems = await Context
@@ -298,7 +288,6 @@ public class InventoryController(DatabaseContext context) : BaseController(conte
     /// Gets out of stock items (quantity = 0) - May be redundant (can filter low-stock).
     /// </summary>
     [HttpGet("out-of-stock")]
-    [AllowAnonymous]
     public async Task<ActionResult<IEnumerable<LowStockAlertResponse>>> GetOutOfStockItems()
     {
         var outOfStockItems = await Context
@@ -325,7 +314,6 @@ public class InventoryController(DatabaseContext context) : BaseController(conte
     /// Gets total stock count across all products - May be redundant.
     /// </summary>
     [HttpGet("total")]
-    [AllowAnonymous]
     public async Task<ActionResult<object>> GetTotalStock()
     {
         var totalStock = await Context.Inventories.SumAsync(i => i.Quantity);

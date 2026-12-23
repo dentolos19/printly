@@ -124,8 +124,8 @@ public record CreateProductWithVariantsDto(
 public record CreateVariantForProductDto(
     [Required] ProductSize Size,
     [Required][StringLength(50, MinimumLength = 1)] string Color,
-    int InitialQuantity = 0,
-    int ReorderLevel = 10
+    [Range(0, int.MaxValue)] int InitialQuantity = 0,
+    [Range(0, int.MaxValue)] int ReorderLevel = 10
 );
 
 /// <summary>

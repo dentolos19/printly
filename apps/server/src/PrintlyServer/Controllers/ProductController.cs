@@ -405,6 +405,9 @@ public class ProductController(
         if (product is null)
             return NotFound(new { message = "Product not found" });
 
+        if (await Context.OrderItems.AnyAsync(i => i.Variant.ProductId == id))
+            return Conflict(new { message = "This product was ordered, so it can only be deactivated" });
+
         Context.Products.Remove(product);
         await Context.SaveChangesAsync();
 
@@ -505,6 +508,7 @@ public class ProductController(
     /// </summary>
     [HttpPost("{id:guid}/image")]
     [Authorize(Roles = "Admin")]
+    [RequestSizeLimit(11_000_000)] // A 10 MB image and its form
     public async Task<ActionResult<ProductResponse>> UploadProductImage(Guid id, IFormFile file)
     {
         var product = await Context.Products.Include(p => p.Image).FirstOrDefaultAsync(p => p.Id == id);
@@ -512,12 +516,8 @@ public class ProductController(
         if (product is null)
             return NotFound(new { message = "Product not found" });
 
-        // Validate file type (images only)
-        var allowedTypes = new[] { "image/jpeg", "image/png", "image/gif", "image/webp" };
-        if (!allowedTypes.Contains(file.ContentType, StringComparer.OrdinalIgnoreCase))
-        {
+        if (!IsImage(file))
             return BadRequest(new { message = "Invalid file type. Only JPEG, PNG, GIF, and WebP images are allowed." });
-        }
 
         // Delete old image if exists
         if (product.Image != null)
@@ -565,6 +565,7 @@ public class ProductController(
     /// </summary>
     [HttpPost("{id:guid}/model")]
     [Authorize(Roles = "Admin")]
+    [RequestSizeLimit(60_000_000)] // A 50 MB model and its preview
     public async Task<ActionResult<ProductResponse>> UploadProductModel(
         Guid id,
         IFormFile file,
@@ -585,6 +586,8 @@ public class ProductController(
         {
             return BadRequest(new { message = "Invalid file type. Only .glb files are allowed." });
         }
+        if (modelPreview != null && !IsImage(modelPreview))
+            return BadRequest(new { message = "Invalid preview file type. Only JPEG, PNG, and WebP are allowed." });
 
         // Delete old model if exists
         if (product.Model != null)
@@ -598,6 +601,7 @@ public class ProductController(
         {
             await storageService.DeleteFileAsync(product.ModelPreview);
             Context.Assets.Remove(product.ModelPreview);
+            product.ModelPreviewId = null;
         }
 
         // Upload new model
@@ -608,12 +612,6 @@ public class ProductController(
         // Upload model preview if provided
         if (modelPreview != null)
         {
-            var previewAllowedTypes = new[] { "image/jpeg", "image/png", "image/webp" };
-            if (!previewAllowedTypes.Contains(modelPreview.ContentType, StringComparer.OrdinalIgnoreCase))
-            {
-                return BadRequest(new { message = "Invalid preview file type. Only JPEG, PNG, and WebP are allowed." });
-            }
-
             using var previewStream = modelPreview.OpenReadStream();
             var previewAsset = await storageService.UploadFileAsync(previewStream, modelPreview.FileName);
             product.ModelPreviewId = previewAsset.Id;

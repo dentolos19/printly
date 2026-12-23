@@ -543,6 +543,7 @@ public class ConversationController(
     /// Max file size: 50MB.
     /// </summary>
     [HttpPost("{conversationId:guid}/upload-file")]
+    [RequestSizeLimit(MaxFileSize + 1_000_000)]
     [EnableRateLimiting(RateLimits.Upload)]
     public async Task<ActionResult<FileUploadResponse>> UploadFile(Guid conversationId, IFormFile file)
     {
@@ -767,6 +768,7 @@ public class ConversationController(
     /// Upload a call recording audio file. Called automatically when a call ends.
     /// </summary>
     [HttpPost("call/{callId:guid}/upload-recording")]
+    [RequestSizeLimit(MaxFileSize + 1_000_000)]
     [EnableRateLimiting(RateLimits.Upload)]
     public async Task<ActionResult<UploadRecordingResponse>> UploadCallRecording(Guid callId, IFormFile audioFile)
     {

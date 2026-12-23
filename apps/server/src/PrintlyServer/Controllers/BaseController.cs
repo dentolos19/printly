@@ -48,6 +48,16 @@ public class BaseController(DatabaseContext context) : ControllerBase
         Context.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Orders" WHERE "Id" = {orderId} FOR UPDATE""");
 
     /// <summary>
+    /// Whether a file is an image that browsers can show, judged by its content. The content type it was sent with is
+    /// whatever the sender says it is.
+    /// </summary>
+    protected static bool IsImage(IFormFile file)
+    {
+        using var stream = file.OpenReadStream();
+        return Utilities.GetContentType(stream) is "image/jpeg" or "image/png" or "image/gif" or "image/webp";
+    }
+
+    /// <summary>
     /// Whether a value fits a `jsonb` column.
     /// </summary>
     protected static bool IsJson(string value)
