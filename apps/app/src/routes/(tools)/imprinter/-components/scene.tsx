@@ -200,13 +200,11 @@ function DecalMesh({
 
   // Scale
   const scale = useMemo<[number, number, number]>(() => {
-    // Base scale factor
-    const s = design.transform.scale[0];
-    // We usually want a square or aspect-ratio preserved decal
-    // But design.transform.scale is 3d.
-    // Let's assume uniform X/Y for now, and Z (projection depth) fixed
-    return [s * 0.5, s * 0.5, 0.5];
-  }, [design.transform.scale]);
+    const size = design.transform.scale[0] * 0.5;
+    // Decals are sized in the mesh's own units, which are centimeters in some models
+    const mesh = targetMesh.getWorldScale(new THREE.Vector3());
+    return [size / mesh.x, size / mesh.y, 0.5 / mesh.z];
+  }, [design.transform.scale, targetMesh]);
 
   return (
     <Decal position={position} rotation={finalOrientation} scale={scale}>
@@ -221,6 +219,16 @@ function DecalMesh({
       />
     </Decal>
   );
+}
+
+/** Exporters split a large mesh into siblings with one name, which the loader then numbers. Returns all of them. */
+function getMeshParts(mesh: THREE.Mesh): THREE.Mesh[] {
+  const name: unknown = mesh.userData.name;
+  const parts = mesh.parent?.children.filter(
+    (child): child is THREE.Mesh =>
+      child instanceof THREE.Mesh && child.userData.name === name && child.matrix.equals(mesh.matrix),
+  );
+  return name && parts ? parts : [mesh];
 }
 
 type MeshMap = {
@@ -395,6 +403,17 @@ function CanvasModel() {
         if (foundMesh) return foundMesh;
       }
 
+      // Loaders rename some meshes, so fall back to the surface that faces the print area
+      if (config?.rayDirection && modelRef.current && meshes.body) {
+        const box = new THREE.Box3().setFromObject(modelRef.current);
+        const direction = new THREE.Vector3(...config.rayDirection).normalize();
+        const origin = box
+          .getCenter(new THREE.Vector3())
+          .addScaledVector(direction, box.getSize(new THREE.Vector3()).length());
+        const hit = new THREE.Raycaster(origin, direction.negate()).intersectObject(modelRef.current, true)[0];
+        if (hit?.object instanceof THREE.Mesh) return hit.object;
+      }
+
       // Fallback to hardcoded logic
       switch (printArea) {
         case "left-sleeve":
@@ -444,8 +463,8 @@ function CanvasModel() {
         // Double-check mesh is still attached to scene
         if (!mesh.parent) return null;
 
-        return (
-          <group key={mesh.uuid}>
+        return getMeshParts(mesh).map((part) => (
+          <group key={part.uuid}>
             {createPortal(
               <>
                 {designs.map((design) => (
@@ -458,10 +477,10 @@ function CanvasModel() {
                   />
                 ))}
               </>,
-              mesh,
+              part,
             )}
           </group>
-        );
+        ));
       })}
     </group>
   );
