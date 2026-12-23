@@ -1,22 +1,11 @@
-import {
-  AlertCircle,
-  Bot,
-  Cpu,
-  ExternalLink,
-  Loader2,
-  MessageCircle,
-  Minimize2,
-  Send,
-  TicketCheck,
-  User,
-  X,
-} from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { Link } from "@tanstack/react-router";
+import { BotIcon, MessageCircleIcon, MinusIcon, SendIcon, TicketCheckIcon, XIcon } from "lucide-react";
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 
+import { MessageContent } from "#/components/chat/message-content";
 import { Button } from "#/components/ui/button";
-import { ScrollArea } from "#/components/ui/scroll-area";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
+import { Spinner } from "#/components/ui/spinner";
 import { Textarea } from "#/components/ui/textarea";
 import { API_URL } from "#/environment";
 import { useAuth } from "#/lib/providers/auth";
@@ -50,14 +39,9 @@ export function ChatbotWidget() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [_isLoadingHistory, setIsLoadingHistory] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [models, setModels] = useState<AIModel[]>([]);
   const [selectedModel, setSelectedModel] = useState<string>("openrouter/auto");
-  const [isLoadingModels, setIsLoadingModels] = useState(false);
-  const [isModelMenuOpen, setIsModelMenuOpen] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Load chat history from database on mount
@@ -65,7 +49,6 @@ export function ChatbotWidget() {
     if (!tokens?.accessToken) return;
 
     const loadHistory = async () => {
-      setIsLoadingHistory(true);
       try {
         const response = await fetch(`${API_URL}/chatbot/history?limit=50`, {
           headers: {
@@ -78,39 +61,10 @@ export function ChatbotWidget() {
             messages: Array<{ role: "user" | "assistant"; content: string; timestamp: string }>;
           };
 
-          if (data.messages.length > 0) {
-            // Convert database messages to UI format
-            const loadedMessages: ChatMessage[] = data.messages.map((msg) => ({
-              role: msg.role,
-              content: msg.content,
-              timestamp: new Date(msg.timestamp),
-            }));
-            setMessages(loadedMessages);
-          } else {
-            // Show welcome message if no history
-            setMessages([
-              {
-                role: "assistant",
-                content:
-                  "Hi! I'm **Printly Assistant**. I can help you navigate the platform, explain features, or answer questions about designs, orders, and more. How can I help you today?",
-                timestamp: new Date(),
-              },
-            ]);
-          }
+          setMessages(data.messages.map((message) => ({ ...message, timestamp: new Date(message.timestamp) })));
         }
       } catch (err) {
         console.error("Failed to load chat history:", err);
-        // Show welcome message on error
-        setMessages([
-          {
-            role: "assistant",
-            content:
-              "Hi! I'm **Printly Assistant**. I can help you navigate the platform, explain features, or answer questions about designs, orders, and more. How can I help you today?",
-            timestamp: new Date(),
-          },
-        ]);
-      } finally {
-        setIsLoadingHistory(false);
       }
     };
 
@@ -122,7 +76,6 @@ export function ChatbotWidget() {
     if (!tokens?.accessToken) return;
 
     const loadModels = async () => {
-      setIsLoadingModels(true);
       try {
         const response = await fetch(`${API_URL}/chatbot/models`, {
           headers: {
@@ -155,8 +108,6 @@ export function ChatbotWidget() {
         }
       } catch (err) {
         console.error("Failed to load models:", err);
-      } finally {
-        setIsLoadingModels(false);
       }
     };
 
@@ -170,10 +121,10 @@ export function ChatbotWidget() {
     }
   }, [selectedModel]);
 
-  // Scroll to bottom when messages change
+  // Keep the latest message in view
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    scrollAreaRef.current?.scrollTo({ top: scrollAreaRef.current.scrollHeight });
+  }, [isLoading, isMinimized, isOpen, messages]);
 
   // Focus textarea when chat opens
   useEffect(() => {
@@ -182,27 +133,11 @@ export function ChatbotWidget() {
     }
   }, [isOpen, isMinimized]);
 
-  // Close model menu when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (isModelMenuOpen && !target.closest(".model-dropdown-container")) {
-        setIsModelMenuOpen(false);
-      }
-    };
-
-    if (isModelMenuOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
-    }
-  }, [isModelMenuOpen]);
-
   const sendMessage = useCallback(async () => {
     if (!inputValue.trim() || isLoading || !tokens?.accessToken) return;
 
     const userMessage = inputValue.trim();
     setInputValue("");
-    setError(null);
 
     // Add user message
     const newUserMessage: ChatMessage = {
@@ -214,9 +149,8 @@ export function ChatbotWidget() {
     setIsLoading(true);
 
     try {
-      // Prepare history (excluding welcome message and error messages)
       const history = messages
-        .filter((m) => !m.error && messages.indexOf(m) > 0) // Skip welcome message
+        .filter((m) => !m.error)
         .map((m) => ({
           role: m.role,
           content: m.content,
@@ -237,7 +171,7 @@ export function ChatbotWidget() {
 
       if (!response.ok) {
         const errorData = (await response.json().catch(() => ({}))) as { error?: string };
-        throw new Error(errorData.error || `Request failed with status ${response.status}`);
+        throw new Error(errorData.error || "The assistant could not answer. Try again in a moment.");
       }
 
       const data = (await response.json()) as { message: string; actions?: ToolAction[] };
@@ -253,15 +187,15 @@ export function ChatbotWidget() {
         },
       ]);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Failed to send message";
-      setError(errorMessage);
+      const errorMessage =
+        err instanceof Error ? err.message : "The assistant could not answer. Try again in a moment.";
 
       // Add error message to chat
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content: `Sorry, I encountered an error: ${errorMessage}`,
+          content: errorMessage,
           timestamp: new Date(),
           error: true,
         },
@@ -272,301 +206,165 @@ export function ChatbotWidget() {
   }, [inputValue, isLoading, tokens?.accessToken, messages, selectedModel]);
 
   // Handle key press
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       sendMessage();
     }
   };
 
-  // Format timestamp
-  const formatTime = (date: Date) => {
-    return formatMessageTime(date);
-  };
+  if (!tokens?.accessToken) return null;
 
-  // Don't render if not authenticated
-  if (!tokens?.accessToken) {
-    return null;
-  }
+  if (!isOpen)
+    return (
+      <Button
+        aria-label="Open Printly Assistant"
+        className="fixed right-4 bottom-[calc(1rem+var(--concept-notice-height))] z-50 size-14 rounded-full shadow-lg md:right-6 md:bottom-[calc(1.5rem+var(--concept-notice-height))] [&_svg]:size-6!"
+        onClick={() => setIsOpen(true)}
+        size="icon"
+        title="Printly Assistant"
+      >
+        <MessageCircleIcon />
+      </Button>
+    );
 
   return (
-    <>
-      {/* Chat Button */}
-      {!isOpen && (
-        <Button
-          className="fixed right-6 bottom-[calc(1.5rem+var(--concept-notice-height))] z-50 h-14 w-14 rounded-full shadow-lg transition-transform hover:scale-105"
-          onClick={() => setIsOpen(true)}
-          size="icon"
-        >
-          <MessageCircle className="h-6 w-6" />
-          <span className="sr-only">Open chat</span>
-        </Button>
+    <section
+      aria-label="Printly Assistant"
+      className={cn(
+        "fixed right-2 bottom-[calc(0.5rem+var(--concept-notice-height))] z-50 flex flex-col overflow-hidden rounded-xl border bg-background shadow-xl sm:right-6 sm:bottom-[calc(1.5rem+var(--concept-notice-height))]",
+        isMinimized
+          ? "w-72"
+          : "h-[min(38rem,calc(100dvh-1rem-var(--concept-notice-height)))] w-[calc(100vw-1rem)] sm:h-[min(38rem,calc(100dvh-6rem-var(--concept-notice-height)))] sm:w-104",
       )}
-
-      {/* Chat Window */}
-      {isOpen && (
-        <div
-          className={cn(
-            "fixed right-6 bottom-[calc(1.5rem+var(--concept-notice-height))] z-50 flex flex-col rounded-lg border bg-background shadow-2xl transition-all duration-200",
-            isMinimized ? "h-14 w-80" : "h-[600px] max-h-[85vh] w-[420px] max-w-[calc(100vw-2rem)]",
-          )}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.defaultPrevented) setIsOpen(false);
+      }}
+    >
+      <header className="flex h-14 shrink-0 items-center gap-2 pr-2 pl-4 not-last:border-b">
+        <BotIcon aria-hidden className="size-5" />
+        <h2 className="min-w-0 flex-1 truncate font-semibold">Printly Assistant</h2>
+        <Button
+          aria-expanded={!isMinimized}
+          aria-label={isMinimized ? "Expand" : "Minimize"}
+          onClick={() => setIsMinimized(!isMinimized)}
+          size="icon"
+          variant="ghost"
         >
-          {/* Header */}
-          <div className="flex items-center justify-between rounded-t-lg border-b bg-primary px-4 py-3 text-primary-foreground">
-            <div className="flex items-center gap-2">
-              <Bot className="h-5 w-5" />
-              <span className="font-semibold">Printly Assistant</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button
-                aria-label="Minimize"
-                className="text-primary-foreground hover:bg-primary-foreground/20"
-                onClick={() => setIsMinimized(!isMinimized)}
-                size="icon-sm"
-                variant="ghost"
-              >
-                <Minimize2 className="h-4 w-4" />
-              </Button>
-              <Button
-                className="text-primary-foreground hover:bg-primary-foreground/20"
-                onClick={() => setIsOpen(false)}
-                size="icon-sm"
-                variant="ghost"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
+          {isMinimized ? <MessageCircleIcon /> : <MinusIcon />}
+        </Button>
+        <Button aria-label="Close" onClick={() => setIsOpen(false)} size="icon" variant="ghost">
+          <XIcon />
+        </Button>
+      </header>
 
-          {/* Chat Content (hidden when minimized) */}
-          {!isMinimized && (
-            <>
-              {/* Messages */}
-              <ScrollArea className="flex-1 overflow-y-auto p-4" ref={scrollAreaRef}>
-                <div className="space-y-4 pb-2">
-                  {messages.map((message, index) => (
-                    <div
-                      className={cn("flex gap-3", message.role === "user" ? "justify-end" : "justify-start")}
-                      key={index}
-                    >
-                      {message.role === "assistant" && (
-                        <div
-                          className={cn(
-                            "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
-                            message.error ? "bg-destructive/10" : "bg-primary/10",
-                          )}
-                        >
-                          {message.error ? (
-                            <AlertCircle className="h-4 w-4 text-destructive" />
-                          ) : (
-                            <Bot className="h-4 w-4 text-primary" />
-                          )}
-                        </div>
-                      )}
-                      <div
-                        className={cn(
-                          "max-w-[70%] rounded-2xl px-4 py-2.5 text-sm shadow-sm",
-                          message.role === "user"
-                            ? "bg-primary text-primary-foreground"
-                            : message.error
-                              ? "bg-destructive/10 text-destructive"
-                              : "bg-muted",
-                        )}
-                      >
-                        {message.role === "user" ? (
-                          <p className="break-words whitespace-pre-wrap">{message.content}</p>
-                        ) : (
-                          <div className="prose prose-sm max-w-none dark:prose-invert">
-                            <ReactMarkdown
-                              components={{
-                                // Style inline code
-                                code: ({ className, children, ...props }) => {
-                                  const isInline = !className;
-                                  return isInline ? (
-                                    <code className="rounded bg-muted/50 px-1 py-0.5 font-mono text-xs" {...props}>
-                                      {children}
-                                    </code>
-                                  ) : (
-                                    <code className={cn("text-xs", className)} {...props}>
-                                      {children}
-                                    </code>
-                                  );
-                                },
-                                // Style code blocks
-                                pre: ({ children }) => (
-                                  <pre className="my-2 overflow-x-auto rounded-md bg-muted/50 p-2 text-xs">
-                                    {children}
-                                  </pre>
-                                ),
-                                // Style lists
-                                ul: ({ children }) => <ul className="my-2 ml-4 list-disc space-y-1">{children}</ul>,
-                                ol: ({ children }) => <ol className="my-2 ml-4 list-decimal space-y-1">{children}</ol>,
-                                // Style paragraphs
-                                p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
-                                // Style links
-                                a: ({ href, children }) => (
-                                  <a
-                                    className="text-primary underline hover:no-underline"
-                                    href={href}
-                                    rel="noopener noreferrer"
-                                    target="_blank"
-                                  >
-                                    {children}
-                                  </a>
-                                ),
-                                // Style strong/bold
-                                strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
-                              }}
-                              remarkPlugins={[remarkGfm]}
-                            >
-                              {message.content}
-                            </ReactMarkdown>
-                          </div>
-                        )}
-                        {/* Render action cards for tool executions */}
-                        {message.actions && message.actions.length > 0 && (
-                          <div className="mt-2 space-y-2">
-                            {message.actions.map((action, actionIdx) => (
-                              <div
-                                className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 p-2"
-                                key={actionIdx}
-                              >
-                                {action.type === "create_support_ticket" && (
-                                  <>
-                                    <TicketCheck className="h-4 w-4 shrink-0 text-primary" />
-                                    <div className="min-w-0 flex-1">
-                                      <p className="text-xs font-medium">Support ticket created</p>
-                                      {action.subject && (
-                                        <p className="truncate text-xs text-muted-foreground">{action.subject}</p>
-                                      )}
-                                    </div>
-                                    <a
-                                      className="shrink-0 text-primary hover:text-primary/80"
-                                      href="/chat"
-                                      title="Open Chat"
-                                    >
-                                      <ExternalLink className="h-3.5 w-3.5" />
-                                    </a>
-                                  </>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        <p
-                          className={cn(
-                            "mt-1 text-xs opacity-70",
-                            message.role === "user" ? "text-right" : "text-left",
-                          )}
-                        >
-                          {formatTime(message.timestamp)}
-                        </p>
-                      </div>
-                      {message.role === "user" && (
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary">
-                          <User className="h-4 w-4" />
-                        </div>
-                      )}
-                    </div>
-                  ))}
-
-                  {/* Loading indicator */}
-                  {isLoading && (
-                    <div className="flex justify-start gap-3">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                        <Bot className="h-4 w-4 text-primary" />
-                      </div>
-                      <div className="rounded-2xl bg-muted px-4 py-2.5">
-                        <div className="flex items-center gap-2">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          <span className="text-sm text-muted-foreground">Thinking...</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                  <div ref={messagesEndRef} />
-                </div>
-              </ScrollArea>
-
-              {/* Error banner */}
-              {error && (
-                <div className="border-t border-destructive/20 bg-destructive/10 px-4 py-2">
-                  <p className="text-xs text-destructive">{error}</p>
-                </div>
-              )}
-
-              {/* Input */}
-              <div className="border-t p-4">
-                <div className="flex items-end gap-2">
-                  <Textarea
-                    className="max-h-[100px] min-h-[40px] resize-none"
-                    disabled={isLoading}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    placeholder="Type a message..."
-                    ref={textareaRef}
-                    rows={1}
-                    value={inputValue}
-                  />
-                  {models.length > 0 && (
-                    <div className="model-dropdown-container relative">
-                      <Button
-                        className="shrink-0"
-                        disabled={isLoading || isLoadingModels}
-                        onClick={() => setIsModelMenuOpen(!isModelMenuOpen)}
-                        size="icon"
-                        title="Change AI Model"
-                        variant="outline"
-                      >
-                        <Cpu className="h-4 w-4" />
-                      </Button>
-                      {isModelMenuOpen && (
-                        <div className="absolute right-0 bottom-full z-50 mb-2 w-56 rounded-lg border border-input bg-popover shadow-lg">
-                          <div className="p-3">
-                            <p className="mb-2 text-xs font-semibold text-muted-foreground">AI Model</p>
-                            <div className="max-h-64 space-y-1 overflow-y-auto">
-                              {models.map((model) => (
-                                <button
-                                  className={cn(
-                                    "w-full rounded-md px-3 py-2 text-left text-sm transition-colors",
-                                    selectedModel === model.id
-                                      ? "bg-primary text-primary-foreground"
-                                      : "text-foreground hover:bg-muted",
-                                  )}
-                                  key={model.id}
-                                  onClick={() => {
-                                    setSelectedModel(model.id);
-                                    setIsModelMenuOpen(false);
-                                  }}
-                                >
-                                  <div className="font-medium">{model.displayName}</div>
-                                  <div className="line-clamp-2 text-xs opacity-70">{model.description}</div>
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  <Button
-                    aria-label="Send"
-                    className="shrink-0"
-                    disabled={!inputValue.trim() || isLoading}
-                    onClick={sendMessage}
-                    size="icon"
-                  >
-                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                  </Button>
-                </div>
-                <p className="mt-2 text-center text-xs text-muted-foreground">
-                  Press Enter to send, Shift+Enter for new line
+      {!isMinimized && (
+        <>
+          <div
+            aria-label="Messages"
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+            ref={scrollAreaRef}
+            role="log"
+            tabIndex={0}
+          >
+            {messages.length === 0 && (
+              <div className="m-auto flex max-w-xs flex-col gap-1 text-center text-sm">
+                <p className="font-medium">How can I help?</p>
+                <p className="text-pretty text-muted-foreground">
+                  Ask about designs, orders, or finding your way around Printly. Answers come from AI and can be wrong.
                 </p>
               </div>
-            </>
-          )}
-        </div>
+            )}
+            {messages.map((message, index) => (
+              <div
+                className={cn(
+                  "flex max-w-[85%] flex-col gap-1",
+                  message.role === "user" ? "items-end self-end" : "items-start self-start",
+                )}
+                key={index}
+              >
+                <div
+                  className={cn(
+                    "max-w-full rounded-2xl px-3.5 py-2",
+                    message.role === "user"
+                      ? "bg-primary text-sm wrap-anywhere whitespace-pre-wrap text-primary-foreground"
+                      : message.error
+                        ? "border border-destructive/40 text-destructive"
+                        : "bg-muted",
+                  )}
+                >
+                  {message.role === "user" ? message.content : <MessageContent>{message.content}</MessageContent>}
+                </div>
+                {message.actions
+                  ?.filter((action) => action.type === "create_support_ticket")
+                  .map((action) => (
+                    <Link
+                      className="flex max-w-full items-center gap-2 rounded-xl border p-3 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                      key={action.conversationId}
+                      search={{ conversation: action.conversationId }}
+                      to="/chat"
+                    >
+                      <TicketCheckIcon aria-hidden className="size-4 shrink-0" />
+                      <span className="min-w-0">
+                        <span className="block font-medium">Open Your Support Conversation</span>
+                        <span className="block truncate text-muted-foreground">{action.subject}</span>
+                      </span>
+                    </Link>
+                  ))}
+                <span className="text-xs text-muted-foreground">{formatMessageTime(message.timestamp)}</span>
+              </div>
+            ))}
+            {isLoading && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                <Spinner />
+                Thinking…
+              </div>
+            )}
+          </div>
+
+          <div className="shrink-0 p-3 pt-0">
+            <div className="flex flex-col rounded-xl border p-1.5 transition-shadow has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-3 has-[textarea:focus-visible]:ring-ring/50">
+              <Textarea
+                aria-label="Message"
+                className="max-h-32 min-h-10 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
+                onChange={(event) => setInputValue(event.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Ask a question"
+                ref={textareaRef}
+                rows={1}
+                value={inputValue}
+              />
+              <div className="flex items-center justify-between gap-2">
+                {models.length > 0 ? (
+                  <Select onValueChange={setSelectedModel} value={selectedModel}>
+                    <SelectTrigger
+                      aria-label="AI Model"
+                      className="max-w-56 min-w-0 border-0 bg-transparent text-muted-foreground shadow-none dark:bg-transparent"
+                      size="sm"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {models.map((model) => (
+                          <SelectItem key={model.id} title={model.description} value={model.id}>
+                            {model.displayName}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <span />
+                )}
+                <Button aria-label="Send" disabled={!inputValue.trim() || isLoading} onClick={sendMessage} size="icon">
+                  <SendIcon />
+                </Button>
+              </div>
+            </div>
+          </div>
+        </>
       )}
-    </>
+    </section>
   );
 }

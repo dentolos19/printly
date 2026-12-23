@@ -1,9 +1,18 @@
-import { Loader2, Sparkles } from "lucide-react";
+import { SparklesIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import { Button } from "#/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "#/components/ui/dialog";
-import { Label } from "#/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "#/components/ui/dialog";
+import { Field, FieldError, FieldGroup, FieldLabel } from "#/components/ui/field";
+import { Input } from "#/components/ui/input";
+import { Spinner } from "#/components/ui/spinner";
 import { Textarea } from "#/components/ui/textarea";
 import { API_URL } from "#/environment";
 
@@ -40,13 +49,13 @@ export function AiMessageAssistant({ isOpen, onClose, onInsert, subject, authori
 
       const response = await authorizedFetch(`${API_URL}/generate/text?prompt=${encodeURIComponent(prompt)}`);
       if (!response.ok) {
-        throw new Error("Failed to generate text");
+        throw new Error("The draft could not be written.");
       }
       const generatedText = await response.text();
       setDraft(generatedText);
       setHasGenerated(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(err instanceof Error ? err.message : "The draft could not be written.");
     } finally {
       setIsGenerating(false);
     }
@@ -70,13 +79,13 @@ export function AiMessageAssistant({ isOpen, onClose, onInsert, subject, authori
 
       const response = await authorizedFetch(`${API_URL}/generate/text?prompt=${encodeURIComponent(prompt)}`);
       if (!response.ok) {
-        throw new Error("Failed to refine text");
+        throw new Error("The draft could not be changed.");
       }
       const refinedText = await response.text();
       setDraft(refinedText);
       setRefinement("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(err instanceof Error ? err.message : "The draft could not be written.");
     } finally {
       setIsGenerating(false);
     }
@@ -100,85 +109,52 @@ export function AiMessageAssistant({ isOpen, onClose, onInsert, subject, authori
 
   return (
     <Dialog onOpenChange={(open) => !open && handleClose()} open={isOpen}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent>
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary" />
-            AI Assistant
-          </DialogTitle>
-          <p className="text-sm text-muted-foreground">Draft a support message with AI help</p>
+          <DialogTitle>Draft With AI</DialogTitle>
+          <DialogDescription>For your message about “{subject}”.</DialogDescription>
         </DialogHeader>
-
-        <div className="grid gap-4 py-2">
-          {/* Context */}
-          <div className="rounded-md bg-muted px-3 py-2 text-sm">
-            <span className="text-muted-foreground">Subject:</span> <span className="font-medium">{subject}</span>
-          </div>
-
-          {/* Main draft textarea */}
-          <div className="grid gap-2">
-            <Label htmlFor="ai-draft">Your message</Label>
-            <div className="flex gap-2">
-              <Sparkles className="mt-2.5 h-4 w-4 shrink-0 text-primary/40" />
-              <Textarea
-                className="border-primary/20 focus-visible:ring-primary/30"
-                disabled={isGenerating}
-                id="ai-draft"
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="Start typing what you want to say, or click Generate to let AI draft it for you..."
-                rows={5}
-                value={draft}
-              />
-            </div>
-          </div>
-
-          {/* Generate / Regenerate button */}
-          <Button className="w-fit gap-2" disabled={isGenerating} onClick={handleGenerate} size="sm" variant="outline">
-            {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            {hasGenerated ? "Regenerate" : "Generate"}
-          </Button>
-
-          {/* Error */}
-          {error && <p className="text-sm text-destructive">{error}</p>}
-
-          {/* Refinement section — only after first generation */}
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="ai-draft">Message</FieldLabel>
+            <Textarea
+              disabled={isGenerating}
+              id="ai-draft"
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="Add a few words about what you need, or leave this empty."
+              rows={6}
+              value={draft}
+            />
+          </Field>
           {hasGenerated && (
-            <div className="grid gap-2">
-              <Label className="text-sm text-muted-foreground" htmlFor="ai-refine">
-                Want to refine? Provide additional instructions:
-              </Label>
+            <Field>
+              <FieldLabel htmlFor="ai-refine">What Should Change?</FieldLabel>
               <div className="flex gap-2">
-                <Textarea
+                <Input
                   disabled={isGenerating}
                   id="ai-refine"
-                  onChange={(e) => setRefinement(e.target.value)}
-                  placeholder="E.g., Make it more formal, add urgency, mention we need this by Friday..."
-                  rows={2}
+                  onChange={(event) => setRefinement(event.target.value)}
+                  placeholder="Make it shorter"
                   value={refinement}
                 />
+                <Button disabled={isGenerating || !refinement.trim()} onClick={handleRefine} variant="outline">
+                  Refine
+                </Button>
               </div>
-            </div>
+            </Field>
           )}
-        </div>
-
-        <DialogFooter className="justify-end gap-3 px-6 py-4">
+          {error && <FieldError>{error}</FieldError>}
+        </FieldGroup>
+        <DialogFooter>
+          <Button className="sm:mr-auto" disabled={isGenerating} onClick={handleGenerate} variant="outline">
+            {isGenerating ? <Spinner data-icon="inline-start" /> : <SparklesIcon data-icon="inline-start" />}
+            {isGenerating ? "Writing…" : hasGenerated ? "Write Again" : "Write a Draft"}
+          </Button>
           <Button onClick={handleClose} variant="outline">
             Cancel
           </Button>
-          {hasGenerated && (
-            <Button
-              className="text-primary"
-              disabled={isGenerating || !refinement.trim()}
-              onClick={handleRefine}
-              variant="outline"
-            >
-              {isGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Refine
-            </Button>
-          )}
-          <Button className="gap-1.5" disabled={!draft.trim()} onClick={handleInsert}>
-            Insert
-            <Sparkles className="h-3.5 w-3.5" />
+          <Button disabled={isGenerating || !draft.trim()} onClick={handleInsert}>
+            Use Message
           </Button>
         </DialogFooter>
       </DialogContent>

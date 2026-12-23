@@ -1,28 +1,18 @@
-import { cn } from "#/lib/utils";
+export type TypingIndicatorProps = { users: { userId: string; userName: string }[] };
 
-export interface TypingIndicatorProps {
-  users: Array<{ userId: string; userName: string; isAdmin: boolean }>;
-  className?: string;
-}
-
-export function TypingIndicator({ users, className }: TypingIndicatorProps) {
-  if (users.length === 0) return null;
-
-  const displayText =
-    users.length === 1
-      ? `${users[0].userName} is typing`
-      : users.length === 2
-        ? `${users[0].userName} and ${users[1].userName} are typing`
-        : `${users[0].userName} and ${users.length - 1} others are typing`;
+/** Says who is typing. It keeps its height while nobody is, so the messages above it stay still. */
+export function TypingIndicator({ users }: TypingIndicatorProps) {
+  const [first, second] = users;
+  const text =
+    users.length > 2
+      ? `${first.userName} and ${users.length - 1} others are typing…`
+      : second
+        ? `${first.userName} and ${second.userName} are typing…`
+        : first && `${first.userName} is typing…`;
 
   return (
-    <div className={cn("flex items-center gap-2 px-4 py-2", className)}>
-      <div className="flex gap-1">
-        <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/50 [animation-delay:-0.3s]" />
-        <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/50 [animation-delay:-0.15s]" />
-        <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/50" />
-      </div>
-      <span className="text-xs text-muted-foreground">{displayText}</span>
-    </div>
+    <p aria-live="polite" className="h-5 truncate text-xs text-muted-foreground">
+      {text}
+    </p>
   );
 }

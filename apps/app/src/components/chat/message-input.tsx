@@ -1,10 +1,11 @@
-import { CornerUpLeft, File, Mic, Paperclip, Send, X } from "lucide-react";
-import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
+import { FileIcon, MicIcon, PaperclipIcon, SendIcon, XIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { formatFileSize } from "#/components/chat/file-attachment";
 import { Button } from "#/components/ui/button";
 import { Textarea } from "#/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "#/components/ui/tooltip";
+import { toPlainText } from "#/lib/message";
 
 export interface ReplyInfo {
   messageId: string;
@@ -12,23 +13,21 @@ export interface ReplyInfo {
   content: string;
 }
 
-export interface MessageInputProps {
+export type MessageInputProps = {
+  disabled: boolean;
+  replyTo: ReplyInfo | null;
+  onCancelReply: () => void;
   onSend: (content: string, replyToMessageId?: string) => void;
-  onSendFile?: (file: File, content: string, replyToMessageId?: string) => void;
-  onSendVoice?: (blob: Blob, duration: number, replyToMessageId?: string) => void;
-  onTypingStart?: () => void;
-  onTypingStop?: () => void;
-  disabled?: boolean;
-  placeholder?: string;
-  replyTo?: ReplyInfo | null;
-  onCancelReply?: () => void;
-  allowFileUpload?: boolean;
-  allowVoiceMessage?: boolean;
-  maxFileSizeMB?: number;
-  acceptedFileTypes?: string;
-}
+  onSendFile: (file: File, content: string, replyToMessageId?: string) => void;
+  onSendVoice: (blob: Blob, duration: number, replyToMessageId?: string) => void;
+  onTypingStart: () => void;
+  onTypingStop: () => void;
+};
 
-const ACCEPTED_FILE_TYPES = "image/*,video/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt";
+// Match the types and size that the server accepts
+const ACCEPTED_FILE_TYPES =
+  "image/png,image/jpeg,image/gif,image/webp,application/pdf,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a,audio/webm,video/mp4,video/webm";
+const MAX_FILE_SIZE_MB = 50;
 const MAX_RECORDING_SECONDS = 120;
 
 function formatRecordingTime(seconds: number): string {
@@ -37,392 +36,292 @@ function formatRecordingTime(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
-export const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(
-  (
-    {
-      onSend,
-      onSendFile,
-      onSendVoice,
-      onTypingStart,
-      onTypingStop,
-      disabled,
-      placeholder = "Type a message...",
-      replyTo,
-      onCancelReply,
-      allowFileUpload = true,
-      allowVoiceMessage = true,
-      maxFileSizeMB = 50,
-      acceptedFileTypes = ACCEPTED_FILE_TYPES,
+export function MessageInput({
+  disabled,
+  onCancelReply,
+  onSend,
+  onSendFile,
+  onSendVoice,
+  onTypingStart,
+  onTypingStop,
+  replyTo,
+}: MessageInputProps) {
+  const [content, setContent] = useState("");
+  const [isTyping, setIsTyping] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [filePreview, setFilePreview] = useState<string | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingDuration, setRecordingDuration] = useState(0);
+
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const sendRecordingRef = useRef(false);
+
+  const handleTyping = useCallback(() => {
+    if (!isTyping) {
+      setIsTyping(true);
+      onTypingStart();
+    }
+
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    }
+
+    typingTimeoutRef.current = setTimeout(() => {
+      setIsTyping(false);
+      onTypingStop();
+    }, 3000);
+  }, [isTyping, onTypingStart, onTypingStop]);
+
+  const clearInput = useCallback(() => {
+    setContent("");
+    setSelectedFile(null);
+    setFilePreview(null);
+    onCancelReply();
+
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    }
+    if (isTyping) {
+      setIsTyping(false);
+      onTypingStop();
+    }
+  }, [isTyping, onTypingStop, onCancelReply]);
+
+  const handleSend = useCallback(() => {
+    if (disabled) return;
+
+    // Send file with optional message
+    if (selectedFile) {
+      onSendFile(selectedFile, content.trim(), replyTo?.messageId);
+      clearInput();
+      return;
+    }
+
+    // Send text message
+    if (content.trim()) {
+      onSend(content.trim(), replyTo?.messageId);
+      clearInput();
+    }
+  }, [content, disabled, onSend, onSendFile, selectedFile, replyTo, clearInput]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setContent(e.target.value);
+    handleTyping();
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Check file size
+    if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+      toast.error(`Choose a file that is ${MAX_FILE_SIZE_MB} MB or smaller.`);
+      e.target.value = "";
+      return;
+    }
+
+    setSelectedFile(file);
+
+    // Create preview for images
+    if (file.type.startsWith("image/")) {
+      const reader = new FileReader();
+      reader.onload = (e) => setFilePreview(e.target?.result as string);
+      reader.readAsDataURL(file);
+    } else {
+      setFilePreview(null);
+    }
+
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const clearSelectedFile = () => {
+    setSelectedFile(null);
+    setFilePreview(null);
+  };
+
+  const endRecording = (send: boolean) => {
+    const recorder = mediaRecorderRef.current;
+    if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
+    recordingIntervalRef.current = null;
+    if (!send) audioChunksRef.current = [];
+    sendRecordingRef.current = send;
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+  };
+
+  const startRecording = async () => {
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (error) {
+      console.error("Failed to start recording:", error);
+      toast.error("Printly cannot use your microphone. Allow it in your browser, then try again.");
+      return;
+    }
+
+    const recorder = new MediaRecorder(stream, {
+      mimeType: MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4",
+    });
+    audioChunksRef.current = [];
+    mediaRecorderRef.current = recorder;
+    const startedAt = Date.now();
+    const getSeconds = () => Math.min(Math.floor((Date.now() - startedAt) / 1000), MAX_RECORDING_SECONDS);
+
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) audioChunksRef.current.push(event.data);
+    };
+    recorder.onstop = () => {
+      for (const track of stream.getTracks()) track.stop();
+      setIsRecording(false);
+      const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType });
+      if (sendRecordingRef.current && blob.size > 0) {
+        onSendVoice(blob, Math.max(getSeconds(), 1), replyTo?.messageId);
+        onCancelReply();
+      }
+    };
+
+    recorder.start(100);
+    setIsRecording(true);
+    setRecordingDuration(0);
+    recordingIntervalRef.current = setInterval(() => {
+      setRecordingDuration(getSeconds());
+      if (getSeconds() >= MAX_RECORDING_SECONDS) endRecording(true);
+    }, 1000);
+  };
+
+  // Leaving the page turns the microphone off and drops the recording
+  const endRecordingRef = useRef(endRecording);
+  useEffect(() => {
+    endRecordingRef.current = endRecording;
+  });
+  useEffect(
+    () => () => {
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      endRecordingRef.current(false);
     },
-    ref,
-  ) => {
-    const [content, setContent] = useState("");
-    const [isTyping, setIsTyping] = useState(false);
-    const [selectedFile, setSelectedFile] = useState<File | null>(null);
-    const [filePreview, setFilePreview] = useState<string | null>(null);
-    const [isRecording, setIsRecording] = useState(false);
-    const [recordingDuration, setRecordingDuration] = useState(0);
-    const [recordingError, setRecordingError] = useState<string | null>(null);
+    [],
+  );
 
-    const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-    const internalRef = useRef<HTMLTextAreaElement>(null);
-    const textareaRef = (ref as React.RefObject<HTMLTextAreaElement>) || internalRef;
-    const fileInputRef = useRef<HTMLInputElement>(null);
-    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-    const audioChunksRef = useRef<Blob[]>([]);
-    const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
-    const recordingDurationRef = useRef(0);
+  useEffect(() => {
+    if (replyTo && textareaRef.current) {
+      textareaRef.current.focus();
+    }
+  }, [replyTo]);
 
-    const handleTyping = useCallback(() => {
-      if (!isTyping) {
-        setIsTyping(true);
-        onTypingStart?.();
-      }
+  const canSend = content.trim() || selectedFile;
 
-      if (typingTimeoutRef.current) {
-        clearTimeout(typingTimeoutRef.current);
-      }
+  return (
+    <div className="flex flex-col gap-2">
+      {replyTo && (
+        <div className="flex items-center gap-2 border-l-2 pl-3">
+          <div className="min-w-0 flex-1 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">Replying to {replyTo.senderName}</span>
+            <p className="truncate">{toPlainText(replyTo.content)}</p>
+          </div>
+          <Button aria-label="Cancel Reply" onClick={onCancelReply} size="icon-sm" variant="ghost">
+            <XIcon />
+          </Button>
+        </div>
+      )}
 
-      typingTimeoutRef.current = setTimeout(() => {
-        setIsTyping(false);
-        onTypingStop?.();
-      }, 3000);
-    }, [isTyping, onTypingStart, onTypingStop]);
-
-    const clearInput = useCallback(() => {
-      setContent("");
-      setSelectedFile(null);
-      setFilePreview(null);
-      onCancelReply?.();
-
-      if (typingTimeoutRef.current) {
-        clearTimeout(typingTimeoutRef.current);
-      }
-      if (isTyping) {
-        setIsTyping(false);
-        onTypingStop?.();
-      }
-    }, [isTyping, onTypingStop, onCancelReply]);
-
-    const handleSend = useCallback(() => {
-      if (disabled) return;
-
-      // Send file with optional message
-      if (selectedFile && onSendFile) {
-        onSendFile(selectedFile, content.trim(), replyTo?.messageId);
-        clearInput();
-        return;
-      }
-
-      // Send text message
-      if (content.trim()) {
-        onSend(content.trim(), replyTo?.messageId);
-        clearInput();
-      }
-    }, [content, disabled, onSend, onSendFile, selectedFile, replyTo, clearInput]);
-
-    const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        handleSend();
-      }
-    };
-
-    const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      setContent(e.target.value);
-      handleTyping();
-    };
-
-    const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-
-      // Check file size
-      if (file.size > maxFileSizeMB * 1024 * 1024) {
-        toast.error(`Choose a file smaller than ${maxFileSizeMB} MB.`);
-        e.target.value = "";
-        return;
-      }
-
-      setSelectedFile(file);
-
-      // Create preview for images
-      if (file.type.startsWith("image/")) {
-        const reader = new FileReader();
-        reader.onload = (e) => setFilePreview(e.target?.result as string);
-        reader.readAsDataURL(file);
-      } else {
-        setFilePreview(null);
-      }
-
-      // Reset file input
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
-    };
-
-    const clearSelectedFile = () => {
-      setSelectedFile(null);
-      setFilePreview(null);
-    };
-
-    const startRecording = async () => {
-      try {
-        setRecordingError(null);
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-
-        const mediaRecorder = new MediaRecorder(stream, {
-          mimeType: MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4",
-        });
-
-        audioChunksRef.current = [];
-        mediaRecorderRef.current = mediaRecorder;
-
-        mediaRecorder.ondataavailable = (e) => {
-          if (e.data.size > 0) {
-            audioChunksRef.current.push(e.data);
-          }
-        };
-
-        mediaRecorder.onstop = () => {
-          const audioBlob = new Blob(audioChunksRef.current, {
-            type: mediaRecorder.mimeType,
-          });
-
-          // Stop all tracks
-          stream.getTracks().forEach((track) => track.stop());
-
-          // Use the ref for duration since state may be stale in this closure
-          const finalDuration = recordingDurationRef.current;
-          if (onSendVoice && audioBlob.size > 0 && finalDuration > 0) {
-            onSendVoice(audioBlob, finalDuration, replyTo?.messageId);
-            onCancelReply?.();
-          }
-
-          setRecordingDuration(0);
-          recordingDurationRef.current = 0;
-        };
-
-        mediaRecorder.start(100);
-        setIsRecording(true);
-        setRecordingDuration(0);
-
-        // Start duration counter
-        recordingIntervalRef.current = setInterval(() => {
-          setRecordingDuration((prev) => {
-            const next = prev >= MAX_RECORDING_SECONDS ? prev : prev + 1;
-            recordingDurationRef.current = next;
-            if (prev >= MAX_RECORDING_SECONDS) {
-              stopRecording();
-            }
-            return next;
-          });
-        }, 1000);
-      } catch (err) {
-        console.error("Failed to start recording:", err);
-        setRecordingError("Microphone access denied. Please allow microphone access.");
-      }
-    };
-
-    const stopRecording = useCallback(() => {
-      if (mediaRecorderRef.current && isRecording) {
-        mediaRecorderRef.current.stop();
-        setIsRecording(false);
-
-        if (recordingIntervalRef.current) {
-          clearInterval(recordingIntervalRef.current);
-          recordingIntervalRef.current = null;
-        }
-      }
-    }, [isRecording]);
-
-    const cancelRecording = useCallback(() => {
-      if (mediaRecorderRef.current && isRecording) {
-        // Clear chunks before stopping so onstop doesn't send
-        audioChunksRef.current = [];
-        setRecordingDuration(0);
-        recordingDurationRef.current = 0;
-        mediaRecorderRef.current.stop();
-        setIsRecording(false);
-
-        if (recordingIntervalRef.current) {
-          clearInterval(recordingIntervalRef.current);
-          recordingIntervalRef.current = null;
-        }
-      }
-    }, [isRecording]);
-
-    useEffect(() => {
-      return () => {
-        if (typingTimeoutRef.current) {
-          clearTimeout(typingTimeoutRef.current);
-        }
-        if (recordingIntervalRef.current) {
-          clearInterval(recordingIntervalRef.current);
-        }
-      };
-    }, []);
-
-    useEffect(() => {
-      if (replyTo && textareaRef.current) {
-        textareaRef.current.focus();
-      }
-    }, [replyTo, textareaRef]);
-
-    const canSend = content.trim() || selectedFile;
-
-    return (
-      <div className="border-t bg-background p-4">
-        {replyTo && (
-          <div className="mb-3 flex items-center gap-2 rounded-lg border-l-2 border-l-primary bg-muted/50 px-3 py-2">
-            <CornerUpLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <div className="min-w-0 flex-1">
-              <span className="text-xs font-medium text-primary">Replying to {replyTo.senderName}</span>
-              <p className="truncate text-xs text-muted-foreground">{replyTo.content}</p>
+      {selectedFile && (
+        <div className="flex items-center gap-3 rounded-xl border p-2">
+          {filePreview ? (
+            <img alt="" className="size-10 rounded-md object-cover" src={filePreview} />
+          ) : (
+            <div className="flex size-10 items-center justify-center rounded-md bg-muted text-muted-foreground">
+              <FileIcon aria-hidden className="size-5" />
             </div>
-            <Button className="h-6 w-6 shrink-0" onClick={onCancelReply} size="icon" variant="ghost">
-              <X className="h-4 w-4" />
+          )}
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="truncate font-medium">{selectedFile.name}</p>
+            <p className="text-xs text-muted-foreground">{formatFileSize(selectedFile.size)}</p>
+          </div>
+          <Button aria-label="Remove File" onClick={clearSelectedFile} size="icon-sm" variant="ghost">
+            <XIcon />
+          </Button>
+        </div>
+      )}
+
+      {isRecording ? (
+        <div className="flex min-h-14 items-center gap-2 rounded-xl border p-1.5 pl-4">
+          <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-destructive" />
+          <span className="flex-1 text-sm tabular-nums" role="timer">
+            Recording {formatRecordingTime(recordingDuration)}
+          </span>
+          <Button onClick={() => endRecording(false)} variant="ghost">
+            Cancel
+          </Button>
+          <Button disabled={recordingDuration === 0} onClick={() => endRecording(true)}>
+            <SendIcon data-icon="inline-start" />
+            Send
+          </Button>
+        </div>
+      ) : (
+        <div className="flex min-h-14 items-end gap-1 rounded-xl border bg-background p-1.5 transition-shadow has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-3 has-[textarea:focus-visible]:ring-ring/50">
+          <Button
+            aria-label="Attach File"
+            className="shrink-0"
+            disabled={disabled}
+            onClick={() => fileInputRef.current?.click()}
+            size="icon-lg"
+            title="Attach File"
+            variant="ghost"
+          >
+            <PaperclipIcon />
+          </Button>
+          <input
+            accept={ACCEPTED_FILE_TYPES}
+            aria-label="File"
+            className="hidden"
+            onChange={handleFileSelect}
+            ref={fileInputRef}
+            type="file"
+          />
+          <Textarea
+            aria-label="Message"
+            className="max-h-40 min-h-10 resize-none border-0 bg-transparent py-2.5 shadow-none focus-visible:ring-0 dark:bg-transparent"
+            maxLength={10_000}
+            onChange={handleChange}
+            onKeyDown={handleKeyDown}
+            placeholder="Write a message"
+            ref={textareaRef}
+            rows={1}
+            value={content}
+          />
+          {canSend ? (
+            <Button aria-label="Send" className="shrink-0" disabled={disabled} onClick={handleSend} size="icon-lg">
+              <SendIcon />
             </Button>
-          </div>
-        )}
-
-        {selectedFile && (
-          <div className="mb-3 flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2">
-            {filePreview ? (
-              <img alt="Preview" className="h-12 w-12 rounded object-cover" src={filePreview} />
-            ) : (
-              <div className="flex h-12 w-12 items-center justify-center rounded bg-muted">
-                <File className="h-6 w-6 text-muted-foreground" />
-              </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{selectedFile.name}</p>
-              <p className="text-xs text-muted-foreground">{(selectedFile.size / 1024 / 1024).toFixed(2)} MB</p>
-            </div>
-            <Button className="h-6 w-6 shrink-0" onClick={clearSelectedFile} size="icon" variant="ghost">
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        )}
-
-        {recordingError && <div className="mb-3 text-sm text-destructive">{recordingError}</div>}
-
-        {isRecording ? (
-          <div className="flex w-full items-center justify-between gap-3 rounded-xl bg-red-50 px-4 py-3 dark:bg-red-950/30">
-            {/* Recording indicator */}
-            <div className="flex items-center gap-2">
-              <div className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
-              <span className="text-sm font-medium text-red-600 dark:text-red-400">
-                {formatRecordingTime(recordingDuration)}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {/* Cancel - discard the recording */}
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      className="h-9 w-9 text-red-500 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/30"
-                      onClick={cancelRecording}
-                      size="icon"
-                      variant="ghost"
-                    >
-                      <X className="h-5 w-5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Cancel recording</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-
-              {/* Send - stop recording and send it */}
-              <Button
-                className="gap-1.5 rounded-full bg-blue-600 px-4 hover:bg-blue-700"
-                onClick={stopRecording}
-                size="sm"
-              >
-                <Send className="h-4 w-4" />
-                Send
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-end gap-2">
-            {allowFileUpload && onSendFile && (
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      aria-label="Attach File"
-                      className="h-10 w-10 shrink-0"
-                      disabled={disabled}
-                      onClick={() => fileInputRef.current?.click()}
-                      size="icon"
-                      variant="ghost"
-                    >
-                      <Paperclip className="h-5 w-5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Attach file</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            )}
-
-            <input
-              accept={acceptedFileTypes}
-              className="hidden"
-              onChange={handleFileSelect}
-              ref={fileInputRef}
-              type="file"
-            />
-
-            <Textarea
-              className="max-h-[120px] min-h-[44px] resize-none rounded-xl"
+          ) : (
+            <Button
+              aria-label="Record Voice Message"
+              className="shrink-0"
               disabled={disabled}
-              onChange={handleChange}
-              onKeyDown={handleKeyDown}
-              placeholder={placeholder}
-              ref={textareaRef}
-              rows={1}
-              value={content}
-            />
-
-            {allowVoiceMessage && onSendVoice && !canSend && (
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      aria-label="Record Voice Message"
-                      className="h-10 w-10 shrink-0"
-                      disabled={disabled}
-                      onClick={startRecording}
-                      size="icon"
-                      variant="ghost"
-                    >
-                      <Mic className="h-5 w-5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Record voice message</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            )}
-
-            {canSend && (
-              <Button
-                aria-label="Send"
-                className="h-10 w-10 shrink-0 rounded-full bg-blue-600 hover:bg-blue-700"
-                disabled={disabled}
-                onClick={handleSend}
-                size="icon"
-              >
-                <Send className="h-5 w-5" />
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
-    );
-  },
-);
-
-MessageInput.displayName = "MessageInput";
+              onClick={startRecording}
+              size="icon-lg"
+              title="Record Voice Message"
+              variant="ghost"
+            >
+              <MicIcon />
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

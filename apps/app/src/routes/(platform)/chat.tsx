@@ -1,39 +1,17 @@
 import * as signalR from "@microsoft/signalr";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Circle,
-  Clock,
-  Loader2,
-  MessageSquarePlus,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Phone,
-  RefreshCw,
-  Sparkles,
-  Video,
-  Wifi,
-  WifiOff,
-  XCircle,
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PlusIcon, SparklesIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { CallInterface, IncomingCallNotification } from "#/components/call-interface";
 import {
   AiMessageAssistant,
-  CallMessage,
-  ChatDateSeparator,
-  ChatMessage,
-  ConversationList,
   ConversationSummary as ConversationSummaryDialog,
-  MessageInput,
+  ConversationWorkspace,
   type ReplyInfo,
-  TypingIndicator,
 } from "#/components/chat";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -41,56 +19,17 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "#/components/ui/dialog";
+import { Field, FieldGroup, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
-import { Label } from "#/components/ui/label";
-import { ScrollArea } from "#/components/ui/scroll-area";
 import { Textarea } from "#/components/ui/textarea";
 import { API_URL } from "#/environment";
 import { useAuth } from "#/lib/providers/auth";
 import { conversationSearch } from "#/lib/search";
-import type { ConversationMessage, ConversationSummary } from "#/lib/server/conversation";
+import type { ConversationMessage, ConversationPriority, ConversationSummary } from "#/lib/server/conversation";
 import { type CallTokenResponse, CallType, type IncomingCallData } from "#/lib/types/call";
-import { cn } from "#/lib/utils";
 
 const HUB_URL = `${API_URL}/hubs/conversation`;
-
-// Status labels and colors - improved visual hierarchy
-const STATUS_LABELS: Record<number, string> = {
-  0: "Pending",
-  1: "Active",
-  2: "Resolved",
-  3: "Closed",
-};
-
-const STATUS_COLORS: Record<number, string> = {
-  0: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-400 dark:border-amber-800",
-  1: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400 dark:border-emerald-800",
-  2: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-400 dark:border-blue-800",
-  3: "bg-gray-50 text-gray-500 border-gray-200 dark:bg-gray-900/50 dark:text-gray-400 dark:border-gray-700",
-};
-
-const STATUS_ICONS: Record<number, typeof Circle> = {
-  0: Clock,
-  1: Circle,
-  2: CheckCircle2,
-  3: XCircle,
-};
-
-const PRIORITY_LABELS: Record<number, string> = {
-  0: "Low",
-  1: "Normal",
-  2: "High",
-  3: "Urgent",
-};
-
-const PRIORITY_COLORS: Record<number, string> = {
-  0: "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-900/50 dark:text-slate-400 dark:border-slate-700",
-  1: "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-400 dark:border-sky-800",
-  2: "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/50 dark:text-orange-400 dark:border-orange-800",
-  3: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-400 dark:border-red-800",
-};
 
 interface TypingUser {
   userId: string;
@@ -116,13 +55,12 @@ function ChatPage() {
   const [newMessage, setNewMessage] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [lastError, setLastError] = useState<string | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [listOpen, setListOpen] = useState(true);
 
   /** Opens a conversation. Small screens have room for only the list or the messages, so the list closes. */
   const openConversation = useCallback((id: string) => {
     setSelectedConversationId(id);
-    if (window.innerWidth < 768) setSidebarCollapsed(true);
+    if (window.innerWidth < 768) setListOpen(false);
   }, []);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [aiAssistantOpen, setAiAssistantOpen] = useState(false);
@@ -146,7 +84,6 @@ function ChatPage() {
 
   const connectionRef = useRef<signalR.HubConnection | null>(null);
   const selectedConversationRef = useRef<string | null>(linkedConversationId ?? null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const currentUserId = auth.claims?.id ?? null;
 
   useEffect(() => {
@@ -157,19 +94,11 @@ function ChatPage() {
     selectedConversationRef.current = selectedConversationId;
   }, [selectedConversationId]);
 
-  const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, []);
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages, scrollToBottom]);
-
   const authorizedFetch = useCallback(
     async (endpoint: string, init?: RequestInit) => {
       if (!auth.tokens?.accessToken) throw new Error("Missing access token");
       const headers: HeadersInit = {
-        ...(init?.headers ?? {}),
+        ...init?.headers,
         Authorization: `Bearer ${auth.tokens.accessToken}`,
       };
       return fetch(endpoint, { ...init, headers });
@@ -204,7 +133,8 @@ function ChatPage() {
         const response = await authorizedFetch(`${API_URL}/conversation/${conversationId}/messages?take=200`);
         if (response.ok) {
           const data = (await response.json()) as ConversationMessage[];
-          setMessages(data);
+          // A slow answer must not replace the messages of a conversation opened since
+          if (selectedConversationRef.current === conversationId) setMessages(data);
         }
       } catch (error) {
         console.error("[Chat] Failed to fetch messages", error);
@@ -391,6 +321,15 @@ function ChatPage() {
 
       // Handle conversation status updates (e.g., when admin closes the conversation)
       connection.on(
+        "ConversationPriorityUpdated",
+        (data: { conversationId: string; priority: ConversationPriority }) => {
+          setConversations((prev) =>
+            prev.map((c) => (c.id === data.conversationId ? { ...c, priority: data.priority } : c)),
+          );
+        },
+      );
+
+      connection.on(
         "ConversationStatusUpdated",
         (data: {
           conversationId: string;
@@ -532,8 +471,7 @@ function ChatPage() {
     async (content: string, replyToMessageId?: string) => {
       if (!selectedConversationId || !connectionRef.current || !currentUserId) return;
       if (connectionState !== "connected") {
-        setLastError("Connection lost. Please wait for reconnection.");
-        setTimeout(() => setLastError(null), 5000);
+        toast.error("You are not connected. Reconnect, then send the message again.");
         return;
       }
 
@@ -594,16 +532,12 @@ function ChatPage() {
 
       try {
         await connectionRef.current.invoke("SendMessage", selectedConversationId, content, replyToMessageId || null);
-        // Clear any previous errors
-        setLastError(null);
       } catch (error) {
         console.error("[Chat] Failed to send message", error);
         // Remove optimistic message on failure
         setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
 
-        const errorMessage = error instanceof Error ? error.message : "Failed to send message";
-        setLastError(`Message failed to send: ${errorMessage}`);
-        setTimeout(() => setLastError(null), 5000);
+        toast.error("The message could not be sent. Try again.");
       }
     },
     [selectedConversationId, currentUserId, auth.claims, messages, connectionState],
@@ -708,8 +642,7 @@ function ChatPage() {
         if (!uploadResult) {
           // Remove optimistic message on failure
           setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
-          setLastError("Failed to upload file");
-          setTimeout(() => setLastError(null), 5000);
+          toast.error("The file could not be uploaded.");
           return;
         }
         await connectionRef.current.invoke(
@@ -727,8 +660,7 @@ function ChatPage() {
         console.error("[Chat] Failed to send file message", error);
         // Remove optimistic message on failure
         setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
-        setLastError("Failed to send file");
-        setTimeout(() => setLastError(null), 5000);
+        toast.error("The file could not be sent.");
       }
     },
     [selectedConversationId, uploadFile, auth.claims?.email, currentUserId, messages],
@@ -740,7 +672,7 @@ function ChatPage() {
       try {
         const uploadResult = await uploadVoice(selectedConversationId, blob, duration);
         if (!uploadResult) {
-          console.error("[Chat] Voice upload failed");
+          toast.error("The voice message could not be uploaded.");
           return;
         }
         await connectionRef.current.invoke(
@@ -753,6 +685,7 @@ function ChatPage() {
         );
       } catch (error) {
         console.error("[Chat] Failed to send voice message", error);
+        toast.error("The voice message could not be sent.");
       }
     },
     [selectedConversationId, uploadVoice],
@@ -776,6 +709,7 @@ function ChatPage() {
         await connectionRef.current.invoke("EditMessage", messageId, newContent);
       } catch (error) {
         console.error("[Chat] Failed to edit message", error);
+        toast.error("The message could not be changed.");
         // Revert on failure
         if (originalMessage) {
           setMessages((prev) => prev.map((m) => (m.id === messageId ? originalMessage : m)));
@@ -805,6 +739,7 @@ function ChatPage() {
         await connectionRef.current.invoke("DeleteMessage", messageId);
       } catch (error) {
         console.error("[Chat] Failed to delete message", error);
+        toast.error("The message could not be deleted.");
         // Revert on failure
         if (originalMessage) {
           setMessages((prev) => prev.map((m) => (m.id === messageId ? originalMessage : m)));
@@ -855,14 +790,12 @@ function ChatPage() {
             setIsInCall(true);
           } else {
             console.error("[Chat] Failed to get call token");
-            setLastError("Failed to get call token. Please try again.");
-            setTimeout(() => setLastError(null), 5000);
+            toast.error("The call could not start. Try again.");
           }
         }
       } catch (error) {
         console.error("[Chat] Failed to initiate call:", error);
-        setLastError("Failed to start call. Please try again.");
-        setTimeout(() => setLastError(null), 5000);
+        toast.error("The call could not start. Try again.");
       }
     },
     [selectedConversationId, auth.tokens?.accessToken],
@@ -895,8 +828,7 @@ function ChatPage() {
         setIncomingCall(null);
       } catch (error) {
         console.error("[Chat] Failed to answer call:", error);
-        setLastError("Failed to join call. Please try again.");
-        setTimeout(() => setLastError(null), 5000);
+        toast.error("You could not join the call. Try again.");
       }
     },
     [auth.tokens?.accessToken, authorizedFetch],
@@ -942,8 +874,7 @@ function ChatPage() {
 
         // Only join if call is still active (Ringing = 0, Ongoing = 1)
         if (callDetails.status !== 0 && callDetails.status !== 1) {
-          setLastError("This call has ended.");
-          setTimeout(() => setLastError(null), 3000);
+          toast.error("This call has ended.");
           return;
         }
 
@@ -969,8 +900,7 @@ function ChatPage() {
         setIncomingCall(null);
       } catch (error) {
         console.error("[Chat] Failed to join call:", error);
-        setLastError("Failed to join call. Please try again.");
-        setTimeout(() => setLastError(null), 5000);
+        toast.error("You could not join the call. Try again.");
       }
     },
     [auth.tokens?.accessToken, authorizedFetch],
@@ -995,398 +925,130 @@ function ChatPage() {
         setNewConversationOpen(false);
         setNewSubject("");
         setNewMessage("");
+      } else {
+        toast.error((await response.text()) || "The conversation could not be started.");
       }
     } catch (error) {
       console.error("[Chat] Failed to create conversation", error);
+      toast.error("The conversation could not be started.");
     } finally {
       setIsCreating(false);
     }
   }, [newSubject, newMessage, authorizedFetch, openConversation]);
 
-  const groupedMessages = useMemo(() => {
-    const groups: { date: string; messages: ConversationMessage[] }[] = [];
-    let currentDate = "";
-
-    for (const message of messages) {
-      const messageDate = new Date(message.createdAt).toDateString();
-      if (messageDate !== currentDate) {
-        currentDate = messageDate;
-        groups.push({ date: message.createdAt, messages: [message] });
-      } else {
-        groups[groups.length - 1].messages.push(message);
-      }
-    }
-
-    return groups;
-  }, [messages]);
-
-  const selectedConversation = conversations.find((c) => c.id === selectedConversationId);
-
   return (
-    <main className="flex h-full w-full flex-col gap-3 overflow-hidden p-3">
-      {/* Header Bar - Compact */}
-      <div className="flex shrink-0 items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Button className="gap-2" onClick={() => setSidebarCollapsed(!sidebarCollapsed)} size="sm" variant="outline">
-            {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-            <span className="hidden sm:inline">{sidebarCollapsed ? "Show" : "Hide"}</span>
+    <>
+      <ConversationWorkspace
+        actions={
+          <Button onClick={() => setNewConversationOpen(true)}>
+            <PlusIcon data-icon="inline-start" />
+            New
           </Button>
-          <div>
-            <h1 className="text-xl font-bold">Support Chat</h1>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge
-            className="gap-1 px-2 py-0.5 text-xs"
-            variant={
-              connectionState === "connected"
-                ? "default"
-                : connectionState === "connecting"
-                  ? "secondary"
-                  : "destructive"
-            }
-          >
-            {connectionState === "connected" ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-            <span className="hidden sm:inline">
-              {connectionState === "connected"
-                ? "Connected"
-                : connectionState === "connecting"
-                  ? "Connecting..."
-                  : "Disconnected"}
-            </span>
-          </Badge>
-          <Button
-            aria-label="Refresh"
-            disabled={isLoadingConversations}
-            onClick={fetchConversations}
-            size="icon"
-            variant="ghost"
-          >
-            <RefreshCw className={cn("h-4 w-4", isLoadingConversations && "animate-spin")} />
-          </Button>
-          <Dialog onOpenChange={setNewConversationOpen} open={newConversationOpen}>
-            <DialogTrigger asChild>
-              <Button className="gap-2" size="sm">
-                <MessageSquarePlus className="h-4 w-4" />
-                <span className="hidden sm:inline">New</span>
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>New Support Conversation</DialogTitle>
-                <DialogDescription>Describe your inquiry and our team will get back to you shortly.</DialogDescription>
-              </DialogHeader>
-              <div className="grid gap-4 py-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="subject">Subject</Label>
-                  <Input
-                    id="subject"
-                    onChange={(e) => setNewSubject(e.target.value)}
-                    placeholder="e.g., Order inquiry, Technical issue"
-                    value={newSubject}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="message">Message (optional)</Label>
-                    <Button
-                      className="h-7 gap-1.5 text-xs text-blue-600 hover:bg-blue-50 hover:text-blue-700"
-                      disabled={!newSubject.trim()}
-                      onClick={() => setAiAssistantOpen(true)}
-                      size="sm"
-                      title={!newSubject.trim() ? "Enter a subject first" : "Get AI help drafting your message"}
-                      variant="ghost"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      Ask AI
-                    </Button>
-                  </div>
-                  <Textarea
-                    id="message"
-                    onChange={(e) => setNewMessage(e.target.value)}
-                    placeholder="Describe your issue or question..."
-                    rows={4}
-                    value={newMessage}
-                  />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button onClick={() => setNewConversationOpen(false)} variant="outline">
-                  Cancel
-                </Button>
-                <Button disabled={!newSubject.trim() || isCreating} onClick={handleCreateConversation}>
-                  {isCreating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Start Conversation
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-          <AiMessageAssistant
-            authorizedFetch={authorizedFetch}
-            isOpen={aiAssistantOpen}
-            onClose={() => setAiAssistantOpen(false)}
-            onInsert={(text) => {
-              setNewMessage(text);
-              setAiAssistantOpen(false);
+        }
+        activeCallId={activeCallId}
+        connectionState={connectionState}
+        conversations={conversations}
+        currentCallId={currentCall?.callId ?? null}
+        currentUserId={currentUserId}
+        emptyMessage="Start one to get help from Printly."
+        isInCall={isInCall}
+        isUploading={isUploading}
+        listOpen={listOpen}
+        loadingConversations={isLoadingConversations}
+        loadingMessages={isLoadingMessages}
+        messages={messages}
+        onCancelReply={() => setReplyTo(null)}
+        onDeclineCall={handleDeclineCall}
+        onDelete={handleDeleteMessage}
+        onEdit={handleEditMessage}
+        onInitiateCall={handleInitiateCall}
+        onJoinCall={handleJoinActiveCall}
+        onListOpenChange={setListOpen}
+        onReconnect={startConnection}
+        onRefresh={fetchConversations}
+        onReply={setReplyTo}
+        onSelect={openConversation}
+        onSend={handleSendMessage}
+        onSendFile={handleSendFile}
+        onSendVoice={handleSendVoice}
+        onSummarize={() => setSummaryOpen(true)}
+        onTypingStart={handleTypingStart}
+        onTypingStop={handleTypingStop}
+        replyTo={replyTo}
+        selectedId={selectedConversationId}
+        title="Support Chat"
+        typingUsers={typingUsers}
+      />
+
+      <Dialog onOpenChange={setNewConversationOpen} open={newConversationOpen}>
+        <DialogContent>
+          <form
+            className="contents"
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleCreateConversation();
             }}
-            subject={newSubject}
-          />
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
-        {/* Conversation List - Collapsible */}
-        <Card
-          className={cn(
-            "flex shrink-0 flex-col overflow-hidden transition-all duration-300 ease-in-out",
-            sidebarCollapsed ? "w-0 overflow-hidden border-0 opacity-0" : "w-full md:w-80",
-          )}
-        >
-          <CardHeader className="border-b px-3 py-2">
-            <CardTitle className="text-sm font-medium">Conversations</CardTitle>
-          </CardHeader>
-          <ScrollArea className="min-h-0 flex-1">
-            <ConversationList
-              conversations={conversations}
-              emptyMessage="No conversations yet. Start one!"
-              isLoading={isLoadingConversations}
-              onSelect={openConversation}
-              selectedId={selectedConversationId}
-              showFilter={true}
-              showHeader={true}
-              showPriority
-              showSearch={true}
-              showStatus
-            />
-          </ScrollArea>
-        </Card>
-
-        {/* Chat Area - Expands when sidebar collapses */}
-        <Card className={cn("min-w-0 flex-1 flex-col overflow-hidden", sidebarCollapsed ? "flex" : "hidden md:flex")}>
-          {selectedConversation ? (
-            <>
-              <CardHeader className="shrink-0 gap-0 space-y-0 border-b px-3 py-2">
-                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-1 basis-60 items-center gap-2">
-                    {(() => {
-                      const StatusIcon = STATUS_ICONS[selectedConversation.status] || Circle;
-                      return (
-                        <StatusIcon
-                          className={cn(
-                            "h-5 w-5 shrink-0",
-                            selectedConversation.status === 0
-                              ? "text-amber-500"
-                              : selectedConversation.status === 1
-                                ? "text-emerald-500"
-                                : selectedConversation.status === 2
-                                  ? "text-blue-500"
-                                  : "text-gray-400",
-                          )}
-                        />
-                      );
-                    })()}
-                    <div className="min-w-0">
-                      <CardTitle className="truncate text-base">
-                        {selectedConversation.subject || "Conversation"}
-                      </CardTitle>
-                      <p className="truncate text-sm text-muted-foreground">Printly Customer Support 😊</p>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <Badge
-                      className={cn("gap-1 border px-2 py-0.5 text-xs", STATUS_COLORS[selectedConversation.status])}
-                      variant="outline"
-                    >
-                      {STATUS_LABELS[selectedConversation.status]}
-                    </Badge>
-                    <Badge
-                      className={cn("gap-1 border px-2 py-0.5 text-xs", PRIORITY_COLORS[selectedConversation.priority])}
-                      variant="outline"
-                    >
-                      {selectedConversation.priority === 3 && <AlertCircle className="h-3 w-3" />}
-                      {PRIORITY_LABELS[selectedConversation.priority]}
-                    </Badge>
-
-                    {/* Call buttons */}
-                    <div className="ml-2 flex items-center gap-1 border-l pl-2">
-                      <Button
-                        className="h-7 w-7"
-                        disabled={messages.length === 0}
-                        onClick={() => setSummaryOpen(true)}
-                        size="icon"
-                        title="AI Conversation Summary"
-                        variant="outline"
-                      >
-                        <Sparkles className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        className="h-7 w-7"
-                        disabled={connectionState !== "connected" || isInCall || selectedConversation.status === 3}
-                        onClick={() => handleInitiateCall(CallType.Audio)}
-                        size="icon"
-                        title="Start voice call"
-                        variant="outline"
-                      >
-                        <Phone className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        className="h-7 w-7"
-                        disabled={connectionState !== "connected" || isInCall || selectedConversation.status === 3}
-                        onClick={() => handleInitiateCall(CallType.Video)}
-                        size="icon"
-                        title="Start video call"
-                        variant="outline"
-                      >
-                        <Video className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
+          >
+            <DialogHeader>
+              <DialogTitle>New Conversation</DialogTitle>
+              <DialogDescription>Printly Customer Support answers here.</DialogDescription>
+            </DialogHeader>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="subject">Subject</FieldLabel>
+                <Input
+                  id="subject"
+                  maxLength={200}
+                  onChange={(event) => setNewSubject(event.target.value)}
+                  placeholder="A question about my order"
+                  required
+                  value={newSubject}
+                />
+              </Field>
+              <Field>
+                <div className="flex items-center justify-between gap-2">
+                  <FieldLabel htmlFor="message">Message (Optional)</FieldLabel>
+                  <Button
+                    disabled={!newSubject.trim()}
+                    onClick={() => setAiAssistantOpen(true)}
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <SparklesIcon data-icon="inline-start" />
+                    Draft With AI
+                  </Button>
                 </div>
-                {lastError && (
-                  <div className="mt-3 flex items-center gap-2 rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                    <WifiOff className="h-4 w-4 shrink-0" />
-                    <span className="flex-1">{lastError}</span>
-                    <Button
-                      className="h-6 w-6 p-0 text-destructive hover:text-destructive"
-                      onClick={() => setLastError(null)}
-                      size="sm"
-                      variant="ghost"
-                    >
-                      ×
-                    </Button>
-                  </div>
-                )}
-              </CardHeader>
-
-              <CardContent className="flex min-h-0 flex-1 flex-col p-0">
-                <ScrollArea className="min-h-0 flex-1 p-4">
-                  {isLoadingMessages ? (
-                    <div className="flex h-40 items-center justify-center">
-                      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                    </div>
-                  ) : messages.length === 0 ? (
-                    <div className="flex h-40 flex-col items-center justify-center text-muted-foreground">
-                      <MessageSquarePlus className="h-16 w-16" />
-                      <p className="mt-4">No messages yet.</p>
-                      <p className="text-sm">Send a message to start the conversation!</p>
-                    </div>
-                  ) : (
-                    <>
-                      {groupedMessages.map((group) => (
-                        <div key={group.date}>
-                          <ChatDateSeparator date={group.date} />
-                          {group.messages.map((message) =>
-                            message.isCallMessage && message.callLogId ? (
-                              <CallMessage
-                                callDurationSeconds={message.callDurationSeconds}
-                                callInitiatorId={message.callInitiatorId}
-                                callInitiatorName={message.callInitiatorName}
-                                callLogId={message.callLogId}
-                                callStatus={message.callStatus}
-                                callType={message.callType}
-                                canJoinCall={!isInCall && activeCallId === message.callLogId}
-                                content={message.content}
-                                createdAt={message.createdAt}
-                                isCurrentUser={message.senderId === currentUserId}
-                                isInCall={isInCall && currentCall?.callId === message.callLogId}
-                                isRinging={
-                                  !isInCall && activeCallId === message.callLogId && message.senderId !== currentUserId
-                                }
-                                key={message.id}
-                                onAnswerCall={() => handleJoinActiveCall(message.callLogId!)}
-                                onDeclineCall={() => handleDeclineCall(message.callLogId!)}
-                                onJoinCall={() => handleJoinActiveCall(message.callLogId!)}
-                                senderName={message.senderName}
-                                showAiCallNotes={true}
-                              />
-                            ) : (
-                              <ChatMessage
-                                content={message.content}
-                                createdAt={message.createdAt}
-                                editedAt={message.editedAt}
-                                fileName={message.fileName}
-                                fileSize={message.fileSize}
-                                fileType={message.fileType}
-                                fileUrl={message.fileUrl}
-                                id={message.id}
-                                isCurrentUser={message.senderId === currentUserId}
-                                isDeleted={message.isDeleted}
-                                isEdited={message.isEdited}
-                                isRead={message.isRead}
-                                key={message.id}
-                                onDelete={
-                                  message.senderId === currentUserId && !message.isDeleted
-                                    ? () => handleDeleteMessage(message.id)
-                                    : undefined
-                                }
-                                onEdit={
-                                  message.senderId === currentUserId && !message.isDeleted
-                                    ? (content) => handleEditMessage(message.id, content)
-                                    : undefined
-                                }
-                                onReply={() =>
-                                  setReplyTo({
-                                    messageId: message.id,
-                                    senderName: message.senderName,
-                                    content: message.content,
-                                  })
-                                }
-                                replyToContent={message.replyToContent}
-                                replyToSenderName={message.replyToSenderName}
-                                senderId={message.senderId}
-                                senderName={message.senderName}
-                                voiceMessageDuration={message.voiceMessageDuration}
-                                voiceMessageUrl={message.voiceMessageUrl}
-                              />
-                            ),
-                          )}
-                        </div>
-                      ))}
-                      <div ref={messagesEndRef} />
-                    </>
-                  )}
-                </ScrollArea>
-
-                <TypingIndicator users={typingUsers} />
-
-                {/* Show closed banner when conversation is closed, otherwise show message input */}
-                {selectedConversation.status === 3 ? (
-                  <div className="shrink-0 border-t bg-muted/50 p-4">
-                    <div className="flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 dark:border-gray-700 dark:bg-gray-800/50">
-                      <XCircle className="h-5 w-5 text-gray-500" />
-                      <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                        This conversation has been closed by support.
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="shrink-0 border-t p-4">
-                    <MessageInput
-                      allowFileUpload
-                      allowVoiceMessage
-                      disabled={connectionState !== "connected" || isUploading}
-                      onCancelReply={() => setReplyTo(null)}
-                      onSend={handleSendMessage}
-                      onSendFile={handleSendFile}
-                      onSendVoice={handleSendVoice}
-                      onTypingStart={handleTypingStart}
-                      onTypingStop={handleTypingStop}
-                      replyTo={replyTo}
-                    />
-                  </div>
-                )}
-              </CardContent>
-            </>
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center p-8 text-muted-foreground">
-              <MessageSquarePlus className="h-16 w-16 opacity-50" />
-              <p className="mt-4 text-lg font-medium">Select a conversation</p>
-              <p className="text-sm">Or start a new one to get help from our support team</p>
-            </div>
-          )}
-        </Card>
-      </div>
+                <Textarea
+                  id="message"
+                  maxLength={10_000}
+                  onChange={(event) => setNewMessage(event.target.value)}
+                  rows={5}
+                  value={newMessage}
+                />
+              </Field>
+            </FieldGroup>
+            <DialogFooter>
+              <Button onClick={() => setNewConversationOpen(false)} type="button" variant="outline">
+                Cancel
+              </Button>
+              <Button disabled={!newSubject.trim() || isCreating} type="submit">
+                {isCreating ? "Starting…" : "Start Conversation"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <AiMessageAssistant
+        authorizedFetch={authorizedFetch}
+        isOpen={aiAssistantOpen}
+        onClose={() => setAiAssistantOpen(false)}
+        onInsert={(text) => {
+          setNewMessage(text);
+          setAiAssistantOpen(false);
+        }}
+        subject={newSubject}
+      />
 
       {/* AI Summary Dialog */}
       {selectedConversationId && (
@@ -1419,7 +1081,7 @@ function ChatPage() {
           onDecline={() => handleDeclineCall(incomingCall.callId)}
         />
       )}
-    </main>
+    </>
   );
 }
 

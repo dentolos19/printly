@@ -1,40 +1,17 @@
 import * as signalR from "@microsoft/signalr";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  CheckCircle2,
-  Clock,
-  Loader2,
-  MessageSquare,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Phone,
-  RefreshCw,
-  Sparkles,
-  User,
-  Video,
-  Wifi,
-  WifiOff,
-  XCircle,
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { CallInterface, IncomingCallNotification } from "#/components/call-interface";
 import {
-  CallMessage,
-  ChatDateSeparator,
-  ChatMessage,
-  ConversationList,
+  ConversationPriorityLabels,
+  ConversationStatusLabels,
   ConversationSummary as ConversationSummaryDialog,
-  MessageInput,
+  ConversationWorkspace,
   type ReplyInfo,
-  TypingIndicator,
 } from "#/components/chat";
-import { Badge } from "#/components/ui/badge";
-import { Button } from "#/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
-import { ScrollArea } from "#/components/ui/scroll-area";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "#/components/ui/tabs";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { API_URL } from "#/environment";
 import { useAuth } from "#/lib/providers/auth";
 import { conversationSearch } from "#/lib/search";
@@ -45,7 +22,6 @@ import type {
   ConversationSummary,
 } from "#/lib/server/conversation";
 import { type CallTokenResponse, CallType, type IncomingCallData } from "#/lib/types/call";
-import { cn } from "#/lib/utils";
 
 const HUB_URL = `${API_URL}/hubs/conversation`;
 
@@ -54,20 +30,6 @@ interface TypingUser {
   userName: string;
   isAdmin: boolean;
 }
-
-const STATUS_ICONS: Record<ConversationStatus, typeof Clock> = {
-  0: Clock, // Pending
-  1: MessageSquare, // Active
-  2: CheckCircle2, // Resolved
-  3: XCircle, // Closed
-};
-
-const PRIORITY_COLORS: Record<ConversationPriority, string> = {
-  0: "text-slate-500", // Low
-  1: "text-sky-600", // Normal
-  2: "text-orange-500", // High
-  3: "text-red-500", // Urgent
-};
 
 export const Route = createFileRoute("/admin/chat")({
   validateSearch: conversationSearch,
@@ -87,15 +49,13 @@ function AdminChatPage() {
   );
   const [isLoadingConversations, setIsLoadingConversations] = useState(false);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [isUploading, setIsUploading] = useState(false);
-  const [lastError, setLastError] = useState<string | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [listOpen, setListOpen] = useState(true);
 
   /** Opens a conversation. Small screens have room for only the list or the messages, so the list closes. */
   const openConversation = useCallback((id: string) => {
     setSelectedConversationId(id);
-    if (window.innerWidth < 768) setSidebarCollapsed(true);
+    if (window.innerWidth < 768) setListOpen(false);
   }, []);
   const [summaryOpen, setSummaryOpen] = useState(false);
 
@@ -118,7 +78,6 @@ function AdminChatPage() {
 
   const connectionRef = useRef<signalR.HubConnection | null>(null);
   const selectedConversationRef = useRef<string | null>(linkedConversationId ?? null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const currentUserId = auth.claims?.id ?? null;
 
   useEffect(() => {
@@ -129,19 +88,11 @@ function AdminChatPage() {
     selectedConversationRef.current = selectedConversationId;
   }, [selectedConversationId]);
 
-  const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, []);
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages, scrollToBottom]);
-
   const authorizedFetch = useCallback(
     async (endpoint: string, init?: RequestInit) => {
       if (!auth.tokens?.accessToken) throw new Error("Missing access token");
       const headers: HeadersInit = {
-        ...(init?.headers ?? {}),
+        ...init?.headers,
         Authorization: `Bearer ${auth.tokens.accessToken}`,
       };
       return fetch(endpoint, { ...init, headers });
@@ -153,11 +104,7 @@ function AdminChatPage() {
     if (!auth.tokens?.accessToken) return;
     setIsLoadingConversations(true);
     try {
-      const params = new URLSearchParams({ includeAllForStaff: "true" });
-      if (statusFilter !== "all") {
-        params.set("status", statusFilter);
-      }
-      const response = await authorizedFetch(`${API_URL}/conversation?${params.toString()}`);
+      const response = await authorizedFetch(`${API_URL}/conversation?includeAllForStaff=true`);
       if (response.ok) {
         const data = (await response.json()) as ConversationSummary[];
         setConversations(data);
@@ -170,7 +117,7 @@ function AdminChatPage() {
     } finally {
       setIsLoadingConversations(false);
     }
-  }, [authorizedFetch, auth.tokens?.accessToken, statusFilter]);
+  }, [authorizedFetch, auth.tokens?.accessToken]);
 
   const fetchMessages = useCallback(
     async (conversationId: string) => {
@@ -180,7 +127,8 @@ function AdminChatPage() {
         const response = await authorizedFetch(`${API_URL}/conversation/${conversationId}/messages?take=200`);
         if (response.ok) {
           const data = (await response.json()) as ConversationMessage[];
-          setMessages(data);
+          // A slow answer must not replace the messages of a conversation opened since
+          if (selectedConversationRef.current === conversationId) setMessages(data);
         }
       } catch (error) {
         console.error("[Admin Chat] Failed to fetch messages", error);
@@ -221,10 +169,11 @@ function AdminChatPage() {
         if (response.ok) {
           setConversations((prev) => prev.map((c) => (c.id === conversationId ? { ...c, status } : c)));
         } else {
-          console.error("[Admin Chat] Failed to update status - response not ok", await response.text());
+          toast.error("The status could not be changed.");
         }
       } catch (error) {
         console.error("[Admin Chat] Failed to update status", error);
+        toast.error("The status could not be changed.");
       }
     },
     [authorizedFetch],
@@ -241,10 +190,11 @@ function AdminChatPage() {
         if (response.ok) {
           setConversations((prev) => prev.map((c) => (c.id === conversationId ? { ...c, priority } : c)));
         } else {
-          console.error("[Admin Chat] Failed to update priority - response not ok", await response.text());
+          toast.error("The priority could not be changed.");
         }
       } catch (error) {
         console.error("[Admin Chat] Failed to update priority", error);
+        toast.error("The priority could not be changed.");
       }
     },
     [authorizedFetch],
@@ -464,6 +414,18 @@ function AdminChatPage() {
       });
 
       // Handle conversation status updates from other admins
+      // A customer started a conversation, or wrote in one that is not open here
+      connection.on("ConversationUpdated", () => void fetchConversations());
+
+      connection.on(
+        "ConversationPriorityUpdated",
+        (data: { conversationId: string; priority: ConversationPriority }) => {
+          setConversations((prev) =>
+            prev.map((c) => (c.id === data.conversationId ? { ...c, priority: data.priority } : c)),
+          );
+        },
+      );
+
       connection.on(
         "ConversationStatusUpdated",
         (data: {
@@ -564,7 +526,7 @@ function AdminChatPage() {
       console.error("[Admin Chat] Connection failed", error);
       setConnectionState("error");
     }
-  }, [auth.tokens?.accessToken, currentUserId, markConversationRead]);
+  }, [auth.tokens?.accessToken, currentUserId, fetchConversations, markConversationRead]);
 
   useEffect(() => {
     if (auth.tokens?.accessToken) {
@@ -575,10 +537,6 @@ function AdminChatPage() {
       connectionRef.current?.stop();
     };
   }, [auth.tokens?.accessToken, startConnection, fetchConversations]);
-
-  useEffect(() => {
-    fetchConversations();
-  }, [statusFilter, fetchConversations]);
 
   useEffect(() => {
     if (selectedConversationId && auth.tokens?.accessToken) {
@@ -610,8 +568,7 @@ function AdminChatPage() {
     async (content: string, replyToMessageId?: string) => {
       if (!selectedConversationId || !connectionRef.current || !currentUserId) return;
       if (connectionState !== "connected") {
-        setLastError("Connection lost. Please wait for reconnection.");
-        setTimeout(() => setLastError(null), 5000);
+        toast.error("You are not connected. Reconnect, then send the message again.");
         return;
       }
 
@@ -672,16 +629,12 @@ function AdminChatPage() {
 
       try {
         await connectionRef.current.invoke("SendMessage", selectedConversationId, content, replyToMessageId || null);
-        // Clear any previous errors
-        setLastError(null);
       } catch (error) {
         console.error("[Admin Chat] Failed to send message", error);
         // Remove optimistic message on failure
         setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
 
-        const errorMessage = error instanceof Error ? error.message : "Failed to send message";
-        setLastError(`Message failed to send: ${errorMessage}`);
-        setTimeout(() => setLastError(null), 5000);
+        toast.error("The message could not be sent. Try again.");
       }
     },
     [selectedConversationId, currentUserId, auth.claims, messages, connectionState],
@@ -728,8 +681,7 @@ function AdminChatPage() {
         if (!uploadResult) {
           // Remove optimistic message on failure
           setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
-          setLastError("Failed to upload file");
-          setTimeout(() => setLastError(null), 5000);
+          toast.error("The file could not be uploaded.");
           return;
         }
         await connectionRef.current.invoke(
@@ -747,8 +699,7 @@ function AdminChatPage() {
         console.error("[Admin Chat] Failed to send file message", error);
         // Remove optimistic message on failure
         setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
-        setLastError("Failed to send file");
-        setTimeout(() => setLastError(null), 5000);
+        toast.error("The file could not be sent.");
       }
     },
     [selectedConversationId, uploadFile, currentUserId, auth.claims, messages],
@@ -760,7 +711,7 @@ function AdminChatPage() {
       try {
         const uploadResult = await uploadVoice(selectedConversationId, blob, duration);
         if (!uploadResult) {
-          console.error("[Admin Chat] Voice upload failed");
+          toast.error("The voice message could not be uploaded.");
           return;
         }
         await connectionRef.current.invoke(
@@ -773,6 +724,7 @@ function AdminChatPage() {
         );
       } catch (error) {
         console.error("[Admin Chat] Failed to send voice message", error);
+        toast.error("The voice message could not be sent.");
       }
     },
     [selectedConversationId, uploadVoice],
@@ -796,6 +748,7 @@ function AdminChatPage() {
         await connectionRef.current.invoke("EditMessage", messageId, newContent);
       } catch (error) {
         console.error("[Admin Chat] Failed to edit message", error);
+        toast.error("The message could not be changed.");
         // Revert on failure
         if (originalMessage) {
           setMessages((prev) => prev.map((m) => (m.id === messageId ? originalMessage : m)));
@@ -825,6 +778,7 @@ function AdminChatPage() {
         await connectionRef.current.invoke("DeleteMessage", messageId);
       } catch (error) {
         console.error("[Admin Chat] Failed to delete message", error);
+        toast.error("The message could not be deleted.");
         // Revert on failure
         if (originalMessage) {
           setMessages((prev) => prev.map((m) => (m.id === messageId ? originalMessage : m)));
@@ -875,14 +829,12 @@ function AdminChatPage() {
             setIsInCall(true);
           } else {
             console.error("[Admin Chat] Failed to get call token");
-            setLastError("Failed to get call token. Please try again.");
-            setTimeout(() => setLastError(null), 5000);
+            toast.error("The call could not start. Try again.");
           }
         }
       } catch (error) {
         console.error("[Admin Chat] Failed to initiate call:", error);
-        setLastError("Failed to start call. Please try again.");
-        setTimeout(() => setLastError(null), 5000);
+        toast.error("The call could not start. Try again.");
       }
     },
     [selectedConversationId, auth.tokens?.accessToken],
@@ -915,8 +867,7 @@ function AdminChatPage() {
         setIncomingCall(null);
       } catch (error) {
         console.error("[Admin Chat] Failed to answer call:", error);
-        setLastError("Failed to join call. Please try again.");
-        setTimeout(() => setLastError(null), 5000);
+        toast.error("You could not join the call. Try again.");
       }
     },
     [auth.tokens?.accessToken, authorizedFetch],
@@ -961,8 +912,7 @@ function AdminChatPage() {
 
         // Only join if call is still active (Ongoing = 1)
         if (callDetails.status !== 1) {
-          setLastError("This call has ended.");
-          setTimeout(() => setLastError(null), 3000);
+          toast.error("This call has ended.");
           return;
         }
 
@@ -988,395 +938,97 @@ function AdminChatPage() {
         setIncomingCall(null);
       } catch (error) {
         console.error("[Admin Chat] Failed to join call:", error);
-        setLastError("Failed to join call. Please try again.");
-        setTimeout(() => setLastError(null), 5000);
+        toast.error("You could not join the call. Try again.");
       }
     },
     [auth.tokens?.accessToken, authorizedFetch],
   );
 
-  const groupedMessages = useMemo(() => {
-    const groups: { date: string; messages: ConversationMessage[] }[] = [];
-    let currentDate = "";
-
-    for (const message of messages) {
-      const messageDate = new Date(message.createdAt).toDateString();
-      if (messageDate !== currentDate) {
-        currentDate = messageDate;
-        groups.push({ date: message.createdAt, messages: [message] });
-      } else {
-        groups[groups.length - 1].messages.push(message);
-      }
-    }
-
-    return groups;
-  }, [messages]);
-
   const selectedConversation = conversations.find((c) => c.id === selectedConversationId);
-  const StatusIcon = selectedConversation ? STATUS_ICONS[selectedConversation.status] : MessageSquare;
-
-  const filteredConversations = useMemo(() => {
-    return conversations.filter((c) => c.supportMode);
-  }, [conversations]);
 
   return (
-    <main className="flex h-full w-full flex-col gap-3 overflow-hidden p-3">
-      {/* Header Bar - Compact */}
-      <div className="flex shrink-0 items-center justify-between rounded-lg border bg-card px-3 py-2 shadow-sm">
-        <div className="flex items-center gap-3">
-          <Button
-            className="h-8 gap-1.5 px-2 hover:bg-accent"
-            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            size="sm"
-            variant="outline"
-          >
-            {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-            <span className="hidden font-medium sm:inline">{sidebarCollapsed ? "Show" : "Hide"}</span>
-          </Button>
-          <h1 className="text-lg font-bold tracking-tight">Support Inbox</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge
-            className="gap-1 px-2 py-0.5 text-xs"
-            variant={
-              connectionState === "connected"
-                ? "default"
-                : connectionState === "connecting"
-                  ? "secondary"
-                  : "destructive"
-            }
-          >
-            {connectionState === "connected" ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-          </Badge>
-          <Button
-            aria-label="Refresh"
-            className="h-7 w-7 hover:bg-accent"
-            disabled={isLoadingConversations}
-            onClick={fetchConversations}
-            size="icon"
-            variant="ghost"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", isLoadingConversations && "animate-spin")} />
-          </Button>
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
-        {/* Conversation List - Collapsible */}
-        <Card
-          className={cn(
-            "flex shrink-0 flex-col overflow-hidden shadow-sm transition-all duration-300 ease-in-out",
-            sidebarCollapsed ? "w-0 overflow-hidden border-0 opacity-0" : "w-full md:w-80",
-          )}
-        >
-          <CardHeader className="border-b px-3 py-2">
-            <CardTitle className="text-sm font-semibold">Conversations</CardTitle>
-          </CardHeader>
-          <div className="shrink-0 border-b p-3">
-            <Tabs onValueChange={setStatusFilter} value={statusFilter}>
-              <TabsList className="grid h-8 w-full grid-cols-5">
-                <TabsTrigger className="px-1.5 text-[11px] font-medium" value="all">
-                  All
-                </TabsTrigger>
-                <TabsTrigger className="px-1.5 text-[11px] font-medium" value="0">
-                  Pending
-                </TabsTrigger>
-                <TabsTrigger className="px-1.5 text-[11px] font-medium" value="1">
-                  Active
-                </TabsTrigger>
-                <TabsTrigger className="px-1.5 text-[11px] font-medium" value="2">
-                  Resolved
-                </TabsTrigger>
-                <TabsTrigger className="px-1.5 text-[11px] font-medium" value="3">
-                  Closed
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </div>
-          <ScrollArea className="min-h-0 flex-1">
-            <ConversationList
-              conversations={filteredConversations}
-              emptyMessage="No support conversations found"
-              isLoading={isLoadingConversations}
-              onSelect={openConversation}
-              selectedId={selectedConversationId}
-              showAssignment
-              showCustomerName
-              showHeader={false}
-              showPriority
-              showStatus
-            />
-          </ScrollArea>
-        </Card>
-
-        {/* Chat Area - Expands when sidebar collapses */}
-        <Card
-          className={cn(
-            "min-w-0 flex-1 flex-col overflow-hidden shadow-sm",
-            sidebarCollapsed ? "flex" : "hidden md:flex",
-          )}
-        >
-          {selectedConversation ? (
+    <>
+      <ConversationWorkspace
+        activeCallId={activeCallId}
+        connectionState={connectionState}
+        controls={
+          selectedConversation && (
             <>
-              <CardHeader className="shrink-0 gap-0 space-y-0 border-b bg-muted/30 px-3 py-1.5">
-                <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-                  <div className="flex min-w-0 flex-1 basis-60 items-start gap-2">
-                    <StatusIcon
-                      className={cn("mt-0.5 h-4 w-4 shrink-0", PRIORITY_COLORS[selectedConversation.priority])}
-                    />
-                    <div className="min-w-0 flex-1 space-y-0.5 overflow-hidden">
-                      <CardTitle
-                        className="truncate text-sm leading-tight font-semibold"
-                        title={selectedConversation.subject || "Support Conversation"}
-                      >
-                        {selectedConversation.subject || "Support Conversation"}
-                      </CardTitle>
-                      <div className="flex items-center gap-1.5 pt-0">
-                        <Badge className="gap-1 px-1.5 py-0 text-[10px] font-medium" variant="outline">
-                          <User className="h-2.5 w-2.5" />
-                          <span title={selectedConversation.participants.find((p) => p.role === 0)?.name || "Unknown"}>
-                            {selectedConversation.participants.find((p) => p.role === 0)?.name || "Unknown"}
-                          </span>
-                        </Badge>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Select
-                      onValueChange={(v) => {
-                        const statusValue = parseInt(v, 10) as ConversationStatus;
-                        updateConversationStatus(selectedConversation.id, statusValue);
-                      }}
-                      value={String(selectedConversation.status)}
-                    >
-                      <SelectTrigger className="h-7 w-[90px] text-[11px] font-medium">
-                        <SelectValue placeholder="Status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem disabled value="0">
-                          Pending
-                        </SelectItem>
-                        <SelectItem value="1">Active</SelectItem>
-                        <SelectItem value="2">Resolved</SelectItem>
-                        <SelectItem value="3">Closed</SelectItem>
-                      </SelectContent>
-                    </Select>
-
-                    <Select
-                      onValueChange={(v) => {
-                        const priorityValue = parseInt(v, 10) as ConversationPriority;
-                        updateConversationPriority(selectedConversation.id, priorityValue);
-                      }}
-                      value={String(selectedConversation.priority)}
-                    >
-                      <SelectTrigger className="h-7 w-[80px] text-[11px] font-medium">
-                        <SelectValue placeholder="Priority" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="0">Low</SelectItem>
-                        <SelectItem value="1">Normal</SelectItem>
-                        <SelectItem value="2">High</SelectItem>
-                        <SelectItem value="3">Urgent</SelectItem>
-                      </SelectContent>
-                    </Select>
-
-                    {/* Call buttons */}
-                    <div className="ml-1.5 flex items-center gap-1 border-l pl-1.5">
-                      <Button
-                        className="h-7 w-7"
-                        disabled={messages.length === 0}
-                        onClick={() => setSummaryOpen(true)}
-                        size="icon"
-                        title="AI Conversation Summary"
-                        variant="outline"
-                      >
-                        <Sparkles className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        className="h-7 w-7"
-                        disabled={connectionState !== "connected" || isInCall || selectedConversation.status === 3}
-                        onClick={() => handleInitiateCall(CallType.Audio)}
-                        size="icon"
-                        title={
-                          connectionState !== "connected"
-                            ? "Connect to chat to enable calls"
-                            : isInCall
-                              ? "Already in a call"
-                              : selectedConversation.status === 3
-                                ? "Cannot call closed conversations"
-                                : "Start voice call"
-                        }
-                        variant="outline"
-                      >
-                        <Phone className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        className="h-7 w-7"
-                        disabled={connectionState !== "connected" || isInCall || selectedConversation.status === 3}
-                        onClick={() => handleInitiateCall(CallType.Video)}
-                        size="icon"
-                        title={
-                          connectionState !== "connected"
-                            ? "Connect to chat to enable calls"
-                            : isInCall
-                              ? "Already in a call"
-                              : selectedConversation.status === 3
-                                ? "Cannot call closed conversations"
-                                : "Start video call"
-                        }
-                        variant="outline"
-                      >
-                        <Video className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-                {lastError && (
-                  <div className="mt-3 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
-                    <WifiOff className="h-4 w-4 shrink-0" />
-                    <span className="flex-1 font-medium">{lastError}</span>
-                    <Button
-                      className="h-7 w-7 rounded-full p-0 text-destructive hover:bg-destructive/20 hover:text-destructive"
-                      onClick={() => setLastError(null)}
-                      size="sm"
-                      variant="ghost"
-                    >
-                      ×
-                    </Button>
-                  </div>
-                )}
-              </CardHeader>
-
-              <CardContent className="flex min-h-0 flex-1 flex-col p-0">
-                <ScrollArea className="min-h-0 flex-1 px-2 py-1">
-                  {isLoadingMessages ? (
-                    <div className="flex h-40 items-center justify-center">
-                      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                    </div>
-                  ) : messages.length === 0 ? (
-                    <div className="flex h-40 flex-col items-center justify-center text-muted-foreground">
-                      <MessageSquare className="h-16 w-16" />
-                      <p className="mt-4">No messages in this conversation.</p>
-                      <p className="text-sm">The customer hasn&apos;t sent any messages yet.</p>
-                    </div>
-                  ) : (
-                    <>
-                      {groupedMessages.map((group) => (
-                        <div key={group.date}>
-                          <ChatDateSeparator date={group.date} />
-                          {group.messages.map((message) =>
-                            message.isCallMessage && message.callLogId ? (
-                              <CallMessage
-                                callDurationSeconds={message.callDurationSeconds}
-                                callInitiatorId={message.callInitiatorId}
-                                callInitiatorName={message.callInitiatorName}
-                                callLogId={message.callLogId}
-                                callStatus={message.callStatus}
-                                callType={message.callType}
-                                canJoinCall={!isInCall && activeCallId === message.callLogId}
-                                content={message.content}
-                                createdAt={message.createdAt}
-                                isCurrentUser={message.senderId === currentUserId}
-                                isInCall={isInCall && currentCall?.callId === message.callLogId}
-                                isRinging={
-                                  !isInCall && activeCallId === message.callLogId && message.senderId !== currentUserId
-                                }
-                                key={message.id}
-                                onAnswerCall={() => handleJoinActiveCall(message.callLogId!)}
-                                onDeclineCall={() => handleDeclineCall(message.callLogId!)}
-                                onJoinCall={() => handleJoinActiveCall(message.callLogId!)}
-                                senderName={message.senderName}
-                                showAiCallNotes={true}
-                              />
-                            ) : (
-                              <ChatMessage
-                                content={message.content}
-                                createdAt={message.createdAt}
-                                editedAt={message.editedAt}
-                                fileName={message.fileName}
-                                fileSize={message.fileSize}
-                                fileType={message.fileType}
-                                fileUrl={message.fileUrl}
-                                id={message.id}
-                                isCurrentUser={message.senderId === currentUserId}
-                                isDeleted={message.isDeleted}
-                                isEdited={message.isEdited}
-                                isRead={message.isRead}
-                                key={message.id}
-                                onDelete={
-                                  message.senderId === currentUserId && !message.isDeleted
-                                    ? () => handleDeleteMessage(message.id)
-                                    : undefined
-                                }
-                                onEdit={
-                                  message.senderId === currentUserId && !message.isDeleted
-                                    ? (content) => handleEditMessage(message.id, content)
-                                    : undefined
-                                }
-                                onReply={() =>
-                                  setReplyTo({
-                                    messageId: message.id,
-                                    senderName: message.senderName,
-                                    content: message.content,
-                                  })
-                                }
-                                replyToContent={message.replyToContent}
-                                replyToSenderName={message.replyToSenderName}
-                                senderId={message.senderId}
-                                senderName={message.senderName}
-                                voiceMessageDuration={message.voiceMessageDuration}
-                                voiceMessageUrl={message.voiceMessageUrl}
-                              />
-                            ),
-                          )}
-                        </div>
-                      ))}
-                      <div ref={messagesEndRef} />
-                    </>
-                  )}
-                </ScrollArea>
-
-                <TypingIndicator users={typingUsers} />
-
-                {selectedConversation.status === 3 ? (
-                  <div className="shrink-0 border-t bg-muted/30 p-4">
-                    <div className="flex items-center justify-center gap-2 py-2 text-muted-foreground">
-                      <XCircle className="h-4 w-4" />
-                      <span className="text-sm font-medium">This conversation has been closed</span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="shrink-0 border-t p-2">
-                    <MessageInput
-                      allowFileUpload
-                      allowVoiceMessage
-                      disabled={connectionState !== "connected" || isUploading}
-                      onCancelReply={() => setReplyTo(null)}
-                      onSend={handleSendMessage}
-                      onSendFile={handleSendFile}
-                      onSendVoice={handleSendVoice}
-                      onTypingStart={handleTypingStart}
-                      onTypingStop={handleTypingStop}
-                      replyTo={replyTo}
-                    />
-                  </div>
-                )}
-              </CardContent>
+              <Select
+                onValueChange={(value) =>
+                  updateConversationStatus(selectedConversation.id, Number(value) as ConversationStatus)
+                }
+                value={String(selectedConversation.status)}
+              >
+                <SelectTrigger aria-label="Status" className="w-32 max-lg:flex-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {Object.entries(ConversationStatusLabels).map(([value, label]) => (
+                      // A conversation is pending only until someone answers it
+                      <SelectItem disabled={value === "0"} key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              <Select
+                onValueChange={(value) =>
+                  updateConversationPriority(selectedConversation.id, Number(value) as ConversationPriority)
+                }
+                value={String(selectedConversation.priority)}
+              >
+                <SelectTrigger aria-label="Priority" className="w-32 max-lg:flex-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {Object.entries(ConversationPriorityLabels).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             </>
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-12 text-muted-foreground">
-              <div className="rounded-full bg-muted/50 p-6">
-                <MessageSquare className="h-12 w-12 opacity-40" />
-              </div>
-              <div className="space-y-1 text-center">
-                <p className="text-lg font-semibold text-foreground">Select a conversation</p>
-                <p className="text-sm">Choose a conversation from the list to view and respond to messages</p>
-              </div>
-            </div>
-          )}
-        </Card>
-      </div>
+          )
+        }
+        conversations={conversations}
+        currentCallId={currentCall?.callId ?? null}
+        currentUserId={currentUserId}
+        emptyMessage="Questions from customers appear here."
+        isInCall={isInCall}
+        isStaff
+        isUploading={isUploading}
+        listOpen={listOpen}
+        loadingConversations={isLoadingConversations}
+        loadingMessages={isLoadingMessages}
+        messages={messages}
+        onCancelReply={() => setReplyTo(null)}
+        onDeclineCall={handleDeclineCall}
+        onDelete={handleDeleteMessage}
+        onEdit={handleEditMessage}
+        onInitiateCall={handleInitiateCall}
+        onJoinCall={handleJoinActiveCall}
+        onListOpenChange={setListOpen}
+        onReconnect={startConnection}
+        onRefresh={fetchConversations}
+        onReply={setReplyTo}
+        onSelect={openConversation}
+        onSend={handleSendMessage}
+        onSendFile={handleSendFile}
+        onSendVoice={handleSendVoice}
+        onSummarize={() => setSummaryOpen(true)}
+        onTypingStart={handleTypingStart}
+        onTypingStop={handleTypingStop}
+        replyTo={replyTo}
+        selectedId={selectedConversationId}
+        title="Support Inbox"
+        typingUsers={typingUsers}
+      />
 
       {/* AI Summary Dialog */}
       {selectedConversationId && (
@@ -1409,6 +1061,6 @@ function AdminChatPage() {
           onDecline={() => handleDeclineCall(incomingCall.callId)}
         />
       )}
-    </main>
+    </>
   );
 }

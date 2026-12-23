@@ -3,12 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "#/components/ui/button";
 import { Slider } from "#/components/ui/slider";
-import { cn } from "#/lib/utils";
 
 export interface VoiceMessagePlayerProps {
   url: string;
   duration: number;
-  className?: string;
 }
 
 function formatDuration(seconds: number): string {
@@ -17,7 +15,7 @@ function formatDuration(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
-export function VoiceMessagePlayer({ url, duration, className }: VoiceMessagePlayerProps) {
+export function VoiceMessagePlayer({ url, duration }: VoiceMessagePlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -75,31 +73,29 @@ export function VoiceMessagePlayer({ url, duration, className }: VoiceMessagePla
   }, [url]);
 
   return (
-    <div className={cn("flex items-center gap-3 rounded-lg bg-muted/50 p-3", className)}>
+    <div className="flex w-72 max-w-full items-center gap-2 rounded-2xl border p-2 pr-3">
       <Button
-        aria-label={isPlaying ? "Pause" : "Play"}
-        className="h-9 w-9 shrink-0"
+        aria-label={isPlaying ? "Pause Voice Message" : "Play Voice Message"}
+        className="shrink-0"
         disabled={!isLoaded}
         onClick={handlePlayPause}
         size="icon"
         variant="ghost"
       >
-        {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+        {isPlaying ? <Pause /> : <Play />}
       </Button>
-
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <Slider
-          className="flex-1"
-          disabled={!isLoaded}
-          max={duration}
-          onValueChange={handleSeek}
-          step={0.1}
-          value={[currentTime]}
-        />
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {formatDuration(currentTime)} / {formatDuration(duration)}
-        </span>
-      </div>
+      <Slider
+        aria-label="Position"
+        className="min-w-0 flex-1"
+        disabled={!isLoaded}
+        max={duration}
+        onValueChange={handleSeek}
+        step={0.1}
+        value={[currentTime]}
+      />
+      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+        {formatDuration(currentTime || duration)}
+      </span>
     </div>
   );
 }

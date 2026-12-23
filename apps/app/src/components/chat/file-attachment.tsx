@@ -1,94 +1,60 @@
-import { Download, ExternalLink, File, FileAudio, FileImage, FileText, FileVideo } from "lucide-react";
+import { DownloadIcon, FileAudioIcon, FileIcon, FileTextIcon } from "lucide-react";
 
 import { Button } from "#/components/ui/button";
-import { cn } from "#/lib/utils";
 
-export interface FileAttachmentProps {
-  url: string;
+export type FileAttachmentProps = {
   fileName: string;
-  fileType: string;
   fileSize: number;
-  className?: string;
-}
+  fileType: string;
+  url: string;
+};
 
-function formatFileSize(bytes: number): string {
+export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function getFileIcon(fileType: string) {
-  if (fileType.startsWith("image/")) return FileImage;
-  if (fileType.startsWith("video/")) return FileVideo;
-  if (fileType.startsWith("audio/")) return FileAudio;
-  if (fileType === "application/pdf" || fileType.includes("document") || fileType.includes("text")) return FileText;
-  return File;
-}
-
-function isImageType(fileType: string): boolean {
-  return fileType.startsWith("image/");
-}
-
-function isVideoType(fileType: string): boolean {
-  return fileType.startsWith("video/");
-}
-
-export function FileAttachment({ url, fileName, fileType, fileSize, className }: FileAttachmentProps) {
-  const Icon = getFileIcon(fileType);
-
-  // Image preview
-  if (isImageType(fileType)) {
+export function FileAttachment({ fileName, fileSize, fileType, url }: FileAttachmentProps) {
+  if (fileType.startsWith("image/"))
     return (
-      <div className={cn("group relative max-w-xs overflow-hidden rounded-lg", className)}>
-        <a href={url} rel="noopener noreferrer" target="_blank">
-          <img
-            alt={fileName}
-            className="max-h-60 w-auto rounded-lg object-contain transition-opacity group-hover:opacity-90"
-            loading="lazy"
-            src={url}
-          />
-          <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-            <ExternalLink className="h-6 w-6 text-white" />
-          </div>
-        </a>
-        <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="truncate">{fileName}</span>
-          <span>•</span>
-          <span>{formatFileSize(fileSize)}</span>
-        </div>
-      </div>
+      <a
+        className="overflow-hidden rounded-2xl border bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        href={url}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        <img alt={fileName} className="max-h-72 w-auto max-w-full object-contain" loading="lazy" src={url} />
+      </a>
     );
-  }
 
-  // Video preview
-  if (isVideoType(fileType)) {
+  if (fileType.startsWith("video/"))
     return (
-      <div className={cn("max-w-sm overflow-hidden rounded-lg", className)}>
-        <video className="max-h-60 w-auto rounded-lg" controls preload="metadata" src={url}>
-          Your browser does not support the video tag.
-        </video>
-        <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="truncate">{fileName}</span>
-          <span>•</span>
-          <span>{formatFileSize(fileSize)}</span>
-        </div>
-      </div>
+      <video
+        aria-label={fileName}
+        className="max-h-72 max-w-full rounded-2xl border"
+        controls
+        preload="metadata"
+        src={url}
+      />
     );
-  }
 
-  // Generic file
+  const Icon = fileType.startsWith("audio/")
+    ? FileAudioIcon
+    : /pdf|text|document/.test(fileType)
+      ? FileTextIcon
+      : FileIcon;
+
   return (
-    <div className={cn("flex items-center gap-3 rounded-lg border bg-muted/30 p-3", className)}>
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-        <Icon className="h-5 w-5 text-primary" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{fileName}</p>
+    <div className="flex max-w-full items-center gap-3 rounded-2xl border p-2 pl-3">
+      <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+      <div className="min-w-0 flex-1 text-sm">
+        <p className="truncate font-medium">{fileName}</p>
         <p className="text-xs text-muted-foreground">{formatFileSize(fileSize)}</p>
       </div>
       <Button asChild className="shrink-0" size="icon" variant="ghost">
-        <a download={fileName} href={url} rel="noopener noreferrer" target="_blank">
-          <Download className="h-4 w-4" />
+        <a aria-label={`Download ${fileName}`} download={fileName} href={url} rel="noopener noreferrer" target="_blank">
+          <DownloadIcon />
         </a>
       </Button>
     </div>

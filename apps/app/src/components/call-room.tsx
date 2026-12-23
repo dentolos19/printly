@@ -1,6 +1,6 @@
 import { useRealtimeKitClient } from "@cloudflare/realtimekit-react";
 import { provideRtkDesignSystem, RtkMeeting } from "@cloudflare/realtimekit-react-ui";
-import { PhoneOff } from "lucide-react";
+import { PhoneOffIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CallStatusScreen } from "#/components/call-status-screen";
@@ -147,8 +147,14 @@ export default function CallRoom({ token, isCaller, callType, onLeave, callId, a
   }, []);
 
   if (status !== "joined" || !meeting) {
-    const message = status === "failed" ? "Could not join the call." : "Connecting...";
-    return <CallStatusScreen message={message} onLeave={onLeave} />;
+    const failed = status === "failed";
+    return (
+      <CallStatusScreen
+        busy={!failed}
+        message={failed ? "You could not join the call." : "Connecting…"}
+        onLeave={onLeave}
+      />
+    );
   }
 
   return (
@@ -162,8 +168,8 @@ export default function CallRoom({ token, isCaller, callType, onLeave, callId, a
         meeting={meeting}
       />
       {isDisconnected && (
-        <Button className="absolute top-16 right-4 gap-2" onClick={onLeave} variant="destructive">
-          <PhoneOff className="h-4 w-4" />
+        <Button className="absolute top-16 right-4" onClick={onLeave} variant="destructive">
+          <PhoneOffIcon data-icon="inline-start" />
           End Call
         </Button>
       )}

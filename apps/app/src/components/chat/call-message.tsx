@@ -1,29 +1,16 @@
-import {
-  AlertCircle,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  FileText,
-  Loader2,
-  Phone,
-  PhoneIncoming,
-  PhoneMissed,
-  PhoneOff,
-  User,
-  Video,
-  X,
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import { FileTextIcon, PhoneIcon, PhoneMissedIcon, PhoneOffIcon, VideoIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 
+import { MessageContent } from "#/components/chat/message-content";
+import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "#/components/ui/dialog";
-import { ScrollArea } from "#/components/ui/scroll-area";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "#/components/ui/dialog";
+import { Spinner } from "#/components/ui/spinner";
 import { API_URL } from "#/environment";
 import { useAuth } from "#/lib/providers/auth";
-import { cn } from "#/lib/utils";
+import { cn, formatMessageTime } from "#/lib/utils";
 
-// Call status enum matching backend
+// Match the server's enums
 export enum CallStatus {
   Ringing = 0,
   Ongoing = 1,
@@ -33,390 +20,176 @@ export enum CallStatus {
   Failed = 5,
 }
 
-// Call type enum matching backend
 export enum CallTypeEnum {
   Audio = 0,
   Video = 1,
 }
 
-export interface CallMessageProps {
-  content: string;
-  callLogId: string;
-  senderName: string;
-  isCurrentUser: boolean;
-  createdAt: string;
-  // New structured call data
-  callType?: CallTypeEnum | null;
-  callStatus?: CallStatus | null;
+const statusLabels: Record<CallStatus, string> = {
+  [CallStatus.Ringing]: "Ringing",
+  [CallStatus.Ongoing]: "In progress",
+  [CallStatus.Completed]: "Ended",
+  [CallStatus.Missed]: "Missed",
+  [CallStatus.Declined]: "Declined",
+  [CallStatus.Failed]: "Failed",
+};
+
+export type CallMessageProps = {
   callDurationSeconds?: number | null;
-  callInitiatorId?: string | null;
   callInitiatorName?: string | null;
-  // Actions
-  onJoinCall?: () => void;
-  onAnswerCall?: () => void;
-  onDeclineCall?: () => void;
-  canJoinCall?: boolean;
-  isRinging?: boolean;
-  isInCall?: boolean;
-  // AI Call Notes is only available on completed calls
-  showAiCallNotes?: boolean;
-}
-
-function formatTime(dateString: string): string {
-  const date = new Date(dateString);
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
-function formatDuration(seconds: number | null | undefined): string | null {
-  if (seconds == null || seconds <= 0) return null;
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  if (mins === 0) return `${secs}s`;
-  return `${mins}m ${secs}s`;
-}
-
-function getStatusConfig(status: CallStatus | null | undefined) {
-  switch (status) {
-    case CallStatus.Ringing:
-      return {
-        icon: PhoneIncoming,
-        label: "Ringing",
-        color: "text-primary",
-        bgColor: "bg-primary/15",
-        badgeBg: "bg-blue-100 dark:bg-blue-900/30",
-        badgeText: "text-blue-700 dark:text-blue-400",
-        isActive: true,
-      };
-    case CallStatus.Ongoing:
-      return {
-        icon: Phone,
-        label: "Active",
-        color: "text-green-600",
-        bgColor: "bg-green-100 dark:bg-green-900/30",
-        badgeBg: "bg-green-100 dark:bg-green-900/30",
-        badgeText: "text-green-700 dark:text-green-400",
-        isActive: true,
-      };
-    case CallStatus.Completed:
-      return {
-        icon: PhoneOff,
-        label: "Ended",
-        color: "text-muted-foreground",
-        bgColor: "bg-muted",
-        badgeBg: "bg-gray-100 dark:bg-gray-800",
-        badgeText: "text-gray-700 dark:text-gray-400",
-        isActive: false,
-      };
-    case CallStatus.Missed:
-      return {
-        icon: PhoneMissed,
-        label: "Missed",
-        color: "text-orange-500",
-        bgColor: "bg-orange-100 dark:bg-orange-900/30",
-        badgeBg: "bg-orange-100 dark:bg-orange-900/30",
-        badgeText: "text-orange-700 dark:text-orange-400",
-        isActive: false,
-      };
-    case CallStatus.Declined:
-      return {
-        icon: X,
-        label: "Declined",
-        color: "text-red-500",
-        bgColor: "bg-red-100 dark:bg-red-900/30",
-        badgeBg: "bg-red-100 dark:bg-red-900/30",
-        badgeText: "text-red-700 dark:text-red-400",
-        isActive: false,
-      };
-    case CallStatus.Failed:
-      return {
-        icon: AlertCircle,
-        label: "Failed",
-        color: "text-red-500",
-        bgColor: "bg-red-100 dark:bg-red-900/30",
-        badgeBg: "bg-red-100 dark:bg-red-900/30",
-        badgeText: "text-red-700 dark:text-red-400",
-        isActive: false,
-      };
-    default:
-      // Fallback for unknown status - treat as ongoing
-      return {
-        icon: Phone,
-        label: "Call",
-        color: "text-primary",
-        bgColor: "bg-primary/15",
-        badgeBg: "bg-blue-100 dark:bg-blue-900/30",
-        badgeText: "text-blue-700 dark:text-blue-400",
-        isActive: true,
-      };
-  }
-}
-
-// Dialog for displaying AI-generated call notes
-function AiCallNotesDialog({
-  callLogId,
-  isOpen,
-  onClose,
-}: {
   callLogId: string;
-  isOpen: boolean;
-  onClose: () => void;
-}) {
+  callStatus?: CallStatus | null;
+  callType?: CallTypeEnum | null;
+  canJoinCall: boolean;
+  createdAt: string;
+  isCurrentUser: boolean;
+  isInCall: boolean;
+  isRinging: boolean;
+  senderName: string;
+  onDeclineCall: () => void;
+  onJoinCall: () => void;
+};
+
+/** Writes a call's length, such as "2m 5s". Calls nobody answered have none. */
+export function formatCallDuration(seconds: number | null | undefined): string | null {
+  if (!seconds || seconds < 0) return null;
+  const minutes = Math.floor(seconds / 60);
+  return minutes === 0 ? `${seconds}s` : `${minutes}m ${seconds % 60}s`;
+}
+
+function CallNotes({ callLogId }: { callLogId: string }) {
   const { tokens } = useAuth();
-  const [notes, setNotes] = useState<string>("");
-  const [transcript, setTranscript] = useState<string>("");
-  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showTranscript, setShowTranscript] = useState(false);
-  const hasFetched = useRef(false);
+  const [result, setResult] = useState<{ notes: string; transcript: string } | null>(null);
+  const accessToken = tokens?.accessToken;
 
   useEffect(() => {
-    if (!isOpen || hasFetched.current || !tokens?.accessToken) return;
+    if (!accessToken || result) return;
 
-    const fetchNotes = async () => {
-      setIsLoading(true);
-      setError(null);
-
-      try {
-        const response = await fetch(`${API_URL}/conversation/call/${callLogId}/notes`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${tokens.accessToken}`,
-          },
-        });
-
-        if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(errorText || "Failed to generate notes");
-        }
-
-        const data = (await response.json()) as {
-          notes: string;
-          transcript: string;
-          wasGenerated: boolean;
-        };
-
-        setNotes(data.notes);
-        setTranscript(data.transcript);
-        hasFetched.current = true;
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Something went wrong");
-      } finally {
-        setIsLoading(false);
-      }
+    let isCurrent = true;
+    fetch(`${API_URL}/conversation/call/${callLogId}/notes`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error((await response.text()) || "The notes could not be made.");
+        const data = await response.json();
+        if (isCurrent) setResult(data);
+      })
+      .catch((reason) => {
+        if (isCurrent) setError(reason instanceof Error ? reason.message : "The notes could not be made.");
+      });
+    return () => {
+      isCurrent = false;
     };
+  }, [accessToken, callLogId, result]);
 
-    fetchNotes();
-  }, [isOpen, callLogId, tokens?.accessToken]);
-
+  if (error)
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>{error}</AlertDescription>
+      </Alert>
+    );
+  if (!result)
+    return (
+      <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground" role="status">
+        <Spinner />
+        Writing the notes…
+      </div>
+    );
   return (
-    <Dialog onOpenChange={(open) => !open && onClose()} open={isOpen}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
-            AI Call Notes
-          </DialogTitle>
-        </DialogHeader>
-
-        {isLoading ? (
-          <div className="flex flex-col items-center justify-center gap-3 py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">Generating call notes...</p>
-            <p className="text-xs text-muted-foreground">This may take a moment on first use</p>
-          </div>
-        ) : error ? (
-          <div className="py-8 text-center">
-            <p className="text-sm text-destructive">{error}</p>
-          </div>
-        ) : (
-          <ScrollArea className="max-h-[60vh]">
-            <div className="space-y-4 pr-4">
-              {/* Notes section */}
-              <div>
-                <h4 className="mb-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase">Notes</h4>
-                <div className="text-sm leading-relaxed whitespace-pre-wrap">{notes}</div>
-              </div>
-
-              {/* Transcript collapsible */}
-              {transcript && (
-                <div className="border-t pt-4 pb-4">
-                  <button
-                    className="flex w-full items-center justify-between text-sm font-semibold tracking-wide text-muted-foreground uppercase transition-colors hover:text-foreground"
-                    onClick={() => setShowTranscript(!showTranscript)}
-                  >
-                    <span>Transcript</span>
-                    {showTranscript ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                  </button>
-                  {showTranscript && (
-                    <div className="prose prose-sm mt-3 max-w-none text-sm leading-relaxed text-muted-foreground dark:prose-invert">
-                      <ReactMarkdown
-                        components={{
-                          p: ({ node: _node, ...props }) => <p className="mb-2" {...props} />,
-                          strong: ({ node: _node, ...props }) => (
-                            <strong className="font-semibold text-foreground" {...props} />
-                          ),
-                          em: ({ node: _node, ...props }) => <em className="italic" {...props} />,
-                        }}
-                      >
-                        {transcript}
-                      </ReactMarkdown>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </ScrollArea>
-        )}
-      </DialogContent>
-    </Dialog>
+    <div className="flex max-h-[60dvh] flex-col gap-4 overflow-y-auto" tabIndex={0}>
+      <MessageContent>{result.notes}</MessageContent>
+      {result.transcript && (
+        <details className="border-t pt-4">
+          <summary className="cursor-pointer rounded-sm text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            Transcript
+          </summary>
+          <MessageContent className="mt-2 text-muted-foreground">{result.transcript}</MessageContent>
+        </details>
+      )}
+    </div>
   );
 }
 
 export function CallMessage({
-  callLogId,
-  senderName,
-  isCurrentUser,
-  createdAt,
-  callType,
-  callStatus,
   callDurationSeconds,
-  callInitiatorId,
   callInitiatorName,
-  onJoinCall,
-  onAnswerCall,
+  callLogId,
+  callStatus,
+  callType,
+  canJoinCall,
+  createdAt,
+  isCurrentUser,
+  isInCall,
+  isRinging,
   onDeclineCall,
-  canJoinCall = false,
-  isRinging = false,
-  isInCall = false,
-  showAiCallNotes = false,
+  onJoinCall,
+  senderName,
 }: CallMessageProps) {
-  const [notesDialogOpen, setNotesDialogOpen] = useState(false);
-  const isVideo = callType === CallTypeEnum.Video;
-  const statusConfig = getStatusConfig(callStatus);
-  const StatusIcon = statusConfig.icon;
-  const CallTypeIcon = isVideo ? Video : Phone;
-  const duration = formatDuration(callDurationSeconds);
-  const isActive = statusConfig.isActive;
-
-  // Determine who initiated - use callInitiatorName if available, else fallback to sender
-  const initiatorDisplay = callInitiatorName || senderName;
-  const wasInitiatedByCurrentUser = isCurrentUser || (callInitiatorId && callInitiatorName === senderName);
+  const [notesOpen, setNotesOpen] = useState(false);
+  // A call that just started arrives before its status does
+  const status = callStatus ?? CallStatus.Ongoing;
+  const isActive = status === CallStatus.Ringing || status === CallStatus.Ongoing;
+  const isMissed = status === CallStatus.Missed || status === CallStatus.Declined || status === CallStatus.Failed;
+  const CallIcon = callType === CallTypeEnum.Video ? VideoIcon : PhoneIcon;
+  const Icon = isMissed ? PhoneMissedIcon : CallIcon;
+  const starter = isCurrentUser ? "you" : callInitiatorName || senderName;
 
   return (
-    <div className="my-2 flex justify-center px-2">
+    <div className="mx-auto my-4 flex w-full max-w-md flex-wrap items-center gap-3 rounded-xl border p-3">
       <div
         className={cn(
-          "flex w-full max-w-sm flex-col items-center gap-2 rounded-xl border-2 p-3 shadow-sm",
-          isActive
-            ? "border-primary/40 bg-primary/5"
-            : callStatus === CallStatus.Declined || callStatus === CallStatus.Missed || callStatus === CallStatus.Failed
-              ? "border-destructive/40 bg-destructive/5"
-              : "border-muted bg-muted/20",
+          "flex size-10 shrink-0 items-center justify-center rounded-full bg-muted",
+          isActive && "bg-primary text-primary-foreground",
+          isMissed && "text-destructive",
         )}
       >
-        {/* Icon */}
-        <div
-          className={cn(
-            "flex h-12 w-12 items-center justify-center rounded-full",
-            statusConfig.bgColor,
-            statusConfig.color,
-          )}
-        >
-          <CallTypeIcon className={cn("h-6 w-6", isActive && "animate-pulse")} />
-        </div>
-
-        {/* Call Type Title */}
-        <p className="font-semibold">{isVideo ? "Video Call" : "Voice Call"}</p>
-
-        {/* Initiator Info */}
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-          <User className="h-3 w-3" />
-          <span>{wasInitiatedByCurrentUser ? "You" : initiatorDisplay} started the call</span>
-        </div>
-
-        {/* Status Badge */}
-        <div className="flex items-center gap-2">
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
-              statusConfig.badgeBg,
-              statusConfig.badgeText,
-            )}
-          >
-            {isActive && (
-              <span
-                className={cn(
-                  "h-1.5 w-1.5 rounded-full",
-                  callStatus === CallStatus.Ongoing ? "animate-pulse bg-green-500" : "animate-pulse bg-blue-500",
-                )}
-              />
-            )}
-            <StatusIcon className="h-3 w-3" />
-            {isInCall ? "In Call" : statusConfig.label}
-          </span>
-        </div>
-
-        {/* Duration (for completed calls) */}
-        {duration && (
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Clock className="h-3 w-3" />
-            <span>Duration: {duration}</span>
-          </div>
-        )}
-
-        {/* AI Call Notes button - only for completed calls */}
-        {showAiCallNotes && callStatus === CallStatus.Completed && callLogId && (
-          <>
-            <Button
-              className="mt-1 gap-1.5 text-xs"
-              onClick={() => setNotesDialogOpen(true)}
-              size="sm"
-              variant="outline"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              AI Call Notes
-            </Button>
-            <AiCallNotesDialog
-              callLogId={callLogId}
-              isOpen={notesDialogOpen}
-              onClose={() => setNotesDialogOpen(false)}
-            />
-          </>
-        )}
-
-        {/* Action Buttons */}
-        {isActive && !isInCall && (
-          <div className="flex w-full flex-col gap-1.5 pt-1">
-            {/* Answer/Decline buttons for incoming calls */}
-            {isRinging && onAnswerCall && onDeclineCall && (
-              <div className="flex gap-2">
-                <Button className="flex-1 gap-1.5" onClick={onDeclineCall} size="sm" variant="destructive">
-                  <PhoneOff className="h-3.5 w-3.5" />
-                  Decline
-                </Button>
-                <Button className="flex-1 gap-1.5 bg-green-600 hover:bg-green-700" onClick={onAnswerCall} size="sm">
-                  {isVideo ? <Video className="h-3.5 w-3.5" /> : <Phone className="h-3.5 w-3.5" />}
-                  Answer
-                </Button>
-              </div>
-            )}
-
-            {/* Join button for active calls */}
-            {!isRinging && canJoinCall && onJoinCall && (
-              <Button className="w-full gap-1.5 bg-green-600 hover:bg-green-700" onClick={onJoinCall} size="sm">
-                {isVideo ? <Video className="h-3.5 w-3.5" /> : <Phone className="h-3.5 w-3.5" />}
-                Join Call
-              </Button>
-            )}
-          </div>
-        )}
-
-        {/* In call indicator */}
-        {isInCall && <div className="text-xs font-medium text-primary">You are in this call</div>}
-
-        {/* Timestamp */}
-        <p className="text-[10px] text-muted-foreground">{formatTime(createdAt)}</p>
+        <Icon aria-hidden className="size-5" />
       </div>
+      <div className="min-w-0 flex-1 text-sm">
+        <p className="font-medium">
+          {callType === CallTypeEnum.Video ? "Video Call" : "Voice Call"}
+          <span className="font-normal text-muted-foreground">
+            {" "}
+            {isInCall ? "You are in this call" : (formatCallDuration(callDurationSeconds) ?? statusLabels[status])}
+          </span>
+        </p>
+        <p className="truncate text-xs text-muted-foreground">
+          Started by {starter} at {formatMessageTime(createdAt)}
+        </p>
+      </div>
+
+      {isActive && !isInCall && (isRinging || canJoinCall) && (
+        <div className="flex gap-2">
+          {isRinging && (
+            <Button onClick={onDeclineCall} size="sm" variant="destructive">
+              <PhoneOffIcon data-icon="inline-start" />
+              Decline
+            </Button>
+          )}
+          <Button onClick={onJoinCall} size="sm">
+            <CallIcon data-icon="inline-start" />
+            {isRinging ? "Answer" : "Join Call"}
+          </Button>
+        </div>
+      )}
+      {status === CallStatus.Completed && (
+        <Button onClick={() => setNotesOpen(true)} size="sm" variant="outline">
+          <FileTextIcon data-icon="inline-start" />
+          AI Call Notes
+        </Button>
+      )}
+
+      <Dialog onOpenChange={setNotesOpen} open={notesOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>AI Call Notes</DialogTitle>
+            <DialogDescription>Written by AI from the call's recording. Check anything important.</DialogDescription>
+          </DialogHeader>
+          <CallNotes callLogId={callLogId} />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

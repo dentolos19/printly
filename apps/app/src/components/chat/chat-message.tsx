@@ -1,339 +1,196 @@
-import { Check, CheckCheck, CornerUpLeft, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import { forwardRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { CheckCheckIcon, CheckIcon, CornerUpLeftIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { useState } from "react";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "#/components/ui/alert-dialog";
+import { FileAttachment } from "#/components/chat/file-attachment";
+import { MessageContent } from "#/components/chat/message-content";
+import { VoiceMessagePlayer } from "#/components/chat/voice-message-player";
+import { ConfirmDialog } from "#/components/confirm-dialog";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { Textarea } from "#/components/ui/textarea";
+import { formatMessageDay, toPlainText } from "#/lib/message";
+import type { ConversationMessage } from "#/lib/server/conversation";
 import { cn, formatMessageTime } from "#/lib/utils";
 
-import { FileAttachment } from "./file-attachment";
-import { VoiceMessagePlayer } from "./voice-message-player";
-
-export interface ChatMessageProps {
-  id: string;
-  content: string;
-  senderName: string;
-  senderId: string;
+export type ChatMessageProps = {
   isCurrentUser: boolean;
-  isRead: boolean;
-  isEdited: boolean;
-  isDeleted: boolean;
-  createdAt: string;
-  editedAt?: string | null;
-  replyToContent?: string | null;
-  replyToSenderName?: string | null;
-  // File attachment props
-  fileUrl?: string | null;
-  fileName?: string | null;
-  fileType?: string | null;
-  fileSize?: number | null;
-  // Voice message props
-  voiceMessageUrl?: string | null;
-  voiceMessageDuration?: number | null;
-  onReply?: () => void;
-  onEdit?: (newContent: string) => void;
-  onDelete?: () => void;
-}
+  message: ConversationMessage;
+  /** Whether this message starts a run from its sender, so the name and picture show once per run. */
+  startsRun: boolean;
+  onDelete: () => void;
+  onEdit: (content: string) => void;
+  onReply: () => void;
+};
 
-function formatDate(dateString: string): string {
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
+export function ChatMessage({ isCurrentUser, message, onDelete, onEdit, onReply, startsRun }: ChatMessageProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) return date.toLocaleDateString([], { weekday: "long" });
-  return date.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
-}
+  const { content, isDeleted } = message;
+  const hasFile = !isDeleted && message.fileUrl && message.fileName && message.fileType;
+  const hasVoice = !isDeleted && message.voiceMessageUrl && message.voiceMessageDuration;
+  // The server fills in the text of a file or voice message that came without any
+  const hasText = !(hasVoice && content.startsWith("🎤")) && !(hasFile && content.startsWith("📎"));
 
-function getInitials(name: string): string {
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-}
+  const saveDraft = () => {
+    const next = draft?.trim();
+    if (next && next !== content) onEdit(next);
+    setDraft(null);
+  };
 
-export const ChatMessage = forwardRef<HTMLDivElement, ChatMessageProps>(
-  (
-    {
-      content,
-      senderName,
-      isCurrentUser,
-      isRead,
-      isEdited,
-      isDeleted,
-      createdAt,
-      replyToContent,
-      replyToSenderName,
-      fileUrl,
-      fileName,
-      fileType,
-      fileSize,
-      voiceMessageUrl,
-      voiceMessageDuration,
-      onReply,
-      onEdit,
-      onDelete,
-    },
-    ref,
-  ) => {
-    const [isEditing, setIsEditing] = useState(false);
-    const [editContent, setEditContent] = useState(content);
-    const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-
-    const hasFile = fileUrl && fileName && fileType && fileSize;
-    const hasVoice = voiceMessageUrl && voiceMessageDuration;
-
-    const handleEdit = () => {
-      if (editContent.trim() && editContent !== content) {
-        onEdit?.(editContent);
-      }
-      setIsEditing(false);
-    };
-
-    const handleCancelEdit = () => {
-      setEditContent(content);
-      setIsEditing(false);
-    };
-
-    const handleDelete = () => {
-      onDelete?.();
-      setShowDeleteDialog(false);
-    };
-
-    return (
-      <>
-        <div className={cn("group flex gap-3 px-4 py-2", isCurrentUser ? "flex-row-reverse" : "flex-row")} ref={ref}>
-          {!isCurrentUser && (
-            <Avatar className="h-8 w-8 shrink-0">
-              <AvatarFallback className="bg-muted text-xs">{getInitials(senderName)}</AvatarFallback>
-            </Avatar>
-          )}
-
-          <div className={cn("flex max-w-[70%] flex-col gap-1", isCurrentUser ? "items-end" : "items-start")}>
-            {replyToContent && (
-              <div
-                className={cn(
-                  "mb-1 flex items-start gap-2 rounded-lg border-l-2 bg-muted/50 px-3 py-1.5 text-sm",
-                  isCurrentUser ? "border-l-primary" : "border-l-muted-foreground",
-                )}
-              >
-                <CornerUpLeft className="h-3 w-3 shrink-0 text-muted-foreground" />
-                <div className="min-w-0">
-                  <span className="font-medium text-muted-foreground">{replyToSenderName}: </span>
-                  <span className="text-muted-foreground">{replyToContent.slice(0, 100)}...</span>
+  return (
+    <div
+      className={cn("group flex gap-3", isCurrentUser && "flex-row-reverse", startsRun ? "mt-4 first:mt-0" : "mt-1")}
+    >
+      {!isCurrentUser && (
+        <Avatar className={cn("mt-5", !startsRun && "invisible h-0")}>
+          <AvatarFallback>{message.senderName.charAt(0).toUpperCase()}</AvatarFallback>
+        </Avatar>
+      )}
+      <div
+        className={cn(
+          "flex max-w-[85%] min-w-0 flex-col gap-1 sm:max-w-[75%]",
+          isCurrentUser ? "items-end" : "items-start",
+          draft !== null && "w-full",
+        )}
+      >
+        {!isCurrentUser && startsRun && (
+          <span className="text-xs font-medium text-muted-foreground">{message.senderName}</span>
+        )}
+        {message.replyToContent && (
+          <blockquote className="max-w-full border-l-2 pl-3 text-xs text-muted-foreground">
+            <span className="font-medium">{message.replyToSenderName}</span>
+            <p className="line-clamp-2 wrap-anywhere">{toPlainText(message.replyToContent)}</p>
+          </blockquote>
+        )}
+        {draft !== null ? (
+          <form
+            className="flex w-full flex-col gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveDraft();
+            }}
+          >
+            <Textarea
+              aria-label="Edit message"
+              autoFocus
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setDraft(null);
+              }}
+              value={draft}
+            />
+            <div className="flex justify-end gap-2">
+              <Button onClick={() => setDraft(null)} size="sm" type="button" variant="ghost">
+                Cancel
+              </Button>
+              <Button disabled={!draft.trim()} size="sm" type="submit">
+                Save
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <div className={cn("flex max-w-full min-w-0 items-center gap-1", isCurrentUser && "flex-row-reverse")}>
+            <div className={cn("flex min-w-0 flex-col gap-1", isCurrentUser ? "items-end" : "items-start")}>
+              {hasVoice && (
+                <VoiceMessagePlayer duration={message.voiceMessageDuration!} url={message.voiceMessageUrl!} />
+              )}
+              {hasFile && (
+                <FileAttachment
+                  fileName={message.fileName!}
+                  fileSize={message.fileSize ?? 0}
+                  fileType={message.fileType!}
+                  url={message.fileUrl!}
+                />
+              )}
+              {hasText && (
+                <div
+                  className={cn(
+                    "max-w-full rounded-2xl px-3.5 py-2",
+                    isDeleted
+                      ? "border text-muted-foreground italic"
+                      : isCurrentUser
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted",
+                  )}
+                >
+                  <MessageContent>{content}</MessageContent>
                 </div>
-              </div>
-            )}
-
-            <div className="flex items-start gap-2">
-              {isEditing ? (
-                <div className="flex flex-col gap-2">
-                  <Textarea
-                    autoFocus
-                    className="min-h-[60px] min-w-[200px]"
-                    onChange={(e) => setEditContent(e.target.value)}
-                    value={editContent}
-                  />
-                  <div className="flex justify-end gap-2">
-                    <Button onClick={handleCancelEdit} size="sm" variant="ghost">
-                      Cancel
-                    </Button>
-                    <Button onClick={handleEdit} size="sm">
-                      Save
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="flex flex-col gap-2">
-                    {hasVoice && !isDeleted && (
-                      <VoiceMessagePlayer
-                        className={cn(isCurrentUser ? "bg-primary/10" : "bg-muted")}
-                        duration={voiceMessageDuration}
-                        url={voiceMessageUrl}
-                      />
-                    )}
-
-                    {hasFile && !isDeleted && (
-                      <FileAttachment fileName={fileName} fileSize={fileSize} fileType={fileType} url={fileUrl} />
-                    )}
-
-                    {(!hasVoice || !content.startsWith("🎤")) && (!hasFile || !content.startsWith("📎")) && (
-                      <div
-                        className={cn(
-                          "prose prose-sm max-w-none rounded-2xl px-4 py-2.5 text-sm shadow-sm dark:prose-invert",
-                          isDeleted
-                            ? "bg-muted text-muted-foreground italic"
-                            : isCurrentUser
-                              ? "bg-primary text-primary-foreground **:text-inherit!"
-                              : "bg-muted",
-                        )}
-                      >
-                        <ReactMarkdown
-                          components={{
-                            p: ({ children }) => (
-                              <p className="mb-1 wrap-break-word whitespace-pre-wrap last:mb-0">{children}</p>
-                            ),
-                            strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
-                            em: ({ children }) => <em className="italic">{children}</em>,
-                            ul: ({ children }) => <ul className="my-1 list-disc space-y-0.5 pl-4">{children}</ul>,
-                            ol: ({ children }) => <ol className="my-1 list-decimal space-y-0.5 pl-4">{children}</ol>,
-                            li: ({ children }) => <li className="text-sm">{children}</li>,
-                            a: ({ href, children }) => (
-                              <a
-                                className={cn(
-                                  "underline hover:no-underline",
-                                  isCurrentUser ? "text-primary-foreground/80" : "text-primary",
-                                )}
-                                href={href}
-                                rel="noopener noreferrer"
-                                target="_blank"
-                              >
-                                {children}
-                              </a>
-                            ),
-                            code: ({ children, className }) => {
-                              const isInline = !className;
-                              return isInline ? (
-                                <code
-                                  className={cn(
-                                    "rounded px-1 py-0.5 font-mono text-xs",
-                                    isCurrentUser ? "bg-primary-foreground/20" : "bg-muted-foreground/10",
-                                  )}
-                                >
-                                  {children}
-                                </code>
-                              ) : (
-                                <code
-                                  className={cn(
-                                    "block overflow-x-auto rounded p-2 font-mono text-xs",
-                                    isCurrentUser ? "bg-primary-foreground/20" : "bg-muted-foreground/10",
-                                  )}
-                                >
-                                  {children}
-                                </code>
-                              );
-                            },
-                          }}
-                          remarkPlugins={[remarkGfm]}
-                        >
-                          {content}
-                        </ReactMarkdown>
-                      </div>
-                    )}
-                  </div>
-
-                  {!isDeleted && (onEdit || onDelete || onReply) && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          aria-label="More Actions"
-                          className="h-6 w-6 opacity-0 transition-opacity group-hover:opacity-100"
-                          size="icon"
-                          variant="ghost"
-                        >
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align={isCurrentUser ? "end" : "start"}>
-                        {onReply && (
-                          <DropdownMenuItem onClick={onReply}>
-                            <CornerUpLeft className="mr-2 h-4 w-4" />
-                            Reply
-                          </DropdownMenuItem>
-                        )}
-                        {onEdit && isCurrentUser && (
-                          <DropdownMenuItem onClick={() => setIsEditing(true)}>
-                            <Pencil className="mr-2 h-4 w-4" />
+              )}
+            </div>
+            {!isDeleted && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    aria-label="Message Actions"
+                    className="shrink-0 text-muted-foreground group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-fine:opacity-0"
+                    size="icon-sm"
+                    variant="ghost"
+                  >
+                    <MoreHorizontalIcon />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align={isCurrentUser ? "end" : "start"}>
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem onClick={onReply}>
+                      <CornerUpLeftIcon />
+                      Reply
+                    </DropdownMenuItem>
+                    {isCurrentUser && (
+                      <>
+                        {hasText && (
+                          <DropdownMenuItem onClick={() => setDraft(content)}>
+                            <PencilIcon />
                             Edit
                           </DropdownMenuItem>
                         )}
-                        {onDelete && isCurrentUser && (
-                          <DropdownMenuItem
-                            className="text-destructive focus:text-destructive"
-                            onClick={() => setShowDeleteDialog(true)}
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                </>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">{formatMessageTime(createdAt)}</span>
-              {isEdited && !isDeleted && <span className="text-xs text-muted-foreground/60">• edited</span>}
-              {isCurrentUser && !isDeleted && (
-                <span className="text-muted-foreground">
-                  {isRead ? <CheckCheck className="h-3 w-3" /> : <Check className="h-3 w-3" />}
-                </span>
-              )}
-            </div>
+                        <DropdownMenuItem onClick={() => setIsDeleting(true)} variant="destructive">
+                          <Trash2Icon />
+                          Delete
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
-        </div>
-
-        <AlertDialog onOpenChange={setShowDeleteDialog} open={showDeleteDialog}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete Message</AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to delete this message? This action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={handleDelete}
-              >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </>
-    );
-  },
-);
-
-ChatMessage.displayName = "ChatMessage";
-
-export interface ChatDateSeparatorProps {
-  date: string;
+        )}
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+          {formatMessageTime(message.createdAt)}
+          {message.isEdited && !isDeleted && ", edited"}
+          {isCurrentUser &&
+            !isDeleted &&
+            (message.isRead ? (
+              <CheckCheckIcon aria-label="Read" className="size-3.5" />
+            ) : (
+              <CheckIcon aria-label="Sent" className="size-3.5" />
+            ))}
+        </span>
+      </div>
+      <ConfirmDialog
+        action="Delete Message"
+        description="It is removed for everyone in the conversation. This cannot be undone."
+        onConfirm={onDelete}
+        onOpenChange={setIsDeleting}
+        open={isDeleting}
+        title="Delete This Message?"
+      />
+    </div>
+  );
 }
 
-export function ChatDateSeparator({ date }: ChatDateSeparatorProps) {
+export function ChatDateSeparator({ date }: { date: string }) {
   return (
-    <div className="flex items-center justify-center py-4">
-      <Badge className="text-xs font-normal" variant="secondary">
-        {formatDate(date)}
-      </Badge>
+    <div className="flex items-center gap-3 py-4 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+      <time dateTime={date}>{formatMessageDay(date)}</time>
     </div>
   );
 }
