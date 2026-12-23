@@ -14,13 +14,12 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 
-const projectName = "printly";
+const workerName = "printly";
 const productionStage = "production";
 const infisicalProject = "printly";
-const development = process.env.ALCHEMY_DEV === "true";
-
-// Production's custom domain, served by the edge.
 const domain = "printly.dennise.me";
+const title = "Printly";
+const development = process.env.ALCHEMY_DEV === "true";
 
 // Services and the bucket run next to their users in Singapore, the workspace's default region. Postgres and the app
 // take the default: Alchemy cannot set the app's region, and it reads back an empty region for Postgres, which would
@@ -44,7 +43,7 @@ const local = {
   AWS_SECRET_ACCESS_KEY: "printly",
   DATABASE_URL: "postgresql://printly:printly@localhost:5432/main",
   OPENROUTER_REFERER: `http://localhost:${ports.server}`,
-  OPENROUTER_TITLE: "Printly (Development)",
+  OPENROUTER_TITLE: `${title} (Development)`,
 };
 
 /**
@@ -54,10 +53,16 @@ const local = {
 const names = Effect.gen(function* () {
   const { stage } = yield* Stack;
   const suffix = stage === productionStage ? "" : `-${stage.toLowerCase().replace(/[^a-z0-9-]+/g, "-")}`;
-  return `${projectName}${suffix}`;
+  return `${workerName}${suffix}`;
 });
 
-// The server's third-party keys. Local development runs without them, and only the features that use them fail.
+/** A secret. Local development runs without the ones it lacks, and only the features that use them fail; the server needs `SECRET_KEY`. */
+const secret = (key: string) =>
+  development ? Config.Redacted(key).pipe(Config.withDefault(Redacted.make(""))) : Config.Redacted(key);
+
+/** Resources that hold data or state are protected in production, so a replacing edit or a destroy fails at plan time. */
+const protectProduction = Alchemy.RemovalPolicy.protect(Effect.map(Stack, ({ stage }) => stage === productionStage));
+
 const serverSecrets = Effect.gen(function* () {
   const keys = [
     "GOOGLE_CLIENT_ID",
@@ -71,11 +76,7 @@ const serverSecrets = Effect.gen(function* () {
     "RESEND_API_KEY",
     "SECRET_KEY",
   ];
-  const entries = yield* Effect.forEach(keys, (key) =>
-    (development ? Config.Redacted(key).pipe(Config.withDefault(Redacted.make(""))) : Config.Redacted(key)).pipe(
-      Effect.map((value) => [key, value] as const),
-    ),
-  );
+  const entries = yield* Effect.forEach(keys, (key) => secret(key).pipe(Effect.map((value) => [key, value] as const)));
   return Object.fromEntries(entries);
 });
 
@@ -97,7 +98,7 @@ const Development = Effect.gen(function* () {
 const Deployment = Effect.gen(function* () {
   const { stage } = yield* Stack;
   const production = stage === productionStage;
-  const project = yield* Railway.Project("Project", { name: yield* names });
+  const project = yield* Railway.Project("Project", { name: yield* names }).pipe(protectProduction);
 
   const database = yield* Railway.Postgres("Database", {
     project,
@@ -105,8 +106,10 @@ const Deployment = Effect.gen(function* () {
     image: "ghcr.io/railwayapp-templates/postgres-ssl:17",
     // Private; turn on only to take a dump from outside Railway. See decision 0006.
     public: false,
-  });
-  const storage = yield* Railway.Bucket("Storage", { project, name: services.storage, region: bucketRegion });
+  }).pipe(protectProduction);
+  const storage = yield* Railway.Bucket("Storage", { project, name: services.storage, region: bucketRegion }).pipe(
+    protectProduction,
+  );
 
   const app = yield* Railway.Website.TanStackStart("App", {
     project,
@@ -114,7 +117,7 @@ const Deployment = Effect.gen(function* () {
     rootDir: "apps/app",
     // Listens on IPv6 too, which the private network uses.
     env: { HOST: "::" },
-  });
+  }).pipe(protectProduction);
 
   const edge = yield* Railway.Service("Edge", {
     project,
@@ -156,7 +159,7 @@ const Deployment = Effect.gen(function* () {
       ASPNETCORE_ENVIRONMENT: "Production",
       // OpenRouter attributes requests to the stage's public URL and name.
       OPENROUTER_REFERER: url,
-      OPENROUTER_TITLE: production ? "Printly" : "Printly (Preview)",
+      OPENROUTER_TITLE: production ? title : `${title} (Preview)`,
       AWS_ACCESS_KEY_ID: storage.accessKeyId,
       AWS_ENDPOINT_URL_S3: storage.endpoint,
       AWS_REGION: storage.s3Region,
@@ -192,7 +195,7 @@ export default Alchemy.Stack(
     // Object Worker named after the app, with secrets in state encrypted by `ALCHEMY_PASSWORD`.
     state: development
       ? Alchemy.localState()
-      : Cloudflare.state({ workerName: `${projectName}-state` }).pipe(
+      : Cloudflare.state({ workerName: `${workerName}-state` }).pipe(
           Layer.provide(Layer.orDie(passphraseEncryption({ passphrase: Config.Redacted("ALCHEMY_PASSWORD") }))),
         ),
   },
