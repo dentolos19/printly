@@ -203,7 +203,7 @@ function LibraryPage() {
         prev.map((d) => (d.id === updated.id ? { ...d, name: updated.name, description: updated.description } : d)),
       );
 
-      toast.success("Design renamed successfully");
+      toast.success("Design renamed");
       setRenameDialogOpen(false);
       setSelectedDesign(null);
     } catch (error) {
@@ -221,7 +221,7 @@ function LibraryPage() {
       });
 
       setDesigns((prev) => [{ ...newDesign, preview: design.preview }, ...prev]);
-      toast.success("Design duplicated successfully");
+      toast.success("Design duplicated");
     } catch (error) {
       toast.error("Failed to duplicate design");
       console.error(error);
@@ -239,7 +239,7 @@ function LibraryPage() {
     try {
       await api.design.deleteDesign(selectedDesign.id);
       setDesigns((prev) => prev.filter((d) => d.id !== selectedDesign.id));
-      toast.success("Design deleted successfully");
+      toast.success("Design deleted");
       setDeleteDialogOpen(false);
       setSelectedDesign(null);
     } catch (error) {
@@ -253,7 +253,7 @@ function LibraryPage() {
     try {
       await api.imprint.deleteImprint(imprint.id);
       setImprints((prev) => prev.filter((i) => i.id !== imprint.id));
-      toast.success("Imprint deleted successfully");
+      toast.success("Imprint deleted");
     } catch (error) {
       toast.error("Failed to delete imprint");
       console.error(error);
@@ -272,7 +272,7 @@ function LibraryPage() {
       const asset = await api.asset.uploadAsset(uploadFile, uploadDescription);
       setAssets((prev) => [asset, ...prev]);
       setImageUrls((prev) => ({ ...prev, [asset.id]: `/assets/${asset.id}/view` }));
-      toast.success("Asset uploaded successfully");
+      toast.success("Asset uploaded");
       setUploadDialogOpen(false);
       setUploadFile(null);
       setUploadDescription("");
@@ -288,7 +288,7 @@ function LibraryPage() {
     try {
       await api.asset.deleteAsset(asset.id);
       setAssets((prev) => prev.filter((a) => a.id !== asset.id));
-      toast.success("Asset deleted successfully");
+      toast.success("Asset deleted");
       setAssetDetailOpen(false);
     } catch (error) {
       toast.error("Failed to delete asset");

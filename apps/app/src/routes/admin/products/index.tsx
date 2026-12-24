@@ -152,7 +152,7 @@ function ProductsPage() {
         isActive: formActive,
       });
       setProducts((prev) => [...prev, newProduct]);
-      toast.success("Product created successfully");
+      toast.success("Product created");
       setCreateDialogOpen(false);
       resetForm();
     } catch (error) {
@@ -182,7 +182,7 @@ function ProductsPage() {
         isActive: formActive,
       });
       setProducts((prev) => prev.map((p) => (p.id === updatedProduct.id ? updatedProduct : p)));
-      toast.success("Product updated successfully");
+      toast.success("Product updated");
       setEditDialogOpen(false);
       setSelectedProduct(null);
       resetForm();
@@ -200,7 +200,7 @@ function ProductsPage() {
     try {
       await api.product.deleteProduct(selectedProduct.id);
       setProducts((prev) => prev.filter((p) => p.id !== selectedProduct.id));
-      toast.success("Product deleted successfully");
+      toast.success("Product deleted");
       setDeleteDialogOpen(false);
       setSelectedProduct(null);
     } catch (error) {

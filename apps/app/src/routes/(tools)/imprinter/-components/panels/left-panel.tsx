@@ -55,7 +55,7 @@ function ProductsPanel() {
         {availableProducts.map((product) => (
           <button
             className={cn(
-              "group relative aspect-square w-full overflow-hidden rounded-md border transition-all outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              "group relative aspect-square w-full overflow-hidden rounded-md border transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
               selectedProduct?.product.id === product.id
                 ? "border-ring ring-2 ring-ring/20"
                 : "bg-muted hover:border-ring",

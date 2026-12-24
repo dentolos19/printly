@@ -72,7 +72,7 @@ function RegistrationPage() {
     setIsLoading(true);
     try {
       await auth.register(data.name, data.email, data.password);
-      toast.success("Account created successfully! You can sign in now.");
+      toast.success("Account created. You can sign in now.");
       navigate({ to: "/auth" });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to create your account. Please try again.");

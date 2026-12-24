@@ -1,14 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import {
-  AlignCenter,
   AlignHorizontalDistributeCenter,
   AlignLeft,
-  AlignRight,
-  AlignVerticalDistributeCenter,
-  ArrowDown,
-  ArrowDownToLine,
-  ArrowUp,
-  ArrowUpToLine,
   ChevronDown,
   Clipboard,
   Copy,
@@ -47,6 +40,7 @@ import { useUnsavedChangesGuard } from "#/hooks/use-unsaved-changes-guard";
 import { DesignNameInput, type DesignNameInputHandle } from "#/routes/(tools)/-components/design-name-input";
 import { SaveIndicator } from "#/routes/(tools)/-components/save-indicator";
 
+import { distributions, horizontalAlignments, layerActions, verticalAlignments } from "./arrange-actions";
 import { useDesigner } from "./hooks/use-designer";
 import { ResizeDesignDialog } from "./resize-design-dialog";
 
@@ -54,6 +48,7 @@ export function ToolbarHeader() {
   const navigate = useNavigate();
   const [resizeDialogOpen, setResizeDialogOpen] = useState(false);
   const nameInputRef = useRef<DesignNameInputHandle | null>(null);
+  const designer = useDesigner();
   const {
     designId,
     designName,
@@ -76,10 +71,6 @@ export function ToolbarHeader() {
     copySelected,
     cutSelected,
     paste,
-    bringForward,
-    sendBackward,
-    bringToFront,
-    sendToBack,
     alignObjects,
     distributeObjects,
     zoomIn,
@@ -88,7 +79,7 @@ export function ToolbarHeader() {
     fitToScreen,
     resizeDesign,
     canvasSize,
-  } = useDesigner();
+  } = designer;
 
   const { allowNextNavigation, leaveTo } = useUnsavedChangesGuard(
     isDirty || saveStatus === "saving" || saveStatus === "error",
@@ -232,22 +223,12 @@ export function ToolbarHeader() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align={"start"}>
-            <DropdownMenuItem onClick={bringToFront}>
-              <ArrowUpToLine />
-              Bring to Front
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={bringForward}>
-              <ArrowUp />
-              Bring Forward
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={sendBackward}>
-              <ArrowDown />
-              Send Backward
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={sendToBack}>
-              <ArrowDownToLine />
-              Send to Back
-            </DropdownMenuItem>
+            {layerActions.map(({ action, icon: Icon, label }) => (
+              <DropdownMenuItem key={label} onClick={designer[action]}>
+                <Icon />
+                {label}
+              </DropdownMenuItem>
+            ))}
             <DropdownMenuSeparator />
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
@@ -255,31 +236,19 @@ export function ToolbarHeader() {
                 Align
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
-                <DropdownMenuItem onClick={() => alignObjects("left")}>
-                  <AlignLeft />
-                  Align Left
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => alignObjects("center")}>
-                  <AlignCenter />
-                  Align Center
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => alignObjects("right")}>
-                  <AlignRight />
-                  Align Right
-                </DropdownMenuItem>
+                {horizontalAlignments.map(({ value, icon: Icon, label }) => (
+                  <DropdownMenuItem key={label} onClick={() => alignObjects(value)}>
+                    <Icon />
+                    {label}
+                  </DropdownMenuItem>
+                ))}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => alignObjects("top")}>
-                  <ArrowUpToLine />
-                  Align Top
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => alignObjects("middle")}>
-                  <AlignCenter />
-                  Align Middle
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => alignObjects("bottom")}>
-                  <ArrowDownToLine />
-                  Align Bottom
-                </DropdownMenuItem>
+                {verticalAlignments.map(({ value, icon: Icon, label }) => (
+                  <DropdownMenuItem key={label} onClick={() => alignObjects(value)}>
+                    <Icon />
+                    {label}
+                  </DropdownMenuItem>
+                ))}
               </DropdownMenuSubContent>
             </DropdownMenuSub>
             <DropdownMenuSub>
@@ -288,14 +257,12 @@ export function ToolbarHeader() {
                 Distribute
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
-                <DropdownMenuItem onClick={() => distributeObjects("horizontal")}>
-                  <AlignHorizontalDistributeCenter />
-                  Distribute Horizontally
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => distributeObjects("vertical")}>
-                  <AlignVerticalDistributeCenter />
-                  Distribute Vertically
-                </DropdownMenuItem>
+                {distributions.map(({ value, icon: Icon, label }) => (
+                  <DropdownMenuItem key={label} onClick={() => distributeObjects(value)}>
+                    <Icon />
+                    {label}
+                  </DropdownMenuItem>
+                ))}
               </DropdownMenuSubContent>
             </DropdownMenuSub>
           </DropdownMenuContent>

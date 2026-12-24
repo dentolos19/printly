@@ -43,7 +43,7 @@ function LoginPage() {
     setIsLoading(true);
     try {
       await auth.login(data.email, data.password);
-      toast.success("Welcome back!");
+      toast.success("Signed in");
       navigate({ to: "/dashboard" });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to sign in. Please try again.");

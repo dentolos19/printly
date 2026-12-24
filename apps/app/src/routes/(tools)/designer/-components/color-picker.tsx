@@ -115,7 +115,7 @@ export function ColorPicker({ color, onChange, onCommit, label }: ColorPickerPro
                   <button
                     aria-label={presetColor}
                     className={cn(
-                      "size-5 rounded-sm border border-border transition-transform hover:scale-110",
+                      "size-5 rounded-sm border border-border hover:border-foreground",
                       color === presetColor && "ring-2 ring-ring ring-offset-1",
                     )}
                     key={presetColor}

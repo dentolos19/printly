@@ -172,7 +172,7 @@ function CommunityPage() {
   const handleShare = async (postId: string) => {
     try {
       await api.community.sharePost(postId);
-      toast.success("Post shared!");
+      toast.success("Post shared");
       loadPosts();
       if (activeTab === "trending") loadTrending();
       if (activeTab === "explore") loadExplore();

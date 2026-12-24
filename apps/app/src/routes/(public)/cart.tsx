@@ -153,7 +153,7 @@ function CartPage() {
       // Clear cart and redirect immediately to orders page
       clearCart();
 
-      toast.success("Order placed successfully!", {
+      toast.success("Order placed", {
         description: "Your order has been created and is pending payment.",
       });
 

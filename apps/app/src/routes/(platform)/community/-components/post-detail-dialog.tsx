@@ -281,7 +281,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
     if (!postId) return;
     try {
       await api.community.sharePost(postId);
-      toast.success("Post shared!");
+      toast.success("Post shared");
       await loadPost();
       onPostUpdated();
     } catch (error) {

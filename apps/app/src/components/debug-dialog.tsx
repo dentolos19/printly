@@ -53,7 +53,7 @@ export default function DebugDialog() {
     try {
       setIsRefreshingToken(true);
       await refreshAccess();
-      toast.success("Token refreshed successfully");
+      toast.success("Token refreshed");
     } catch (error) {
       toast.error("Failed to refresh token");
       console.error(error);

@@ -166,7 +166,7 @@ function Page() {
         removeDateOfBirth: !data.dateOfBirth,
       });
       setProfile(updated);
-      toast.success("Profile updated successfully");
+      toast.success("Profile updated");
     } catch {
       toast.error("Failed to update profile");
     } finally {
@@ -182,7 +182,7 @@ function Page() {
         password: data.password,
       });
       loginWithToken(session.accessToken, session.refreshToken);
-      toast.success("Email updated successfully");
+      toast.success("Email updated");
       emailForm.reset();
       await fetchProfile();
     } catch {
@@ -201,7 +201,7 @@ function Page() {
       });
       // Changing the password signs every other device out.
       loginWithToken(session.accessToken, session.refreshToken);
-      toast.success("Password updated successfully");
+      toast.success("Password updated");
       passwordForm.reset();
     } catch {
       toast.error("Failed to update password. Check your current password.");
@@ -214,7 +214,7 @@ function Page() {
     setIsDeleting(true);
     try {
       await api.user.deleteAccount();
-      toast.success("Account deleted successfully");
+      toast.success("Account deleted");
       logout();
       navigate({ to: "/" });
     } catch {
@@ -244,7 +244,7 @@ function Page() {
       const asset = await api.asset.uploadAsset(file, "Profile avatar", "avatar");
       const updated = await api.user.updateProfile({ avatarId: asset.id });
       setProfile(updated);
-      toast.success("Avatar updated successfully");
+      toast.success("Avatar updated");
     } catch {
       toast.error("Failed to upload avatar");
     } finally {

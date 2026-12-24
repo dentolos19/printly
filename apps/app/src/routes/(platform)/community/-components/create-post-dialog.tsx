@@ -88,7 +88,7 @@ export function CreatePostDialog({ open, onOpenChange, onPostCreated }: CreatePo
         prompt: aiPrompt.trim() || undefined,
       });
       setCaption(response.caption);
-      toast.success("Caption generated!");
+      toast.success("Caption generated");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to generate caption");
     } finally {
@@ -121,7 +121,7 @@ export function CreatePostDialog({ open, onOpenChange, onPostCreated }: CreatePo
         contentWarning: contentWarning.trim() || undefined,
       });
 
-      toast.success("Post created successfully!");
+      toast.success("Post created");
       onOpenChange(false);
       onPostCreated();
       setCaption("");

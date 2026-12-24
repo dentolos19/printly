@@ -66,7 +66,7 @@ function TagPage() {
   const handleShare = async (postId: string) => {
     try {
       await api.community.sharePost(postId);
-      toast.success("Post shared!");
+      toast.success("Post shared");
       loadPosts();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to share post");

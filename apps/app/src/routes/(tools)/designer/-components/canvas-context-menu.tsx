@@ -1,13 +1,7 @@
 import {
   AlignCenter,
   AlignHorizontalDistributeCenter,
-  AlignLeft,
-  AlignRight,
-  AlignVerticalDistributeCenter,
-  ArrowDown,
-  ArrowDownToLine,
   ArrowUp,
-  ArrowUpToLine,
   Clipboard,
   Copy,
   Group,
@@ -29,9 +23,11 @@ import {
   ContextMenuTrigger,
 } from "#/components/ui/context-menu";
 
+import { distributions, horizontalAlignments, layerActions, verticalAlignments } from "./arrange-actions";
 import { useDesigner } from "./hooks/use-designer";
 
 export function CanvasContextMenu({ children }: { children: ReactNode }) {
+  const designer = useDesigner();
   const {
     selectedObjects,
     copySelected,
@@ -41,13 +37,9 @@ export function CanvasContextMenu({ children }: { children: ReactNode }) {
     duplicateSelected,
     groupSelected,
     ungroupSelected,
-    bringForward,
-    sendBackward,
-    bringToFront,
-    sendToBack,
     alignObjects,
     distributeObjects,
-  } = useDesigner();
+  } = designer;
 
   const hasSelection = selectedObjects.length > 0;
   const hasMultipleSelection = selectedObjects.length > 1;
@@ -102,22 +94,12 @@ export function CanvasContextMenu({ children }: { children: ReactNode }) {
               Layer
             </ContextMenuSubTrigger>
             <ContextMenuSubContent>
-              <ContextMenuItem onClick={bringToFront}>
-                <ArrowUpToLine />
-                Bring to Front
-              </ContextMenuItem>
-              <ContextMenuItem onClick={bringForward}>
-                <ArrowUp />
-                Bring Forward
-              </ContextMenuItem>
-              <ContextMenuItem onClick={sendBackward}>
-                <ArrowDown />
-                Send Backward
-              </ContextMenuItem>
-              <ContextMenuItem onClick={sendToBack}>
-                <ArrowDownToLine />
-                Send to Back
-              </ContextMenuItem>
+              {layerActions.map(({ action, icon: Icon, label }) => (
+                <ContextMenuItem key={label} onClick={designer[action]}>
+                  <Icon />
+                  {label}
+                </ContextMenuItem>
+              ))}
             </ContextMenuSubContent>
           </ContextMenuSub>
         )}
@@ -128,31 +110,19 @@ export function CanvasContextMenu({ children }: { children: ReactNode }) {
               Align
             </ContextMenuSubTrigger>
             <ContextMenuSubContent>
-              <ContextMenuItem onClick={() => alignObjects("left")}>
-                <AlignLeft />
-                Align Left
-              </ContextMenuItem>
-              <ContextMenuItem onClick={() => alignObjects("center")}>
-                <AlignCenter />
-                Align Center
-              </ContextMenuItem>
-              <ContextMenuItem onClick={() => alignObjects("right")}>
-                <AlignRight />
-                Align Right
-              </ContextMenuItem>
+              {horizontalAlignments.map(({ value, icon: Icon, label }) => (
+                <ContextMenuItem key={label} onClick={() => alignObjects(value)}>
+                  <Icon />
+                  {label}
+                </ContextMenuItem>
+              ))}
               <ContextMenuSeparator />
-              <ContextMenuItem onClick={() => alignObjects("top")}>
-                <ArrowUpToLine />
-                Align Top
-              </ContextMenuItem>
-              <ContextMenuItem onClick={() => alignObjects("middle")}>
-                <AlignCenter />
-                Align Middle
-              </ContextMenuItem>
-              <ContextMenuItem onClick={() => alignObjects("bottom")}>
-                <ArrowDownToLine />
-                Align Bottom
-              </ContextMenuItem>
+              {verticalAlignments.map(({ value, icon: Icon, label }) => (
+                <ContextMenuItem key={label} onClick={() => alignObjects(value)}>
+                  <Icon />
+                  {label}
+                </ContextMenuItem>
+              ))}
             </ContextMenuSubContent>
           </ContextMenuSub>
         )}
@@ -163,14 +133,12 @@ export function CanvasContextMenu({ children }: { children: ReactNode }) {
               Distribute
             </ContextMenuSubTrigger>
             <ContextMenuSubContent>
-              <ContextMenuItem onClick={() => distributeObjects("horizontal")}>
-                <AlignHorizontalDistributeCenter />
-                Distribute Horizontally
-              </ContextMenuItem>
-              <ContextMenuItem onClick={() => distributeObjects("vertical")}>
-                <AlignVerticalDistributeCenter />
-                Distribute Vertically
-              </ContextMenuItem>
+              {distributions.map(({ value, icon: Icon, label }) => (
+                <ContextMenuItem key={label} onClick={() => distributeObjects(value)}>
+                  <Icon />
+                  {label}
+                </ContextMenuItem>
+              ))}
             </ContextMenuSubContent>
           </ContextMenuSub>
         )}

@@ -194,7 +194,7 @@ export function ImprinterContent() {
               {availableProducts.map((product) => (
                 <button
                   className={cn(
-                    "relative aspect-square overflow-hidden rounded-md border transition-all outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    "relative aspect-square overflow-hidden rounded-md border transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                     "bg-muted hover:border-ring hover:ring-2 hover:ring-ring/20",
                   )}
                   key={product.id}

@@ -140,11 +140,7 @@ function AIGeneratorPanel() {
                 onClick={() => addImage(getAssetUrl(image.id))}
                 type={"button"}
               >
-                <img
-                  alt={image.prompt}
-                  className={"h-full w-full object-cover transition-transform group-hover:scale-105"}
-                  src={getAssetUrl(image.id)}
-                />
+                <img alt={image.prompt} className={"h-full w-full object-cover"} src={getAssetUrl(image.id)} />
                 <div
                   className={cn(
                     "absolute inset-0 flex items-end bg-linear-to-t from-black/60 to-transparent",
@@ -343,7 +339,7 @@ function AssetsPanel() {
                   >
                     <FallbackImage
                       alt={asset.name}
-                      className={"h-full w-full object-cover transition-transform group-hover:scale-105"}
+                      className={"h-full w-full object-cover"}
                       src={getAssetUrl(asset.id)}
                     />
                     <div
