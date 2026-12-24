@@ -170,7 +170,7 @@ export type PostDetailResponse = {
   visibility: PostVisibility;
   postStatus: PostStatus;
   comments: PostCommentResponse[];
-  reactionSummaries: ReactionSummary[];
+  reactions: ReactionSummary[];
   isBookmarked: boolean;
   userReaction: ReactionType | null;
   createdAt: string;
@@ -309,6 +309,13 @@ export type CreateReportDto = {
   description?: string;
 };
 
+/** Names the one item a report is about. The server refuses IDs that do not belong together. */
+export function reportTarget(type: ReportType, id: string) {
+  if (type === ReportType.Post) return { postId: id, reportType: type };
+  if (type === ReportType.Comment) return { commentId: id, reportType: type };
+  return { reportType: type, reportedUserId: id };
+}
+
 export type ReportResponse = {
   id: string;
   reporterId: string;
@@ -420,6 +427,7 @@ export type MuteListResponse = {
 };
 
 export type ProfileStatsResponse = {
+  name: string;
   totalPosts: number;
   totalLikesReceived: number;
   totalCommentsReceived: number;
@@ -493,18 +501,13 @@ export type PagedUserSearchResponse = {
 };
 
 // Helper for building fetch error messages
-function buildError(response: Response, fallback: string): Promise<Error> {
-  return response
-    .json()
-    .catch(() => ({ message: fallback }))
-    .then(
-      (error) =>
-        new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : fallback,
-        ),
-    );
+/** Uses the reason the server gave, which is either plain text or JSON with a message. */
+async function buildError(response: Response, fallback: string): Promise<Error> {
+  const isText = response.headers.get("Content-Type")?.startsWith("text/plain");
+  const body: unknown = await (isText ? response.text() : response.json()).catch(() => null);
+  if (typeof body === "string") return new Error(body || fallback);
+  const message = typeof body === "object" && body !== null && "message" in body ? body.message : null;
+  return new Error(typeof message === "string" ? message : fallback);
 }
 
 export default function initCommunityController(fetch: ServerFetch) {

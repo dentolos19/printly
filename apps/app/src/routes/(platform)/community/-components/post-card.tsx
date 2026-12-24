@@ -14,38 +14,28 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { ConfirmDialog } from "#/components/confirm-dialog";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader } from "#/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "#/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
-import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "#/components/ui/field";
-import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group";
-import { Spinner } from "#/components/ui/spinner";
-import { Textarea } from "#/components/ui/textarea";
 import {
   PostStatus,
   type PostSummaryResponse,
   ReactionType,
   ReactionTypeEmojis,
   ReactionTypeLabels,
-  type ReportReason,
-  ReportReasonLabels,
+  ReportType,
 } from "#/lib/server/community";
 import { cn } from "#/lib/utils";
+
+import { ReportDialog } from "./report-dialog";
 
 interface PostCardProps {
   post: PostSummaryResponse;
@@ -55,7 +45,6 @@ interface PostCardProps {
   onShare?: (postId: string) => void;
   onDelete?: (postId: string) => void;
   onArchive?: (postId: string, newStatus: PostStatus) => void;
-  onReport?: (postId: string, reason: ReportReason, description?: string) => Promise<void>;
   onTagClick?: (tag: string) => void;
   isOwner: boolean;
 }
@@ -68,15 +57,12 @@ export function PostCard({
   onShare,
   onDelete,
   onArchive,
-  onReport,
   onTagClick,
   isOwner,
 }: PostCardProps) {
   const [showReactions, setShowReactions] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
-  const [reportReason, setReportReason] = useState<ReportReason | null>(null);
-  const [reportDescription, setReportDescription] = useState("");
-  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [nsfwRevealed, setNsfwRevealed] = useState(false);
 
   const truncateUsername = (name: string) => {
@@ -84,19 +70,6 @@ export function PostCard({
       return name.split("@")[0];
     }
     return name;
-  };
-
-  const handleSubmitReport = async () => {
-    if (reportReason === null || !onReport) return;
-    setIsSubmittingReport(true);
-    try {
-      await onReport(post.id, reportReason, reportDescription || undefined);
-      setReportDialogOpen(false);
-      setReportReason(null);
-      setReportDescription("");
-    } finally {
-      setIsSubmittingReport(false);
-    }
   };
 
   return (
@@ -153,7 +126,7 @@ export function PostCard({
                 </DropdownMenuItem>
               )}
               {onDelete && (
-                <DropdownMenuItem className="text-destructive" onClick={() => onDelete(post.id)}>
+                <DropdownMenuItem className="text-destructive" onClick={() => setDeleteOpen(true)}>
                   <TrashIcon />
                   Delete
                 </DropdownMenuItem>
@@ -161,7 +134,7 @@ export function PostCard({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        {!isOwner && onReport && (
+        {!isOwner && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button aria-label="More Actions" size="icon-sm" variant="ghost">
@@ -169,7 +142,7 @@ export function PostCard({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem className="text-destructive" onClick={() => setReportDialogOpen(true)}>
+              <DropdownMenuItem onClick={() => setReportDialogOpen(true)}>
                 <FlagIcon />
                 Report
               </DropdownMenuItem>
@@ -302,55 +275,17 @@ export function PostCard({
         </div>
       </CardFooter>
 
-      {/* Report Dialog */}
-      <Dialog onOpenChange={setReportDialogOpen} open={reportDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Report Post</DialogTitle>
-            <DialogDescription>Our team will review your report.</DialogDescription>
-          </DialogHeader>
-          <FieldGroup>
-            <FieldSet>
-              <FieldLegend variant="label">Reason for Reporting</FieldLegend>
-              <RadioGroup
-                onValueChange={(value) => setReportReason(Number(value) as ReportReason)}
-                value={reportReason?.toString() ?? ""}
-              >
-                {Object.entries(ReportReasonLabels).map(([value, label]) => (
-                  <Field key={value} orientation="horizontal">
-                    <RadioGroupItem id={`reason-${value}`} value={value} />
-                    <FieldLabel className="font-normal" htmlFor={`reason-${value}`}>
-                      {label}
-                    </FieldLabel>
-                  </Field>
-                ))}
-              </RadioGroup>
-            </FieldSet>
-            <Field>
-              <FieldLabel htmlFor="report-description">Additional Details (Optional)</FieldLabel>
-              <Textarea
-                id="report-description"
-                onChange={(e) => setReportDescription(e.target.value)}
-                rows={3}
-                value={reportDescription}
-              />
-            </Field>
-          </FieldGroup>
-          <DialogFooter>
-            <Button onClick={() => setReportDialogOpen(false)} variant="outline">
-              Cancel
-            </Button>
-            <Button
-              disabled={reportReason === null || isSubmittingReport}
-              onClick={handleSubmitReport}
-              variant="destructive"
-            >
-              {isSubmittingReport && <Spinner data-icon="inline-start" />}
-              Submit Report
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ReportDialog id={post.id} onOpenChange={setReportDialogOpen} open={reportDialogOpen} type={ReportType.Post} />
+      {onDelete && (
+        <ConfirmDialog
+          action="Delete"
+          description="The post and its comments are removed for everyone."
+          onConfirm={() => onDelete(post.id)}
+          onOpenChange={setDeleteOpen}
+          open={deleteOpen}
+          title="Delete This Post?"
+        />
+      )}
     </Card>
   );
 }

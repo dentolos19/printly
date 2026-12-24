@@ -1,10 +1,11 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   BanIcon,
   CheckIcon,
   ClockIcon,
   EyeIcon,
   EyeOffIcon,
+  FlagIcon,
   HeartIcon,
   LockIcon,
   MessageCircleIcon,
@@ -30,16 +31,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
-import type {
-  FollowStatusResponse,
-  PostSummaryResponse,
-  ProfileStatsResponse,
-  ReactionType,
+import {
+  type FollowStatusResponse,
+  type PostSummaryResponse,
+  type ProfileStatsResponse,
+  type ReactionType,
+  ReportType,
 } from "#/lib/server/community";
-import { EmptyState, PostDetailDialog, PostGrid } from "#/routes/(platform)/community/-components";
+import { EmptyState, PostDetailDialog, PostGrid, ReportDialog } from "#/routes/(platform)/community/-components";
 import { FollowListDialog } from "#/routes/(platform)/user/-components/follow-list-dialog";
 import { ManagedUsersCard } from "#/routes/(platform)/user/-components/managed-users-card";
 
@@ -61,19 +64,19 @@ function UserProfilePage() {
   const [isBlocked, setIsBlocked] = useState(false);
   const [requestActionLoading, setRequestActionLoading] = useState(false);
   const [requestDismissed, setRequestDismissed] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [postDetailOpen, setPostDetailOpen] = useState(false);
   const [followListOpen, setFollowListOpen] = useState(false);
   const [followListTab, setFollowListTab] = useState<"followers" | "following">("followers");
 
   const loadUserData = useCallback(async () => {
-    setLoading(true);
     try {
       const [posts, status, counts, stats] = await Promise.all([
         api.community.getUserPosts(userId),
         api.community.getFollowStatus(userId),
         api.community.getFollowCounts(userId),
-        api.community.getProfileStats(userId).catch(() => null),
+        api.community.getProfileStats(userId),
       ]);
       setUserPosts(posts);
       setFollowStatus(status);
@@ -96,14 +99,17 @@ function UserProfilePage() {
         const pinned = await api.community.getPinnedPosts(userId).catch(() => []);
         setPinnedPosts(pinned);
       }
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to load user profile");
+    } catch {
+      // The page says so when it has no profile to show, and a failed refresh keeps the one it has
     } finally {
       setLoading(false);
     }
   }, [userId, api.community, claims?.id]);
 
   useEffect(() => {
+    setLoading(true);
+    setProfileStats(null);
+    setRequestDismissed(false);
     loadUserData();
   }, [loadUserData]);
 
@@ -165,13 +171,6 @@ function UserProfilePage() {
     navigate({ to: "/community/tags/$tag", params: { tag } });
   };
 
-  const extractUsername = (email: string) => {
-    if (email.includes("@")) {
-      return email.split("@")[0];
-    }
-    return email;
-  };
-
   if (loading) {
     return (
       <Page aria-busy width="medium">
@@ -188,8 +187,40 @@ function UserProfilePage() {
     );
   }
 
+  if (!profileStats) {
+    return (
+      <Page width="medium">
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <UserXIcon />
+            </EmptyMedia>
+            <EmptyTitle>
+              <h1>Profile Unavailable</h1>
+            </EmptyTitle>
+            <EmptyDescription>This account does not exist, or it could not be loaded.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent className="flex-row justify-center gap-2">
+            <Button
+              onClick={() => {
+                setLoading(true);
+                loadUserData();
+              }}
+              variant="outline"
+            >
+              Try Again
+            </Button>
+            <Button asChild>
+              <Link to="/community/search">Find Users</Link>
+            </Button>
+          </EmptyContent>
+        </Empty>
+      </Page>
+    );
+  }
+
   const isOwnProfile = claims?.id === userId;
-  const username = userPosts.length > 0 ? extractUsername(userPosts[0].authorName) : "User";
+  const username = profileStats.name;
   const isPrivateAndNotFollowing = followStatus?.isPrivate && !isOwnProfile && !following;
 
   return (
@@ -284,6 +315,10 @@ function UserProfilePage() {
                       </>
                     )}
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setReportOpen(true)}>
+                    <FlagIcon />
+                    Report
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem className="text-destructive" onClick={handleBlock}>
                     {isBlocked ? (
@@ -357,7 +392,7 @@ function UserProfilePage() {
         </div>
       )}
 
-      {profileStats && !isPrivateAndNotFollowing && (
+      {!isPrivateAndNotFollowing && (
         <StatGroup
           stats={[
             { icon: HeartIcon, label: "Reactions", value: profileStats.totalLikesReceived },
@@ -458,6 +493,8 @@ function UserProfilePage() {
         open={postDetailOpen}
         postId={selectedPostId}
       />
+
+      <ReportDialog id={userId} onOpenChange={setReportOpen} open={reportOpen} type={ReportType.User} />
 
       <FollowListDialog
         defaultTab={followListTab}

@@ -6,7 +6,7 @@ import { Page, PageHeader } from "#/components/page";
 import { Pagination } from "#/components/pagination";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
-import { type PostSummaryResponse, type ReactionType, type ReportReason, ReportType } from "#/lib/server/community";
+import { type PostSummaryResponse, type ReactionType } from "#/lib/server/community";
 import { PostDetailDialog, PostGrid } from "#/routes/(platform)/community/-components";
 
 function TagPage() {
@@ -71,20 +71,6 @@ function TagPage() {
     }
   };
 
-  const handleReport = async (postId: string, reason: ReportReason, description?: string) => {
-    try {
-      await api.community.createReport({
-        reportType: ReportType.Post,
-        postId,
-        reason,
-        description,
-      });
-      toast.success("Report submitted.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to submit report");
-    }
-  };
-
   const handleTagClick = (clickedTag: string) => {
     navigate({ to: "/community/tags/$tag", params: { tag: clickedTag } });
   };
@@ -105,7 +91,6 @@ function TagPage() {
           setPostDetailOpen(true);
         }}
         onReact={handleReact}
-        onReport={handleReport}
         onShare={handleShare}
         onTagClick={handleTagClick}
         posts={posts}

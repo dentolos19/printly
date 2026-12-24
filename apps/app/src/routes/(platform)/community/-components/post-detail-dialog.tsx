@@ -5,9 +5,9 @@ import {
   BookmarkIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  CornerDownRightIcon,
   EyeIcon,
-  MessageCircleIcon,
+  FlagIcon,
+  ImageOffIcon,
   MoreHorizontalIcon,
   SendIcon,
   Share2Icon,
@@ -17,17 +17,20 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "#/components/confirm-dialog";
 import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "#/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "#/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
+import { Empty, EmptyContent, EmptyHeader, EmptyMedia } from "#/components/ui/empty";
 import { Input } from "#/components/ui/input";
+import { Skeleton } from "#/components/ui/skeleton";
 import { Spinner } from "#/components/ui/spinner";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
@@ -38,8 +41,12 @@ import {
   type ReactionType,
   ReactionTypeEmojis,
   ReactionTypeLabels,
+  ReportType,
 } from "#/lib/server/community";
 import { cn } from "#/lib/utils";
+
+import { CommentItem } from "./comment-item";
+import { ReportDialog } from "./report-dialog";
 
 interface PostDetailDialogProps {
   postId: string | null;
@@ -54,7 +61,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
   const { claims } = useAuth();
   const [post, setPost] = useState<PostDetailResponse | null>(null);
   const [comments, setComments] = useState<PostCommentResponse[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [newComment, setNewComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [nsfwRevealed, setNsfwRevealed] = useState(false);
@@ -65,30 +72,47 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
   const [replySubmitting, setReplySubmitting] = useState(false);
   const [expandedReplies, setExpandedReplies] = useState<Record<string, PostCommentResponse[]>>({});
   const [loadingReplies, setLoadingReplies] = useState<Record<string, boolean>>({});
+  const [report, setReport] = useState<{ id: string; type: ReportType } | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [deleting, setDeleting] = useState<{ commentId?: string } | null>(null);
   const replyInputRef = useRef<HTMLInputElement>(null);
+  const shownPostId = useRef<string | null>(null);
 
+  /** Refreshes the post in place, so reacting to it does not blank the dialog. */
   const loadPost = useCallback(async () => {
     if (!postId) return;
-    setLoading(true);
-    try {
-      const data = await api.community.getPost(postId);
-      setPost(data);
-      setComments(data.comments);
-      // Record a view
-      api.community.recordPostView(postId).catch(() => {});
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to load post");
-    } finally {
-      setLoading(false);
-    }
+    const data = await api.community.getPost(postId);
+    // Another post may have been opened while this one was loading
+    if (shownPostId.current !== postId) return;
+    setPost(data);
+    setComments(data.comments);
   }, [api.community, postId]);
 
-  useEffect(() => {
-    if (open && postId) {
-      setNsfwRevealed(false);
-      loadPost();
+  const openPost = useCallback(async () => {
+    if (!postId) return;
+    setFailed(false);
+    try {
+      await loadPost();
+      api.community.recordPostView(postId).catch(() => {});
+    } catch {
+      if (shownPostId.current === postId) setFailed(true);
     }
-  }, [open, postId, loadPost]);
+  }, [api.community, loadPost, postId]);
+
+  useEffect(() => {
+    if (!open || !postId) return;
+    shownPostId.current = postId;
+    setPost(null);
+    setComments([]);
+    setExpandedReplies({});
+    setNewComment("");
+    setReplyingTo(null);
+    setNsfwRevealed(false);
+    openPost();
+    return () => {
+      shownPostId.current = null;
+    };
+  }, [open, postId, openPost]);
 
   const handleAddComment = async () => {
     if (!postId || !newComment.trim()) return;
@@ -101,7 +125,6 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
       setComments((prev) => [comment, ...prev]);
       setNewComment("");
       onPostUpdated();
-      toast.success("Comment added");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to add comment");
     } finally {
@@ -121,7 +144,9 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
           return updated;
         });
       } else {
-        // It's a reply — remove from expanded replies
+        // It's a reply — remove from expanded replies, and count one less on its thread
+        const threadId = Object.keys(expandedReplies).find((id) => expandedReplies[id].some((r) => r.id === commentId));
+        setComments((prev) => prev.map((c) => (c.id === threadId ? { ...c, replyCount: c.replyCount - 1 } : c)));
         setExpandedReplies((prev) => {
           const updated = { ...prev };
           for (const key of Object.keys(updated)) {
@@ -175,7 +200,6 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
       setReplyParentId(null);
       setReplyTargetName("");
       onPostUpdated();
-      toast.success("Reply added");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to add reply");
     } finally {
@@ -222,6 +246,7 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
     commentId: string,
     currentReaction: ReactionType | null,
     reaction: ReactionType,
+    threadId?: string,
   ) => {
     try {
       if (currentReaction === reaction) {
@@ -229,7 +254,13 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
       } else {
         await api.community.reactToComment(commentId, reaction);
       }
-      await loadPost();
+      if (threadId) {
+        // Replies are loaded apart from the post
+        const replies = await api.community.getReplies(threadId);
+        setExpandedReplies((prev) => ({ ...prev, [threadId]: replies }));
+      } else {
+        await loadPost();
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to update reaction");
     }
@@ -283,398 +314,329 @@ export function PostDetailDialog({ postId, open, onOpenChange, onPostUpdated, on
     }
   };
 
-  const truncateUsername = (name: string) => {
-    if (name.includes("@")) {
-      return name.split("@")[0];
-    }
-    return name;
+  const openReport = (type: ReportType, id: string) => {
+    setReport({ id, type });
+    setReportOpen(true);
   };
+
+  const closeReply = () => {
+    setReplyingTo(null);
+    setReplyParentId(null);
+    setReplyTargetName("");
+    setReplyContent("");
+  };
+
+  const isMine = post !== null && claims?.id === post.authorId;
+  const isCovered = post !== null && Boolean(post.isNsfw || post.contentWarning) && !nsfwRevealed;
+  const threads = comments.filter((comment) => !comment.parentId);
+
+  const renderComment = (comment: PostCommentResponse, threadId?: string) => (
+    <CommentItem
+      comment={comment}
+      isMine={claims?.id === comment.authorId}
+      isPostAuthor={comment.authorId === post?.authorId}
+      onDelete={() => setDeleting({ commentId: comment.id })}
+      onReact={(reaction) => handleCommentReact(comment.id, comment.userReaction ?? null, reaction, threadId)}
+      onReply={() => handleReplyClick(comment.id, comment.authorName, threadId)}
+      onReport={() => openReport(ReportType.Comment, comment.id)}
+    />
+  );
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        {loading ? (
-          <div className="flex h-64 items-center justify-center">
+      <DialogContent
+        className={cn(
+          "flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0",
+          failed ? "sm:max-w-md" : "sm:max-w-xl",
+          !failed && post?.photoUrl !== null && "md:h-[min(44rem,90dvh)] md:max-w-5xl",
+        )}
+      >
+        {failed ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <ImageOffIcon />
+              </EmptyMedia>
+              <DialogTitle className="text-lg">Post Unavailable</DialogTitle>
+              <DialogDescription>It may have been removed or made private.</DialogDescription>
+            </EmptyHeader>
+            <EmptyContent className="flex-row justify-center gap-2">
+              <Button onClick={openPost} variant="outline">
+                Try Again
+              </Button>
+              <Button onClick={() => onOpenChange(false)}>Close</Button>
+            </EmptyContent>
+          </Empty>
+        ) : !post ? (
+          <div aria-busy className="md:grid md:flex-1 md:grid-cols-[minmax(0,1fr)_24rem]">
             <DialogTitle className="sr-only">Loading Post</DialogTitle>
-            <Spinner className="size-6" />
+            <DialogDescription className="sr-only">The post and its comments are loading.</DialogDescription>
+            <Skeleton className="aspect-square rounded-none md:aspect-auto" />
+            <div className="flex flex-col gap-4 p-4">
+              <div className="flex items-center gap-3">
+                <Skeleton className="size-10 rounded-full" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-2/3" />
+            </div>
           </div>
-        ) : post ? (
-          <>
-            <DialogHeader>
-              <div className="flex items-center gap-3 pr-8 text-left">
-                <Link params={{ userId: post.authorId }} to="/user/$userId">
-                  <Avatar className="h-10 w-10 cursor-pointer transition-opacity hover:opacity-80">
+        ) : (
+          // Phones scroll everything together; wider screens keep the photo beside a scrolling conversation
+          <div
+            className={cn(
+              "flex min-h-0 flex-1 flex-col overflow-y-auto",
+              post.photoUrl &&
+                "md:grid md:grid-cols-[minmax(0,1fr)_24rem] md:grid-rows-[minmax(0,1fr)] md:overflow-hidden",
+            )}
+          >
+            {post.photoUrl && (
+              <div className="relative order-2 flex shrink-0 items-center justify-center overflow-hidden bg-muted md:order-none">
+                <img
+                  alt={post.caption ? `Post: ${post.caption.slice(0, 100)}` : `Post by ${post.authorName}`}
+                  className={cn("max-h-[60dvh] w-full object-contain md:h-full md:max-h-none", isCovered && "blur-xl")}
+                  src={post.photoUrl}
+                />
+                {isCovered && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60">
+                    <AlertTriangleIcon className="size-8 text-white" />
+                    <p className="text-sm font-medium text-white">{post.contentWarning || "Sensitive Content"}</p>
+                    <Button onClick={() => setNsfwRevealed(true)} size="sm" variant="secondary">
+                      Show Content
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className={cn("contents", post.photoUrl && "md:flex md:min-h-0 md:flex-col md:border-l")}>
+              <header className="order-1 flex shrink-0 items-center gap-3 p-4 pr-14 md:border-b">
+                <Link
+                  className="group flex min-w-0 flex-1 items-center gap-3 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  params={{ userId: post.authorId }}
+                  to="/user/$userId"
+                >
+                  <Avatar className="size-10">
                     <AvatarFallback>{post.authorName.charAt(0).toUpperCase()}</AvatarFallback>
                   </Avatar>
-                </Link>
-                <div className="flex-1">
-                  <Link params={{ userId: post.authorId }} to="/user/$userId">
-                    <DialogTitle className="cursor-pointer hover:underline">
-                      {truncateUsername(post.authorName)}
+                  <span className="flex min-w-0 flex-col gap-1">
+                    <DialogTitle className="truncate font-semibold group-hover:underline">
+                      {post.authorName}
                     </DialogTitle>
-                  </Link>
-                  <DialogDescription>
-                    {new Date(post.createdAt).toLocaleDateString("en-US", {
-                      month: "long",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
-                  </DialogDescription>
-                </div>
-                {post.isNsfw && <Badge variant="destructive">NSFW</Badge>}
-                {claims?.id === post.authorId && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button aria-label="More Actions" size="icon-sm" variant="ghost">
-                        <MoreHorizontalIcon />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={handleToggleArchive}>
-                        <ArchiveIcon />
-                        {post.postStatus === PostStatus.Archived ? "Publish" : "Archive"}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem className="text-destructive" onClick={handleDelete}>
-                        <TrashIcon />
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </div>
-            </DialogHeader>
-
-            <div className="flex flex-col gap-4">
-              {/* Photo with NSFW overlay */}
-              {post.photoUrl && (
-                <div className="relative flex max-h-[60dvh] min-h-48 w-full overflow-hidden rounded-lg bg-muted">
-                  <img
-                    alt={
-                      post.caption
-                        ? `Post: ${post.caption.slice(0, 100)}`
-                        : `Post by ${truncateUsername(post.authorName)}`
-                    }
-                    className={cn(
-                      "w-full object-contain",
-                      (post.isNsfw || post.contentWarning) && !nsfwRevealed && "blur-xl",
-                    )}
-                    src={post.photoUrl}
-                  />
-                  {(post.isNsfw || post.contentWarning) && !nsfwRevealed && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60">
-                      <AlertTriangleIcon className="size-8 text-white" />
-                      <p className="text-sm font-medium text-white">{post.contentWarning || "Sensitive Content"}</p>
-                      <Button onClick={() => setNsfwRevealed(true)} size="sm" variant="secondary">
-                        Show Content
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <p className="leading-relaxed wrap-anywhere">{post.caption}</p>
-
-              {/* Tags */}
-              {post.tags && post.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {post.tags.map((tag) => (
-                    <Badge asChild className="cursor-pointer hover:bg-secondary/70" key={tag} variant="secondary">
-                      <button onClick={() => onTagClick?.(tag)} type="button">
-                        #{tag}
-                      </button>
-                    </Badge>
-                  ))}
-                </div>
-              )}
-
-              {/* Reactions + actions */}
-              <div className="flex items-center gap-2 border-y py-3">
-                <div className="flex gap-1">
-                  {Object.entries(ReactionTypeEmojis).map(([type, emoji]) => (
-                    <button
-                      aria-label={ReactionTypeLabels[Number(type) as ReactionType]}
-                      aria-pressed={post.userReaction === Number(type)}
-                      className={cn(
-                        "flex size-10 items-center justify-center rounded-full text-xl outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-11",
-                        post.userReaction === Number(type) && "bg-muted ring-2 ring-primary",
-                      )}
-                      key={type}
-                      onClick={() =>
-                        handleReact(post.userReaction === Number(type) ? null : (Number(type) as ReactionType))
-                      }
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex-1" />
-                <Button
-                  aria-label={`Share, ${post.shareCount}`}
-                  className="gap-1"
-                  onClick={handleShare}
-                  size="sm"
-                  variant="ghost"
-                >
-                  <Share2Icon />
-                  {post.shareCount > 0 && post.shareCount}
-                </Button>
-                {post.viewCount > 0 && (
-                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <EyeIcon className="h-3.5 w-3.5" />
-                    {post.viewCount}
+                    <DialogDescription className="text-xs">
+                      {new Date(post.createdAt).toLocaleDateString("en-US", {
+                        month: "long",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                    </DialogDescription>
                   </span>
+                </Link>
+                {post.isNsfw && <Badge variant="destructive">NSFW</Badge>}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button aria-label="More Actions" size="icon-sm" variant="ghost">
+                      <MoreHorizontalIcon />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {isMine ? (
+                      <>
+                        <DropdownMenuItem onClick={handleToggleArchive}>
+                          <ArchiveIcon />
+                          {post.postStatus === PostStatus.Archived ? "Publish" : "Archive"}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setDeleting({})} variant="destructive">
+                          <TrashIcon />
+                          Delete
+                        </DropdownMenuItem>
+                      </>
+                    ) : (
+                      <DropdownMenuItem onClick={() => openReport(ReportType.Post, post.id)}>
+                        <FlagIcon />
+                        Report
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </header>
+
+              <div className="order-3 flex shrink-0 flex-col gap-4 p-4 md:min-h-0 md:flex-1 md:shrink md:overflow-y-auto">
+                <p className="text-base leading-relaxed wrap-anywhere">{post.caption}</p>
+
+                {post.tags && post.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pointer-coarse:gap-3">
+                    {post.tags.map((tag) => (
+                      <Badge asChild className="cursor-pointer hover:bg-secondary/70" key={tag} variant="secondary">
+                        <button onClick={() => onTagClick?.(tag)} type="button">
+                          #{tag}
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
                 )}
-                <Button
-                  aria-label="Bookmark"
-                  aria-pressed={post.isBookmarked}
-                  onClick={handleBookmark}
-                  size="icon-sm"
-                  variant="ghost"
-                >
-                  <BookmarkIcon className={cn(post.isBookmarked && "fill-current")} />
-                </Button>
-              </div>
 
-              {/* Reaction summary */}
-              {post.reactionSummaries && post.reactionSummaries.length > 0 && (
-                <div className="flex gap-2">
-                  {post.reactionSummaries.map((summary) => (
-                    <Badge key={summary.reactionType} variant="secondary">
-                      {ReactionTypeEmojis[summary.reactionType]} {summary.count}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-
-              {/* Comments */}
-              <div className="flex flex-col gap-3">
-                <h3 className="font-semibold">Comments ({comments.length})</h3>
-
-                {/* Add comment */}
-                <div className="flex gap-2">
-                  <Input
-                    onChange={(e) => setNewComment(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleAddComment()}
-                    aria-label="Comment"
-                    placeholder="Add a comment…"
-                    value={newComment}
-                  />
-                  <Button aria-label="Send" disabled={submitting || !newComment.trim()} onClick={handleAddComment}>
-                    {submitting ? <Spinner /> : <SendIcon />}
+                <div className="-mx-1.5 flex items-center">
+                  {Object.entries(ReactionTypeEmojis).map(([key, emoji]) => {
+                    const type = Number(key) as ReactionType;
+                    const isChosen = post.userReaction === type;
+                    const count = post.reactions.find((summary) => summary.reactionType === type)?.count ?? 0;
+                    return (
+                      <button
+                        aria-label={`${ReactionTypeLabels[type]}, ${count}`}
+                        aria-pressed={isChosen}
+                        className={cn(
+                          "flex h-9 min-w-9 items-center justify-center gap-1 rounded-full px-2 text-lg outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11 pointer-coarse:min-w-11",
+                          isChosen && "bg-muted ring-1 ring-foreground/30",
+                        )}
+                        key={key}
+                        onClick={() => handleReact(isChosen ? null : type)}
+                        type="button"
+                      >
+                        {emoji}
+                        {count > 0 && <span className="text-sm font-medium tabular-nums">{count}</span>}
+                      </button>
+                    );
+                  })}
+                  <span className="flex-1" />
+                  {post.viewCount > 0 && (
+                    <span className="flex items-center gap-1 px-2 text-xs text-muted-foreground tabular-nums">
+                      <EyeIcon aria-hidden className="size-3.5" />
+                      {post.viewCount}
+                      <span className="sr-only">views</span>
+                    </span>
+                  )}
+                  <Button
+                    aria-label={`Share, ${post.shareCount}`}
+                    className="gap-1"
+                    onClick={handleShare}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    <Share2Icon />
+                    {post.shareCount > 0 && post.shareCount}
+                  </Button>
+                  <Button
+                    aria-label="Bookmark"
+                    aria-pressed={post.isBookmarked}
+                    onClick={handleBookmark}
+                    size="icon-sm"
+                    variant="ghost"
+                  >
+                    <BookmarkIcon className={cn(post.isBookmarked && "fill-current")} />
                   </Button>
                 </div>
 
-                {/* Comments list — only top-level */}
-                <div className="flex flex-col gap-3">
-                  {comments
-                    .filter((c) => !c.parentId)
-                    .map((comment) => (
-                      <div className="space-y-1" key={comment.id}>
-                        <div className="space-y-2 rounded-lg bg-muted p-3">
-                          <div className="flex gap-3">
-                            <Link params={{ userId: comment.authorId }} to="/user/$userId">
-                              <Avatar className="h-8 w-8 cursor-pointer transition-opacity hover:opacity-80">
-                                <AvatarFallback>{comment.authorName.charAt(0).toUpperCase()}</AvatarFallback>
-                              </Avatar>
-                            </Link>
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2">
-                                <Link params={{ userId: comment.authorId }} to="/user/$userId">
-                                  <span className="cursor-pointer text-sm font-semibold hover:underline">
-                                    {comment.authorName}
-                                  </span>
-                                </Link>
-                                {comment.authorId === post.authorId && (
-                                  <Badge className="bg-background" variant="outline">
-                                    Owner
-                                  </Badge>
-                                )}
-                                <span className="text-xs text-muted-foreground">
-                                  {new Date(comment.createdAt).toLocaleDateString()}
-                                </span>
-                              </div>
-                              <p className="text-sm">{comment.content}</p>
-                            </div>
-                            {claims?.id === comment.authorId && (
-                              <Button
-                                aria-label="Delete"
-                                onClick={() => handleDeleteComment(comment.id)}
-                                size="icon-sm"
-                                variant="ghost"
-                              >
-                                <TrashIcon />
-                              </Button>
-                            )}
-                          </div>
-                          {/* Comment reaction bar + reply button */}
-                          <div className="flex items-center gap-1 pl-11">
-                            {Object.entries(ReactionTypeEmojis).map(([type, emoji]) => (
-                              <button
-                                aria-label={ReactionTypeLabels[Number(type) as ReactionType]}
-                                aria-pressed={comment.userReaction === Number(type)}
-                                className={cn(
-                                  "flex size-7 items-center justify-center rounded-full text-sm outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-10",
-                                  comment.userReaction === Number(type) && "bg-primary/20 ring-1 ring-primary/50",
-                                )}
-                                key={type}
-                                onClick={() =>
-                                  handleCommentReact(comment.id, comment.userReaction, Number(type) as ReactionType)
-                                }
-                              >
-                                {emoji}
-                              </button>
-                            ))}
-                            {comment.reactionCount > 0 && (
-                              <span className="ml-1 text-xs text-muted-foreground">{comment.reactionCount}</span>
-                            )}
-                            <button
-                              className="flex min-h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-10"
-                              onClick={() => handleReplyClick(comment.id, comment.authorName)}
-                            >
-                              <MessageCircleIcon className="h-3.5 w-3.5" />
-                              Reply
-                            </button>
-                          </div>
+                <section aria-label="Comments" className="flex flex-col gap-4 border-t pt-4">
+                  {threads.length === 0 && (
+                    <p className="py-4 text-center text-muted-foreground">No comments yet. Add the first one.</p>
+                  )}
+                  {threads.map((comment) => (
+                    <div className="flex flex-col gap-2" key={comment.id}>
+                      {renderComment(comment)}
+                      {comment.replyCount > 0 && (
+                        <Button
+                          aria-expanded={Boolean(expandedReplies[comment.id])}
+                          className="ml-9 h-7 w-fit px-2 text-xs text-muted-foreground"
+                          disabled={loadingReplies[comment.id]}
+                          onClick={() => toggleReplies(comment.id)}
+                          size="sm"
+                          variant="ghost"
+                        >
+                          {loadingReplies[comment.id] ? (
+                            <Spinner />
+                          ) : expandedReplies[comment.id] ? (
+                            <ChevronUpIcon />
+                          ) : (
+                            <ChevronDownIcon />
+                          )}
+                          {expandedReplies[comment.id]
+                            ? "Hide Replies"
+                            : `View ${comment.replyCount} ${comment.replyCount === 1 ? "Reply" : "Replies"}`}
+                        </Button>
+                      )}
+                      {expandedReplies[comment.id] && (
+                        <div className="ml-4 flex flex-col gap-3 border-l pl-4">
+                          {expandedReplies[comment.id].map((reply) => (
+                            <div key={reply.id}>{renderComment(reply, comment.id)}</div>
+                          ))}
                         </div>
-
-                        {/* View replies toggle */}
-                        {comment.replyCount > 0 && (
-                          <button
-                            className="ml-11 flex min-h-7 w-fit items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-10"
-                            disabled={loadingReplies[comment.id]}
-                            onClick={() => toggleReplies(comment.id)}
+                      )}
+                      {replyingTo === comment.id && (
+                        <form
+                          className="ml-11 flex items-center gap-1"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            handleSubmitReply(comment.id);
+                          }}
+                        >
+                          <Input
+                            aria-label={`Reply to ${replyTargetName}`}
+                            maxLength={1000}
+                            onChange={(e) => setReplyContent(e.target.value)}
+                            placeholder={`Reply to ${replyTargetName}…`}
+                            ref={replyInputRef}
+                            value={replyContent}
+                          />
+                          <Button
+                            aria-label="Send Reply"
+                            disabled={replySubmitting || !replyContent.trim()}
+                            size="icon"
+                            type="submit"
                           >
-                            {loadingReplies[comment.id] ? (
-                              <Spinner className="size-3" />
-                            ) : expandedReplies[comment.id] ? (
-                              <ChevronUpIcon className="h-3.5 w-3.5" />
-                            ) : (
-                              <ChevronDownIcon className="h-3.5 w-3.5" />
-                            )}
-                            {expandedReplies[comment.id]
-                              ? "Hide Replies"
-                              : `View ${comment.replyCount} ${comment.replyCount === 1 ? "Reply" : "Replies"}`}
-                          </button>
-                        )}
-
-                        {/* Expanded replies */}
-                        {expandedReplies[comment.id] && (
-                          <div className="ml-8 space-y-2 border-l-2 pl-3">
-                            {expandedReplies[comment.id].map((reply) => (
-                              <div className="space-y-1.5 rounded-lg bg-muted/60 p-2.5" key={reply.id}>
-                                <div className="flex gap-2.5">
-                                  <Link params={{ userId: reply.authorId }} to="/user/$userId">
-                                    <Avatar className="h-6 w-6 cursor-pointer transition-opacity hover:opacity-80">
-                                      <AvatarFallback className="text-xs">
-                                        {reply.authorName.charAt(0).toUpperCase()}
-                                      </AvatarFallback>
-                                    </Avatar>
-                                  </Link>
-                                  <div className="flex-1">
-                                    <div className="flex items-center gap-2">
-                                      <Link params={{ userId: reply.authorId }} to="/user/$userId">
-                                        <span className="cursor-pointer text-xs font-semibold hover:underline">
-                                          {reply.authorName}
-                                        </span>
-                                      </Link>
-                                      {reply.authorId === post.authorId && (
-                                        <Badge className="bg-background" variant="outline">
-                                          Owner
-                                        </Badge>
-                                      )}
-                                      <span className="text-xs text-muted-foreground">
-                                        {new Date(reply.createdAt).toLocaleDateString()}
-                                      </span>
-                                    </div>
-                                    <p className="text-sm">{reply.content}</p>
-                                  </div>
-                                  {claims?.id === reply.authorId && (
-                                    <Button
-                                      aria-label="Delete"
-                                      onClick={() => handleDeleteComment(reply.id)}
-                                      size="icon-xs"
-                                      variant="ghost"
-                                    >
-                                      <TrashIcon />
-                                    </Button>
-                                  )}
-                                </div>
-                                {/* Reply reaction bar + reply button */}
-                                <div className="flex items-center gap-1 pl-8">
-                                  {Object.entries(ReactionTypeEmojis).map(([type, emoji]) => (
-                                    <button
-                                      aria-label={ReactionTypeLabels[Number(type) as ReactionType]}
-                                      aria-pressed={reply.userReaction === Number(type)}
-                                      className={cn(
-                                        "flex size-7 items-center justify-center rounded-full text-sm outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-10",
-                                        reply.userReaction === Number(type) && "bg-primary/20 ring-1 ring-primary/50",
-                                      )}
-                                      key={type}
-                                      onClick={() =>
-                                        handleCommentReact(reply.id, reply.userReaction, Number(type) as ReactionType)
-                                      }
-                                    >
-                                      {emoji}
-                                    </button>
-                                  ))}
-                                  {reply.reactionCount > 0 && (
-                                    <span className="ml-1 text-xs text-muted-foreground">{reply.reactionCount}</span>
-                                  )}
-                                  <button
-                                    className="flex min-h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-10"
-                                    onClick={() => handleReplyClick(reply.id, reply.authorName, comment.id)}
-                                  >
-                                    <MessageCircleIcon className="h-3 w-3" />
-                                    Reply
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Reply input */}
-                        {replyingTo === comment.id && (
-                          <div className="ml-8 flex items-center gap-2 pt-1">
-                            <CornerDownRightIcon className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-                            <Input
-                              onChange={(e) => setReplyContent(e.target.value)}
-                              onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSubmitReply(comment.id)}
-                              aria-label={`Reply to ${replyTargetName}`}
-                              placeholder={`Reply to ${replyTargetName}…`}
-                              ref={replyInputRef}
-                              value={replyContent}
-                            />
-                            <Button
-                              aria-label="Send"
-                              disabled={replySubmitting || !replyContent.trim()}
-                              onClick={() => handleSubmitReply(comment.id)}
-                              size="icon"
-                            >
-                              {replySubmitting ? <Spinner /> : <SendIcon />}
-                            </Button>
-                            <Button
-                              aria-label="Cancel Reply"
-                              onClick={() => {
-                                setReplyingTo(null);
-                                setReplyParentId(null);
-                                setReplyTargetName("");
-                                setReplyContent("");
-                              }}
-                              size="icon"
-                              variant="ghost"
-                            >
-                              <XIcon />
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                </div>
+                            {replySubmitting ? <Spinner /> : <SendIcon />}
+                          </Button>
+                          <Button
+                            aria-label="Cancel Reply"
+                            onClick={closeReply}
+                            size="icon"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <XIcon />
+                          </Button>
+                        </form>
+                      )}
+                    </div>
+                  ))}
+                </section>
               </div>
+
+              <form
+                className="sticky bottom-0 order-4 flex shrink-0 gap-2 border-t bg-popover p-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  handleAddComment();
+                }}
+              >
+                <Input
+                  aria-label="Comment"
+                  maxLength={1000}
+                  onChange={(e) => setNewComment(e.target.value)}
+                  placeholder="Add a comment…"
+                  value={newComment}
+                />
+                <Button aria-label="Send Comment" disabled={submitting || !newComment.trim()} size="icon" type="submit">
+                  {submitting ? <Spinner /> : <SendIcon />}
+                </Button>
+              </form>
             </div>
-          </>
-        ) : null}
+          </div>
+        )}
+
+        {report && <ReportDialog id={report.id} onOpenChange={setReportOpen} open={reportOpen} type={report.type} />}
+        <ConfirmDialog
+          action="Delete"
+          description={
+            deleting?.commentId
+              ? "The comment is removed for everyone."
+              : "The post and its comments are removed for everyone."
+          }
+          onConfirm={() => (deleting?.commentId ? handleDeleteComment(deleting.commentId) : handleDelete())}
+          onOpenChange={(next) => !next && setDeleting(null)}
+          open={deleting !== null}
+          title={deleting?.commentId ? "Delete This Comment?" : "Delete This Post?"}
+        />
       </DialogContent>
     </Dialog>
   );

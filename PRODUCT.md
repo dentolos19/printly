@@ -34,7 +34,7 @@ Printly is a custom merchandise printing platform. Customers create artwork, pla
 
 - Users publish posts with images and tags, and comment, react, bookmark, and share.
 - Users can search posts, browse tags, view profiles, and generate AI captions for images.
-- Users can report posts, comments, and users. Administrators review reports, flag or delete content, and ban users.
+- Users can report posts, comments, and users, each once until staff review it. Administrators review reports, flag or delete content, and ban users.
 
 ### Messaging and Support
 

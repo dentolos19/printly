@@ -2613,7 +2613,15 @@ public class CommunityController(
         var followingCount = await Context.UserFollowers.CountAsync(uf => uf.FollowerId == userId);
 
         return Ok(
-            new ProfileStatsResponse(totalPosts, totalLikes, totalComments, totalShares, followerCount, followingCount)
+            new ProfileStatsResponse(
+                user.PublicName,
+                totalPosts,
+                totalLikes,
+                totalComments,
+                totalShares,
+                followerCount,
+                followingCount
+            )
         );
     }
 

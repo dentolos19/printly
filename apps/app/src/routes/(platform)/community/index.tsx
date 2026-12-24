@@ -16,8 +16,6 @@ import {
   PostStatus,
   type PostSummaryResponse,
   type ReactionType,
-  type ReportReason,
-  ReportType,
 } from "#/lib/server/community";
 import {
   CreatePostDialog,
@@ -206,20 +204,6 @@ function CommunityPage() {
     }
   };
 
-  const handleReport = async (postId: string, reason: ReportReason, description?: string) => {
-    try {
-      await api.community.createReport({
-        reportType: ReportType.Post,
-        postId,
-        reason,
-        description,
-      });
-      toast.success("Report submitted. Thank you for helping keep our community safe.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to submit report");
-    }
-  };
-
   const handleComment = (postId: string) => {
     navigate({ to: "/community", search: { post: postId }, resetScroll: false });
   };
@@ -285,7 +269,6 @@ function CommunityPage() {
             onComment={handleComment}
             onEmptyAction={searchTerm ? undefined : () => setCreateDialogOpen(true)}
             onReact={handleReact}
-            onReport={handleReport}
             onShare={handleShare}
             onTagClick={handleTagClick}
             posts={posts}
@@ -302,7 +285,6 @@ function CommunityPage() {
             onBookmark={handleBookmark}
             onComment={handleComment}
             onReact={handleReact}
-            onReport={handleReport}
             onShare={handleShare}
             onTagClick={handleTagClick}
             posts={trendingPosts}
@@ -319,7 +301,6 @@ function CommunityPage() {
             onBookmark={handleBookmark}
             onComment={handleComment}
             onReact={handleReact}
-            onReport={handleReport}
             onShare={handleShare}
             onTagClick={handleTagClick}
             posts={explorePosts}
@@ -338,7 +319,6 @@ function CommunityPage() {
             onDelete={handleDelete}
             onEmptyAction={() => setCreateDialogOpen(true)}
             onReact={handleReact}
-            onReport={handleReport}
             onShare={handleShare}
             onTagClick={handleTagClick}
             posts={myPosts}
@@ -358,7 +338,6 @@ function CommunityPage() {
                   onBookmark={handleBookmark}
                   onComment={handleComment}
                   onReact={handleReact}
-                  onReport={handleReport}
                   onShare={handleShare}
                   onTagClick={handleTagClick}
                   post={bookmark.post}

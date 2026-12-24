@@ -42,4 +42,21 @@ describe("community follows", () => {
 
     expect(await api.getSuggestedUsers(3)).toEqual([user]);
   });
+
+  it("passes on the server's reason, whether it is text or JSON", async () => {
+    const report = (response: Response) =>
+      initCommunityController(async () => response).createReport({
+        reason: 0,
+        reportType: 2,
+        reportedUserId: "user-1",
+      });
+    const text = new Response("You have already reported this content", {
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      status: 400,
+    });
+
+    await expect(report(text)).rejects.toThrow("You have already reported this content");
+    await expect(report(Response.json({ message: "Slow down" }, { status: 429 }))).rejects.toThrow("Slow down");
+    await expect(report(new Response("<html>", { status: 502 }))).rejects.toThrow("Failed to create report");
+  });
 });

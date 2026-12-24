@@ -427,6 +427,7 @@ public record PostAnalyticsResponse(
 );
 
 public record ProfileStatsResponse(
+    string Name,
     int TotalPosts,
     int TotalLikesReceived,
     int TotalCommentsReceived,

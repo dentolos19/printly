@@ -288,6 +288,18 @@ public class CommunityTests(ServerFixture server)
     }
 
     [Fact]
+    public async Task ProfilesNameMembersWithoutPosts()
+    {
+        var member = await server.SignUp(name: "Quinn Lee");
+        var other = await server.SignUp();
+
+        var stats = await other.Client.GetFromJsonAsync<JsonElement>($"community/users/{member.Id}/stats", Cancel);
+
+        Assert.Equal("Quinn Lee", stats.GetProperty("name").GetString());
+        Assert.DoesNotContain("@", stats.GetRawText());
+    }
+
+    [Fact]
     public async Task ReportsOnlyNameContentThatBelongsTogether()
     {
         var author = await server.SignUp();

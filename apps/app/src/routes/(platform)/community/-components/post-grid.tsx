@@ -1,4 +1,4 @@
-import type { PostStatus, PostSummaryResponse, ReactionType, ReportReason } from "#/lib/server/community";
+import type { PostStatus, PostSummaryResponse, ReactionType } from "#/lib/server/community";
 
 import { EmptyState } from "./empty-state";
 import { PostCard } from "./post-card";
@@ -14,7 +14,6 @@ interface PostGridProps {
   onShare?: (postId: string) => void;
   onDelete?: (postId: string) => void;
   onArchive?: (postId: string, newStatus: PostStatus) => void;
-  onReport?: (postId: string, reason: ReportReason, description?: string) => Promise<void>;
   onTagClick?: (tag: string) => void;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -32,7 +31,6 @@ export function PostGrid({
   onShare,
   onDelete,
   onArchive,
-  onReport,
   onTagClick,
   emptyTitle = "No posts yet",
   emptyDescription,
@@ -65,7 +63,6 @@ export function PostGrid({
           onComment={onComment}
           onDelete={onDelete}
           onReact={onReact}
-          onReport={onReport}
           onShare={onShare}
           onTagClick={onTagClick}
           post={post}

@@ -45,6 +45,8 @@ Printly uses a clean, neutral storefront look that lets product imagery and cust
 - Show product photos through [`ProductImage`](apps/app/src/components/product-image.tsx), and saved designs and imprints through [`LibraryCard`](apps/app/src/components/library-card.tsx).
 - Show an order's lines, totals, and progress with [`OrderItemRow`](apps/app/src/components/order-item-row.tsx), [`OrderSummary`](apps/app/src/components/order-summary.tsx), and [`OrderProgressTracker`](apps/app/src/components/order-progress-tracker.tsx) for customers and staff alike.
 - Put admin tables in the panel from [`data-table.tsx`](apps/app/src/components/data-table.tsx), page through lists with [`Pagination`](apps/app/src/components/pagination.tsx), and show stock levels with [`StockBadge`](apps/app/src/components/stock-badge.tsx).
+- Report a post, comment, or member with [`ReportDialog`](apps/app/src/routes/%28platform%29/community/-components/report-dialog.tsx), and show comments and replies with [`CommentItem`](apps/app/src/routes/%28platform%29/community/-components/comment-item.tsx).
+- Show a product color as a swatch beside its name with [`getSwatch`](apps/app/src/lib/color.ts), never as a swatch alone.
 - Use `Empty` for a list without items, and [`StatusPage`](apps/app/src/components/status-page.tsx) when a whole page has only one message, such as an error or a finished checkout.
 - Ask before an action that cannot be undone with [`ConfirmDialog`](apps/app/src/components/confirm-dialog.tsx).
 - Render message text through [`MessageContent`](apps/app/src/components/chat/message-content.tsx), which never loads images from other sites.
