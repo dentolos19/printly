@@ -5,8 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CallStatusScreen } from "#/components/call-status-screen";
 import { Button } from "#/components/ui/button";
-import { API_URL } from "#/environment";
-import { CallType } from "#/lib/types/call";
+import { CallType } from "#/lib/server/conversation";
+import { API_URL } from "#/lib/server/request";
 
 export interface CallRoomProps {
   token: string;

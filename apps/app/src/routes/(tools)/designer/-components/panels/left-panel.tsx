@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { Textarea } from "#/components/ui/textarea";
 import { useServer } from "#/lib/providers/server";
 import type { Asset } from "#/lib/server/asset";
+import { CopyrightError } from "#/lib/server/request";
 import { cn } from "#/lib/utils";
 import { FallbackImage } from "#/routes/(tools)/-shared/components/fallback-image";
 import { ToolPanel } from "#/routes/(tools)/-shared/components/tool-panel";
@@ -55,12 +56,10 @@ function AIGeneratorPanel() {
           toast.info(meta.rewriteExplanation || "Your prompt was modified to avoid copyrighted material.");
         }
       })
-      .catch((error: Error & { isCopyrightViolation?: boolean }) => {
-        if (error.isCopyrightViolation) {
-          toast.error(error.message);
-        } else {
-          toast.error("The image could not be generated. Try again in a moment.");
-        }
+      .catch((error: unknown) => {
+        toast.error(
+          error instanceof CopyrightError ? error.message : "The image could not be generated. Try again in a moment.",
+        );
       });
   }
 
@@ -350,12 +349,8 @@ function AssetsPanel() {
         setActiveTool("select");
         loadAssets();
       })
-      .catch((error: Error & { isCopyrightViolation?: boolean; reason?: string }) => {
-        if (error.isCopyrightViolation) {
-          toast.error(error.message);
-        } else {
-          toast.error("The image could not be uploaded.");
-        }
+      .catch((error: unknown) => {
+        toast.error(error instanceof CopyrightError ? error.message : "The image could not be uploaded.");
       })
       .finally(() => {
         setIsUploading(false);
@@ -389,12 +384,12 @@ function AssetsPanel() {
         setActiveTool("select");
         loadAssets();
       })
-      .catch((error: Error & { isCopyrightViolation?: boolean }) => {
-        if (error.isCopyrightViolation) {
-          toast.error(error.message);
-        } else {
-          toast.error("That address could not be read. Save the image, then choose the file instead.");
-        }
+      .catch((error: unknown) => {
+        toast.error(
+          error instanceof CopyrightError
+            ? error.message
+            : "That address could not be read. Save the image, then choose the file instead.",
+        );
       })
       .finally(() => {
         setIsUploading(false);

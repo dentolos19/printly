@@ -6,24 +6,11 @@ import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "#/components/ui/dialog";
 import { Spinner } from "#/components/ui/spinner";
-import { API_URL } from "#/environment";
+import { formatMessageTime } from "#/lib/message";
 import { useAuth } from "#/lib/providers/auth";
-import { cn, formatMessageTime } from "#/lib/utils";
-
-// Match the server's enums
-export enum CallStatus {
-  Ringing = 0,
-  Ongoing = 1,
-  Completed = 2,
-  Missed = 3,
-  Declined = 4,
-  Failed = 5,
-}
-
-export enum CallTypeEnum {
-  Audio = 0,
-  Video = 1,
-}
+import { CallStatus, CallType } from "#/lib/server/conversation";
+import { API_URL } from "#/lib/server/request";
+import { cn } from "#/lib/utils";
 
 const statusLabels: Record<CallStatus, string> = {
   [CallStatus.Ringing]: "Ringing",
@@ -39,7 +26,7 @@ export type CallMessageProps = {
   callInitiatorName?: string | null;
   callLogId: string;
   callStatus?: CallStatus | null;
-  callType?: CallTypeEnum | null;
+  callType?: CallType | null;
   canJoinCall: boolean;
   createdAt: string;
   isCurrentUser: boolean;
@@ -132,7 +119,7 @@ export function CallMessage({
   const status = callStatus ?? CallStatus.Ongoing;
   const isActive = status === CallStatus.Ringing || status === CallStatus.Ongoing;
   const isMissed = status === CallStatus.Missed || status === CallStatus.Declined || status === CallStatus.Failed;
-  const CallIcon = callType === CallTypeEnum.Video ? VideoIcon : PhoneIcon;
+  const CallIcon = callType === CallType.Video ? VideoIcon : PhoneIcon;
   const Icon = isMissed ? PhoneMissedIcon : CallIcon;
   const starter = isCurrentUser ? "you" : callInitiatorName || senderName;
 
@@ -149,7 +136,7 @@ export function CallMessage({
       </div>
       <div className="min-w-0 flex-1 text-sm">
         <p className="font-medium">
-          {callType === CallTypeEnum.Video ? "Video Call" : "Voice Call"}
+          {callType === CallType.Video ? "Video Call" : "Voice Call"}
           <span className="font-normal text-muted-foreground">
             {" "}
             {isInCall ? "You are in this call" : (formatCallDuration(callDurationSeconds) ?? statusLabels[status])}

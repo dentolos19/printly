@@ -1,5 +1,7 @@
 import type { ServerFetch } from "#/lib/types";
 
+import { jsonRequest, send, sendForJson } from "./request";
+
 export type Imprint = {
   id: string;
   name: string;
@@ -31,71 +33,18 @@ export type UpdateImprintDto = {
 
 export default function initImprintController(fetch: ServerFetch) {
   return {
-    getImprints: async (): Promise<Imprint[]> => {
-      const response = await fetch("/imprint", {
-        method: "GET",
-      });
+    getImprints: (): Promise<Imprint[]> => sendForJson(fetch("/imprint"), "Failed to fetch imprints"),
 
-      if (!response.ok) {
-        throw new Error("Failed to fetch imprints");
-      }
+    getImprint: (id: string): Promise<Imprint> => sendForJson(fetch(`/imprint/${id}`), "Failed to fetch imprint"),
 
-      return response.json();
-    },
+    createImprint: (data: CreateImprintDto): Promise<Imprint> =>
+      sendForJson(fetch("/imprint", jsonRequest("POST", data)), "Failed to create imprint"),
 
-    getImprint: async (id: string): Promise<Imprint> => {
-      const response = await fetch(`/imprint/${id}`, {
-        method: "GET",
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text().catch(() => "Unknown error");
-        throw new Error(`Failed to fetch imprint (${response.status}): ${errorText}`);
-      }
-
-      return response.json();
-    },
-
-    createImprint: async (data: CreateImprintDto): Promise<Imprint> => {
-      const response = await fetch("/imprint", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to create imprint");
-      }
-
-      return response.json();
-    },
-
-    updateImprint: async (id: string, data: UpdateImprintDto): Promise<Imprint> => {
-      const response = await fetch(`/imprint/${id}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to update imprint");
-      }
-
-      return response.json();
-    },
+    updateImprint: (id: string, data: UpdateImprintDto): Promise<Imprint> =>
+      sendForJson(fetch(`/imprint/${id}`, jsonRequest("PUT", data)), "Failed to update imprint"),
 
     deleteImprint: async (id: string): Promise<void> => {
-      const response = await fetch(`/imprint/${id}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to delete imprint");
-      }
+      await send(fetch(`/imprint/${id}`, { method: "DELETE" }), "Failed to delete imprint");
     },
   };
 }

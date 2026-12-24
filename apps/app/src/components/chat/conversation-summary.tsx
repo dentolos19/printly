@@ -4,8 +4,8 @@ import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "#/components/ui/dialog";
 import { Spinner } from "#/components/ui/spinner";
-import { API_URL } from "#/environment";
 import type { ConversationSummaryResponse } from "#/lib/server/conversation";
+import { API_URL } from "#/lib/server/request";
 
 export interface ConversationSummaryProps {
   conversationId: string;

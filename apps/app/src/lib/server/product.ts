@@ -1,6 +1,7 @@
 import type { ServerFetch } from "#/lib/types";
 
-// Enums matching backend
+import { jsonRequest, send, sendForJson, toQuery } from "./request";
+
 export enum ProductSize {
   S = 0,
   M = 1,
@@ -29,7 +30,6 @@ export const CommonColors = [
   "Brown",
 ];
 
-// Types
 export type InventoryResponse = {
   id: string;
   variantId: string;
@@ -81,205 +81,51 @@ export type UpdateProductDto = {
 
 export default function initProductController(fetch: ServerFetch) {
   return {
-    // Get all products with full details
-    getProducts: async (isActive?: boolean): Promise<ProductResponse[]> => {
-      const params = new URLSearchParams();
-      if (isActive !== undefined) params.append("isActive", String(isActive));
+    getProducts: (isActive?: boolean): Promise<ProductResponse[]> =>
+      sendForJson(fetch(`/products${toQuery({ isActive })}`), "Failed to fetch products"),
 
-      const url = `/products${params.toString() ? `?${params}` : ""}`;
-      const response = await fetch(url, { method: "GET" });
+    getProduct: (id: string): Promise<ProductResponse> =>
+      sendForJson(fetch(`/products/${id}`), "Failed to fetch product"),
 
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch products" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch products",
-        );
-      }
+    createProduct: (data: CreateProductDto): Promise<ProductResponse> =>
+      sendForJson(fetch("/products", jsonRequest("POST", data)), "Failed to create product"),
 
-      return response.json();
-    },
+    updateProduct: (id: string, data: UpdateProductDto): Promise<ProductResponse> =>
+      sendForJson(fetch(`/products/${id}`, jsonRequest("PUT", data)), "Failed to update product"),
 
-    // Get single product
-    getProduct: async (id: string): Promise<ProductResponse> => {
-      const response = await fetch(`/products/${id}`, { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch product" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch product",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Create product
-    createProduct: async (data: CreateProductDto): Promise<ProductResponse> => {
-      const response = await fetch("/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to create product" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to create product",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Update product
-    updateProduct: async (id: string, data: UpdateProductDto): Promise<ProductResponse> => {
-      const response = await fetch(`/products/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to update product" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to update product",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Delete product
     deleteProduct: async (id: string): Promise<void> => {
-      const response = await fetch(`/products/${id}`, { method: "DELETE" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to delete product" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to delete product",
-        );
-      }
+      await send(fetch(`/products/${id}`, { method: "DELETE" }), "Failed to delete product");
     },
 
-    // Deactivate product
-    deactivateProduct: async (id: string): Promise<ProductResponse> => {
-      const response = await fetch(`/products/${id}/deactivate`, { method: "POST" });
+    deactivateProduct: (id: string): Promise<ProductResponse> =>
+      sendForJson(fetch(`/products/${id}/deactivate`, { method: "POST" }), "Failed to deactivate product"),
 
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to deactivate product" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to deactivate product",
-        );
-      }
+    activateProduct: (id: string): Promise<ProductResponse> =>
+      sendForJson(fetch(`/products/${id}/activate`, { method: "POST" }), "Failed to activate product"),
 
-      return response.json();
-    },
-
-    // Activate product
-    activateProduct: async (id: string): Promise<ProductResponse> => {
-      const response = await fetch(`/products/${id}/activate`, { method: "POST" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to activate product" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to activate product",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Upload product image
     uploadProductImage: async (id: string, file: File): Promise<ProductResponse> => {
       const formData = new FormData();
       formData.append("file", file);
-
-      const response = await fetch(`/products/${id}/image`, {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to upload product image" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to upload product image",
-        );
-      }
-
-      return response.json();
+      return sendForJson(
+        fetch(`/products/${id}/image`, { method: "POST", body: formData }),
+        "Failed to upload product image",
+      );
     },
 
-    // Delete product image
-    deleteProductImage: async (id: string): Promise<ProductResponse> => {
-      const response = await fetch(`/products/${id}/image`, { method: "DELETE" });
+    deleteProductImage: (id: string): Promise<ProductResponse> =>
+      sendForJson(fetch(`/products/${id}/image`, { method: "DELETE" }), "Failed to delete product image"),
 
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to delete product image" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to delete product image",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Upload product 3D model
     uploadProductModel: async (id: string, file: File, modelPreview?: File): Promise<ProductResponse> => {
       const formData = new FormData();
       formData.append("file", file);
-      if (modelPreview) {
-        formData.append("modelPreview", modelPreview);
-      }
-
-      const response = await fetch(`/products/${id}/model`, {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to upload product model" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to upload product model",
-        );
-      }
-
-      return response.json();
+      if (modelPreview) formData.append("modelPreview", modelPreview);
+      return sendForJson(
+        fetch(`/products/${id}/model`, { method: "POST", body: formData }),
+        "Failed to upload product model",
+      );
     },
 
-    // Delete product 3D model
-    deleteProductModel: async (id: string): Promise<ProductResponse> => {
-      const response = await fetch(`/products/${id}/model`, { method: "DELETE" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to delete product model" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to delete product model",
-        );
-      }
-
-      return response.json();
-    },
+    deleteProductModel: (id: string): Promise<ProductResponse> =>
+      sendForJson(fetch(`/products/${id}/model`, { method: "DELETE" }), "Failed to delete product model"),
   };
 }

@@ -1,6 +1,7 @@
 import type { ServerFetch } from "#/lib/types";
 
-// Enums matching backend
+import { jsonRequest, sendForJson, toQuery } from "./request";
+
 export enum PaymentStatus {
   Pending = 0,
   Paid = 1,
@@ -9,7 +10,6 @@ export enum PaymentStatus {
   Cancelled = 4,
 }
 
-// Types
 export type PaymentResponse = {
   id: string;
   orderId: string;
@@ -26,64 +26,13 @@ export type CheckoutResponse = {
 
 export default function initPaymentController(fetch: ServerFetch) {
   return {
-    // ==================== User Endpoints ====================
+    createCheckout: (orderId: string): Promise<CheckoutResponse> =>
+      sendForJson(fetch("/payments/checkout", jsonRequest("POST", { orderId })), "Failed to complete checkout"),
 
-    // Complete checkout for an order
-    createCheckout: async (orderId: string): Promise<CheckoutResponse> => {
-      const response = await fetch("/payments/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId }),
-      });
+    completePayment: (paymentId: string): Promise<PaymentResponse> =>
+      sendForJson(fetch(`/payments/${paymentId}/complete`, { method: "POST" }), "Failed to complete payment"),
 
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to complete checkout" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to complete checkout",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Complete a payment from the in-app checkout
-    completePayment: async (paymentId: string): Promise<PaymentResponse> => {
-      const response = await fetch(`/payments/${paymentId}/complete`, {
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to complete payment" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to complete payment",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Verify payment after redirect
-    verifyPayment: async (paymentId: string): Promise<PaymentResponse> => {
-      const response = await fetch(`/payments/verify?paymentId=${encodeURIComponent(paymentId)}`, {
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to verify payment" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to verify payment",
-        );
-      }
-
-      return response.json();
-    },
-
-    // ==================== Admin Endpoints ====================
+    verifyPayment: (paymentId: string): Promise<PaymentResponse> =>
+      sendForJson(fetch(`/payments/verify${toQuery({ paymentId })}`, { method: "POST" }), "Failed to verify payment"),
   };
 }

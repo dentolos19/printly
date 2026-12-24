@@ -1,7 +1,7 @@
 import { jwtDecode } from "jwt-decode";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-import { API_URL } from "#/environment";
+import { API_URL } from "#/lib/server/request";
 import type { UserClaims } from "#/lib/types";
 
 type Tokens = {

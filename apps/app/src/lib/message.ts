@@ -1,3 +1,14 @@
+export function formatMessageTime(value: string | Date): string {
+  return new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+/** Writes a recording's length, such as "1:05". */
+export function formatDuration(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60)
+    .toString()
+    .padStart(2, "0")}`;
+}
+
 /** Says how long ago something happened in the fewest characters, such as "5m" or "Dec 3". */
 export function formatRelativeTime(value: string, now = new Date()): string {
   const date = new Date(value);

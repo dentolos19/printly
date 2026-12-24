@@ -1,6 +1,7 @@
 import type { ServerFetch } from "#/lib/types";
 
 import type { ProductSize } from "./product";
+import { jsonRequest, sendForJson } from "./request";
 
 export type InventoryWithVariantResponse = {
   id: string;
@@ -39,99 +40,22 @@ export type TotalStockResponse = {
 
 export default function initInventoryController(fetch: ServerFetch) {
   return {
-    // Get all inventory
-    getAllInventory: async (): Promise<InventoryWithVariantResponse[]> => {
-      const response = await fetch("/inventory", { method: "GET" });
+    getAllInventory: (): Promise<InventoryWithVariantResponse[]> =>
+      sendForJson(fetch("/inventory"), "Failed to fetch inventory"),
 
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch inventory" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch inventory",
-        );
-      }
+    createInventory: (data: CreateInventoryDto): Promise<InventoryWithVariantResponse> =>
+      sendForJson(fetch("/inventory", jsonRequest("POST", data)), "Failed to create inventory"),
 
-      return response.json();
-    },
+    updateInventoryByVariant: (variantId: string, data: UpdateInventoryDto): Promise<InventoryWithVariantResponse> =>
+      sendForJson(fetch(`/inventory/variant/${variantId}`, jsonRequest("PUT", data)), "Failed to update inventory"),
 
-    // Create inventory
-    createInventory: async (data: CreateInventoryDto): Promise<InventoryWithVariantResponse> => {
-      const response = await fetch("/inventory", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
+    adjustInventory: (variantId: string, data: AdjustInventoryDto): Promise<InventoryWithVariantResponse> =>
+      sendForJson(
+        fetch(`/inventory/variant/${variantId}/adjust`, jsonRequest("POST", data)),
+        "Failed to adjust inventory",
+      ),
 
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to create inventory" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to create inventory",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Update inventory by variant
-    updateInventoryByVariant: async (
-      variantId: string,
-      data: UpdateInventoryDto,
-    ): Promise<InventoryWithVariantResponse> => {
-      const response = await fetch(`/inventory/variant/${variantId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to update inventory" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to update inventory",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Adjust inventory
-    adjustInventory: async (variantId: string, data: AdjustInventoryDto): Promise<InventoryWithVariantResponse> => {
-      const response = await fetch(`/inventory/variant/${variantId}/adjust`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to adjust inventory" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to adjust inventory",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Get total stock
-    getTotalStock: async (): Promise<TotalStockResponse> => {
-      const response = await fetch("/inventory/total", { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch total stock" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch total stock",
-        );
-      }
-
-      return response.json();
-    },
+    getTotalStock: (): Promise<TotalStockResponse> =>
+      sendForJson(fetch("/inventory/total"), "Failed to fetch total stock"),
   };
 }

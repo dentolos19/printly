@@ -14,7 +14,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "#/components/ui/field
 import { Input } from "#/components/ui/input";
 import { Spinner } from "#/components/ui/spinner";
 import { Textarea } from "#/components/ui/textarea";
-import { API_URL } from "#/environment";
+import { API_URL } from "#/lib/server/request";
 
 export interface AiMessageAssistantProps {
   isOpen: boolean;

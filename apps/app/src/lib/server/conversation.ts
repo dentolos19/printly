@@ -1,3 +1,30 @@
+export enum CallType {
+  Audio = 0,
+  Video = 1,
+}
+
+export enum CallStatus {
+  Ringing = 0,
+  Ongoing = 1,
+  Completed = 2,
+  Missed = 3,
+  Declined = 4,
+  Failed = 5,
+}
+
+export type IncomingCallData = {
+  callId: string;
+  conversationId: string;
+  initiatorId: string;
+  initiatorName: string;
+  callType: CallType;
+  status: CallStatus;
+};
+
+export type CallTokenResponse = {
+  token: string;
+};
+
 export type ConversationParticipantRole = 0 | 1; // 0 = Member, 1 = Admin
 
 export type ConversationStatus = 0 | 1 | 2 | 3; // Pending, Active, Resolved, Closed
@@ -42,8 +69,8 @@ export type ConversationMessage = {
   // Call message fields
   isCallMessage?: boolean;
   callLogId?: string | null;
-  callType?: 0 | 1 | null; // 0 = Audio, 1 = Video
-  callStatus?: 0 | 1 | 2 | 3 | 4 | 5 | null; // Ringing, Ongoing, Completed, Missed, Declined, Failed
+  callType?: CallType | null;
+  callStatus?: CallStatus | null;
   callDurationSeconds?: number | null;
   callInitiatorId?: string | null;
   callInitiatorName?: string | null;

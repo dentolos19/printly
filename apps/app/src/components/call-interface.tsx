@@ -5,7 +5,7 @@ import type { CallRoomProps } from "#/components/call-room";
 import { CallStatusScreen } from "#/components/call-status-screen";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
-import { CallType } from "#/lib/types/call";
+import { CallType } from "#/lib/server/conversation";
 
 // The calling library is large and only runs in the browser, so it loads when a call starts
 const CallRoom = lazy(() => import("#/components/call-room"));

@@ -1,5 +1,7 @@
 import type { ServerFetch } from "#/lib/types";
 
+import { jsonRequest, send, sendForJson } from "./request";
+
 export type PrintAreaResponse = {
   id: string;
   productId: string;
@@ -47,91 +49,24 @@ export type BulkCreatePrintAreasDto = {
 export default function initPrintAreaController(fetch: ServerFetch) {
   return {
     getByProduct: async (productId: string): Promise<PrintAreaResponse[]> => {
-      const response = await fetch(`/print-areas/product/${productId}`, { method: "GET" });
+      const response = await fetch(`/print-areas/product/${productId}`);
 
-      if (!response.ok) {
-        if (response.status === 404) {
-          return [];
-        }
-        const error = await response.json().catch(() => ({ message: "Failed to fetch print areas" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch print areas",
-        );
-      }
-
-      return response.json();
+      // A product that was deleted has no print areas
+      if (response.status === 404) return [];
+      return sendForJson(response, "Failed to fetch print areas");
     },
 
-    createPrintArea: async (dto: CreatePrintAreaDto): Promise<PrintAreaResponse> => {
-      const response = await fetch("/print-areas", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(dto),
-      });
+    createPrintArea: (dto: CreatePrintAreaDto): Promise<PrintAreaResponse> =>
+      sendForJson(fetch("/print-areas", jsonRequest("POST", dto)), "Failed to create print area"),
 
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to create print area" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to create print area",
-        );
-      }
+    bulkCreatePrintAreas: (dto: BulkCreatePrintAreasDto): Promise<PrintAreaResponse[]> =>
+      sendForJson(fetch("/print-areas/bulk", jsonRequest("POST", dto)), "Failed to create print areas"),
 
-      return response.json();
-    },
-
-    bulkCreatePrintAreas: async (dto: BulkCreatePrintAreasDto): Promise<PrintAreaResponse[]> => {
-      const response = await fetch("/print-areas/bulk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(dto),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to create print areas" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to create print areas",
-        );
-      }
-
-      return response.json();
-    },
-
-    updatePrintArea: async (id: string, dto: UpdatePrintAreaDto): Promise<PrintAreaResponse> => {
-      const response = await fetch(`/print-areas/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(dto),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to update print area" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to update print area",
-        );
-      }
-
-      return response.json();
-    },
+    updatePrintArea: (id: string, dto: UpdatePrintAreaDto): Promise<PrintAreaResponse> =>
+      sendForJson(fetch(`/print-areas/${id}`, jsonRequest("PUT", dto)), "Failed to update print area"),
 
     deletePrintArea: async (id: string): Promise<void> => {
-      const response = await fetch(`/print-areas/${id}`, { method: "DELETE" });
-
-      if (!response.ok && response.status !== 204) {
-        const error = await response.json().catch(() => ({ message: "Failed to delete print area" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to delete print area",
-        );
-      }
+      await send(fetch(`/print-areas/${id}`, { method: "DELETE" }), "Failed to delete print area");
     },
   };
 }

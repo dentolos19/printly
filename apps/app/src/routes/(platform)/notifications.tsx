@@ -11,9 +11,9 @@ import { Button } from "#/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
-import { API_URL } from "#/environment";
 import { useAuth } from "#/lib/providers/auth";
 import type { RealTimeNotification } from "#/lib/server/notification";
+import { API_URL } from "#/lib/server/request";
 
 interface Notification {
   id: string;

@@ -42,6 +42,7 @@ import { useServer } from "#/lib/providers/server";
 import type { Asset } from "#/lib/server/asset";
 import type { Design } from "#/lib/server/design";
 import type { Imprint } from "#/lib/server/imprint";
+import { CopyrightError } from "#/lib/server/request";
 import { FallbackImage } from "#/routes/(tools)/-shared/components/fallback-image";
 
 type DesignWithPreview = Design & {
@@ -275,12 +276,7 @@ function LibraryPage() {
       setUploadFile(null);
       setUploadDescription("");
     } catch (error) {
-      const err = error as Error & { isCopyrightViolation?: boolean };
-      if (err.isCopyrightViolation) {
-        toast.error(err.message);
-      } else {
-        toast.error("Failed to upload asset");
-      }
+      toast.error(error instanceof CopyrightError ? error.message : "Failed to upload asset");
       console.error(error);
     } finally {
       setUploading(false);

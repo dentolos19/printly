@@ -7,9 +7,9 @@ import { NotificationItem } from "#/components/notification-item";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "#/components/ui/dropdown-menu";
-import { API_URL } from "#/environment";
 import { useAuth } from "#/lib/providers/auth";
 import type { RealTimeNotification } from "#/lib/server/notification";
+import { API_URL } from "#/lib/server/request";
 import { cn } from "#/lib/utils";
 
 interface Notification {

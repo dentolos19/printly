@@ -1,6 +1,7 @@
 import type { ServerFetch } from "#/lib/types";
 
 import type { AuthResponse } from "./auth";
+import { jsonRequest, send, sendForJson } from "./request";
 
 export type UserProfileResponse = {
   id: string;
@@ -43,74 +44,19 @@ export type UpdatePasswordDto = {
 
 export default function initUserController(fetch: ServerFetch) {
   return {
-    getProfile: async (): Promise<UserProfileResponse> => {
-      const response = await fetch("/user/profile", {
-        method: "GET",
-      });
+    getProfile: (): Promise<UserProfileResponse> => sendForJson(fetch("/user/profile"), "Failed to get profile"),
 
-      if (!response.ok) {
-        throw new Error("Failed to get profile");
-      }
+    updateProfile: (body: UpdateProfileDto): Promise<UserProfileResponse> =>
+      sendForJson(fetch("/user/profile", jsonRequest("PUT", body)), "Failed to update profile"),
 
-      return response.json();
-    },
+    updateEmail: (body: UpdateEmailDto): Promise<AuthResponse> =>
+      sendForJson(fetch("/user/email", jsonRequest("PUT", body)), "Failed to update email"),
 
-    updateProfile: async (body: UpdateProfileDto): Promise<UserProfileResponse> => {
-      const response = await fetch("/user/profile", {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to update profile");
-      }
-
-      return response.json();
-    },
-
-    updateEmail: async (body: UpdateEmailDto): Promise<AuthResponse> => {
-      const response = await fetch("/user/email", {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to update email");
-      }
-
-      return response.json();
-    },
-
-    updatePassword: async (body: UpdatePasswordDto): Promise<AuthResponse> => {
-      const response = await fetch("/user/password", {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to update password");
-      }
-
-      return response.json();
-    },
+    updatePassword: (body: UpdatePasswordDto): Promise<AuthResponse> =>
+      sendForJson(fetch("/user/password", jsonRequest("PUT", body)), "Failed to update password"),
 
     deleteAccount: async (): Promise<void> => {
-      const response = await fetch("/user/account", {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to delete account");
-      }
+      await send(fetch("/user/account", { method: "DELETE" }), "Failed to delete account");
     },
   };
 }

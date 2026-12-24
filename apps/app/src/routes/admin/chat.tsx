@@ -12,7 +12,6 @@ import {
   type ReplyInfo,
 } from "#/components/chat";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
-import { API_URL } from "#/environment";
 import { useAuth } from "#/lib/providers/auth";
 import { conversationSearch } from "#/lib/search";
 import type {
@@ -21,7 +20,8 @@ import type {
   ConversationStatus,
   ConversationSummary,
 } from "#/lib/server/conversation";
-import { type CallTokenResponse, CallType, type IncomingCallData } from "#/lib/types/call";
+import { type CallTokenResponse, CallType, type IncomingCallData } from "#/lib/server/conversation";
+import { API_URL } from "#/lib/server/request";
 
 const HUB_URL = `${API_URL}/hubs/conversation`;
 

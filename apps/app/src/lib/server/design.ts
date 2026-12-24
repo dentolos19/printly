@@ -1,5 +1,7 @@
 import type { ServerFetch } from "#/lib/types";
 
+import { jsonRequest, send, sendForJson } from "./request";
+
 export type Design = {
   id: string;
   name: string;
@@ -26,81 +28,22 @@ export type UpdateDesignDto = {
 
 export default function initDesignController(fetch: ServerFetch) {
   return {
-    getDesigns: async (): Promise<Design[]> => {
-      const response = await fetch("/design", {
-        method: "GET",
-      });
+    getDesigns: (): Promise<Design[]> => sendForJson(fetch("/design"), "Failed to fetch designs"),
 
-      if (!response.ok) {
-        throw new Error("Failed to fetch designs");
-      }
+    getDesign: (id: string): Promise<Design> => sendForJson(fetch(`/design/${id}`), "Failed to fetch design"),
 
-      return response.json();
-    },
+    createDesign: (data: CreateDesignDto): Promise<Design> =>
+      sendForJson(fetch("/design", jsonRequest("POST", data)), "Failed to create design"),
 
-    getDesign: async (id: string): Promise<Design> => {
-      const response = await fetch(`/design/${id}`, {
-        method: "GET",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch design");
-      }
-
-      return response.json();
-    },
-
-    createDesign: async (data: CreateDesignDto): Promise<Design> => {
-      const response = await fetch("/design", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to create design");
-      }
-
-      return response.json();
-    },
-
-    updateDesign: async (id: string, data: UpdateDesignDto): Promise<Design> => {
-      const response = await fetch(`/design/${id}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to update design");
-      }
-
-      return response.json();
-    },
+    updateDesign: (id: string, data: UpdateDesignDto): Promise<Design> =>
+      sendForJson(fetch(`/design/${id}`, jsonRequest("PUT", data)), "Failed to update design"),
 
     deleteDesign: async (id: string): Promise<void> => {
-      const response = await fetch(`/design/${id}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to delete design");
-      }
+      await send(fetch(`/design/${id}`, { method: "DELETE" }), "Failed to delete design");
     },
 
     getDesignCover: async (id: string): Promise<Blob> => {
-      const response = await fetch(`/design/${id}/cover`, {
-        method: "GET",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch design cover");
-      }
-
+      const response = await send(fetch(`/design/${id}/cover`), "Failed to fetch design cover");
       return response.blob();
     },
   };

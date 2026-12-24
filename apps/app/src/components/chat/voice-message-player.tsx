@@ -3,16 +3,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "#/components/ui/button";
 import { Slider } from "#/components/ui/slider";
+import { formatDuration } from "#/lib/message";
 
 export interface VoiceMessagePlayerProps {
   url: string;
   duration: number;
-}
-
-function formatDuration(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
 export function VoiceMessagePlayer({ url, duration }: VoiceMessagePlayerProps) {

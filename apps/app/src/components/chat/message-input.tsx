@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { formatFileSize } from "#/components/chat/file-attachment";
 import { Button } from "#/components/ui/button";
 import { Textarea } from "#/components/ui/textarea";
-import { toPlainText } from "#/lib/message";
+import { formatDuration, toPlainText } from "#/lib/message";
 
 export interface ReplyInfo {
   messageId: string;
@@ -29,12 +29,6 @@ const ACCEPTED_FILE_TYPES =
   "image/png,image/jpeg,image/gif,image/webp,application/pdf,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a,audio/webm,video/mp4,video/webm";
 const MAX_FILE_SIZE_MB = 50;
 const MAX_RECORDING_SECONDS = 120;
-
-function formatRecordingTime(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
-}
 
 export function MessageInput({
   disabled,
@@ -261,7 +255,7 @@ export function MessageInput({
         <div className="flex min-h-14 items-center gap-2 rounded-xl border p-1.5 pl-4">
           <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-destructive" />
           <span className="flex-1 text-sm tabular-nums" role="timer">
-            Recording {formatRecordingTime(recordingDuration)}
+            Recording {formatDuration(recordingDuration)}
           </span>
           <Button onClick={() => endRecording(false)} variant="ghost">
             Cancel

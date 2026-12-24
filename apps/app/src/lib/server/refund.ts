@@ -1,8 +1,8 @@
 import type { ServerFetch } from "#/lib/types";
 
 import { OrderStatus } from "./order";
+import { jsonRequest, sendForJson } from "./request";
 
-// Enums matching backend
 export enum RefundStatus {
   Requested = 0,
   UnderReview = 1,
@@ -108,7 +108,6 @@ export function getAvailableRefundReasons(orderStatus: OrderStatus): RefundReaso
   return [...preShippingReasons, ...postShippingReasons, ...alwaysAvailable];
 }
 
-// Types
 export type RefundResponse = {
   id: string;
   paymentId: string;
@@ -154,123 +153,22 @@ export type RejectRefundRequest = {
 
 export default function initRefundController(fetch: ServerFetch) {
   return {
-    // ==================== User Endpoints ====================
+    createRefundRequest: (request: CreateRefundRequest): Promise<RefundResponse> =>
+      sendForJson(fetch("/refunds", jsonRequest("POST", request)), "Failed to create refund request"),
 
-    // Request a refund for an order
-    createRefundRequest: async (request: CreateRefundRequest): Promise<RefundResponse> => {
-      const response = await fetch("/refunds", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
+    getRefundByOrder: (orderId: string): Promise<RefundResponse> =>
+      sendForJson(fetch(`/refunds/order/${orderId}`), "Failed to fetch refund"),
 
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to create refund request" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to create refund request",
-        );
-      }
+    getAllRefunds: (): Promise<RefundWithOrderResponse[]> => sendForJson(fetch("/refunds"), "Failed to fetch refunds"),
 
-      return response.json();
-    },
+    approveRefund: (id: string, request: ApproveRefundRequest): Promise<RefundResponse> =>
+      sendForJson(fetch(`/refunds/${id}/approve`, jsonRequest("PUT", request)), "Failed to approve refund"),
 
-    // Get refund for a specific order
-    getRefundByOrder: async (orderId: string): Promise<RefundResponse> => {
-      const response = await fetch(`/refunds/order/${orderId}`, { method: "GET" });
+    rejectRefund: (id: string, request: RejectRefundRequest): Promise<RefundResponse> =>
+      sendForJson(fetch(`/refunds/${id}/reject`, jsonRequest("PUT", request)), "Failed to reject refund"),
 
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch refund" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch refund",
-        );
-      }
-
-      return response.json();
-    },
-
-    // ==================== Admin Endpoints ====================
-
-    // Get all refund requests (admin only)
-    getAllRefunds: async (status?: RefundStatus): Promise<RefundWithOrderResponse[]> => {
-      const params = new URLSearchParams();
-      if (status !== undefined) params.append("status", String(status));
-
-      const url = `/refunds${params.toString() ? `?${params}` : ""}`;
-      const response = await fetch(url, { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch refunds" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch refunds",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Approve a refund request (admin only)
-    approveRefund: async (id: string, request: ApproveRefundRequest): Promise<RefundResponse> => {
-      const response = await fetch(`/refunds/${id}/approve`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to approve refund" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to approve refund",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Reject a refund request (admin only)
-    rejectRefund: async (id: string, request: RejectRefundRequest): Promise<RefundResponse> => {
-      const response = await fetch(`/refunds/${id}/reject`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to reject refund" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to reject refund",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Process an approved refund (admin only)
-    processRefund: async (id: string): Promise<RefundResponse> => {
-      const response = await fetch(`/refunds/${id}/process`, {
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to process refund" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to process refund",
-        );
-      }
-
-      return response.json();
-    },
+    processRefund: (id: string): Promise<RefundResponse> =>
+      sendForJson(fetch(`/refunds/${id}/process`, { method: "POST" }), "Failed to process refund"),
   };
 }
 

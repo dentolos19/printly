@@ -15,9 +15,9 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { Textarea } from "#/components/ui/textarea";
-import { formatMessageDay, toPlainText } from "#/lib/message";
+import { formatMessageDay, formatMessageTime, toPlainText } from "#/lib/message";
 import type { ConversationMessage } from "#/lib/server/conversation";
-import { cn, formatMessageTime } from "#/lib/utils";
+import { cn } from "#/lib/utils";
 
 export type ChatMessageProps = {
   isCurrentUser: boolean;

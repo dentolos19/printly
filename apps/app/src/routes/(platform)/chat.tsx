@@ -23,11 +23,11 @@ import {
 import { Field, FieldGroup, FieldLabel } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Textarea } from "#/components/ui/textarea";
-import { API_URL } from "#/environment";
 import { useAuth } from "#/lib/providers/auth";
 import { conversationSearch } from "#/lib/search";
 import type { ConversationMessage, ConversationPriority, ConversationSummary } from "#/lib/server/conversation";
-import { type CallTokenResponse, CallType, type IncomingCallData } from "#/lib/types/call";
+import { type CallTokenResponse, CallType, type IncomingCallData } from "#/lib/server/conversation";
+import { API_URL } from "#/lib/server/request";
 
 const HUB_URL = `${API_URL}/hubs/conversation`;
 

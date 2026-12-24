@@ -1,8 +1,8 @@
 import type { ServerFetch } from "#/lib/types";
 
 import type { ProductSize } from "./product";
+import { jsonRequest, send, sendForJson } from "./request";
 
-// Enums matching backend
 export enum OrderStatus {
   PendingPayment = 0,
   Paid = 1,
@@ -54,7 +54,6 @@ export const OrderStatusTransitions: Record<OrderStatus, OrderStatus[]> = {
   [OrderStatus.Refunded]: [],
 };
 
-// Types
 export type OrderItemResponse = {
   id: string;
   orderId: string;
@@ -157,205 +156,34 @@ export type AdminOrderStatsResponse = {
 
 export default function initOrderController(fetch: ServerFetch) {
   return {
-    // ==================== User Endpoints ====================
+    getMyOrderStats: (): Promise<UserOrderStatsResponse> =>
+      sendForJson(fetch("/orders/my/stats"), "Failed to fetch order stats"),
 
-    // Get order statistics for current user
-    getMyOrderStats: async (): Promise<UserOrderStatsResponse> => {
-      const response = await fetch("/orders/my/stats", { method: "GET" });
+    getMyOrders: (): Promise<OrderSummaryResponse[]> => sendForJson(fetch("/orders/my"), "Failed to fetch orders"),
 
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch order stats" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch order stats",
-        );
-      }
+    getMyOrder: (id: string): Promise<OrderResponse> => sendForJson(fetch(`/orders/my/${id}`), "Failed to fetch order"),
 
-      return response.json();
-    },
+    createOrder: (data: CreateOrderDto): Promise<OrderResponse> =>
+      sendForJson(fetch("/orders", jsonRequest("POST", data)), "Failed to create order"),
 
-    // Get current user's orders
-    getMyOrders: async (status?: OrderStatus): Promise<OrderSummaryResponse[]> => {
-      const params = new URLSearchParams();
-      if (status !== undefined) params.append("status", String(status));
+    cancelMyOrder: (id: string): Promise<OrderResponse> =>
+      sendForJson(fetch(`/orders/my/${id}/cancel`, { method: "POST" }), "Failed to cancel order"),
 
-      const url = `/orders/my${params.toString() ? `?${params}` : ""}`;
-      const response = await fetch(url, { method: "GET" });
+    getAdminOrderStats: (): Promise<AdminOrderStatsResponse> =>
+      sendForJson(fetch("/orders/stats"), "Failed to fetch admin stats"),
 
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch orders" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch orders",
-        );
-      }
+    getAllOrders: (): Promise<OrderSummaryResponse[]> => sendForJson(fetch("/orders"), "Failed to fetch orders"),
 
-      return response.json();
-    },
+    getOrder: (id: string): Promise<OrderResponse> => sendForJson(fetch(`/orders/${id}`), "Failed to fetch order"),
 
-    // Get a specific order for current user
-    getMyOrder: async (id: string): Promise<OrderResponse> => {
-      const response = await fetch(`/orders/my/${id}`, { method: "GET" });
+    updateOrderStatus: (id: string, data: UpdateOrderStatusDto): Promise<OrderResponse> =>
+      sendForJson(fetch(`/orders/${id}/status`, jsonRequest("PUT", data)), "Failed to update order status"),
 
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch order" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch order",
-        );
-      }
+    updateOrder: (id: string, data: AdminUpdateOrderDto): Promise<OrderResponse> =>
+      sendForJson(fetch(`/orders/${id}`, jsonRequest("PUT", data)), "Failed to update order"),
 
-      return response.json();
-    },
-
-    // Create a new order
-    createOrder: async (data: CreateOrderDto): Promise<OrderResponse> => {
-      const response = await fetch("/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to create order" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to create order",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Cancel current user's order
-    cancelMyOrder: async (id: string): Promise<OrderResponse> => {
-      const response = await fetch(`/orders/my/${id}/cancel`, {
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to cancel order" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to cancel order",
-        );
-      }
-
-      return response.json();
-    },
-
-    // ==================== Admin Endpoints ====================
-
-    // Get admin order statistics
-    getAdminOrderStats: async (): Promise<AdminOrderStatsResponse> => {
-      const response = await fetch("/orders/stats", { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch admin stats" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch admin stats",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Get all orders (admin only)
-    getAllOrders: async (status?: OrderStatus, userId?: string): Promise<OrderSummaryResponse[]> => {
-      const params = new URLSearchParams();
-      if (status !== undefined) params.append("status", String(status));
-      if (userId) params.append("userId", userId);
-
-      const url = `/orders${params.toString() ? `?${params}` : ""}`;
-      const response = await fetch(url, { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch orders" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch orders",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Get a specific order (admin only)
-    getOrder: async (id: string): Promise<OrderResponse> => {
-      const response = await fetch(`/orders/${id}`, { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch order" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch order",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Update order status (admin only)
-    updateOrderStatus: async (id: string, data: UpdateOrderStatusDto): Promise<OrderResponse> => {
-      const response = await fetch(`/orders/${id}/status`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to update order status" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to update order status",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Update order (admin only)
-    updateOrder: async (id: string, data: AdminUpdateOrderDto): Promise<OrderResponse> => {
-      const response = await fetch(`/orders/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to update order" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to update order",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Delete order (admin only)
     deleteOrder: async (id: string): Promise<void> => {
-      const response = await fetch(`/orders/${id}`, { method: "DELETE" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to delete order" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to delete order",
-        );
-      }
+      await send(fetch(`/orders/${id}`, { method: "DELETE" }), "Failed to delete order");
     },
   };
 }

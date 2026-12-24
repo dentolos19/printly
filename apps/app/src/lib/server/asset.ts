@@ -1,5 +1,7 @@
 import type { ServerFetch } from "#/lib/types";
 
+import { send, sendForJson } from "./request";
+
 export type Asset = {
   id: string;
   name: string;
@@ -14,60 +16,18 @@ export type Asset = {
 
 export default function initAssetController(fetch: ServerFetch) {
   return {
-    getAssets: async (): Promise<Asset[]> => {
-      const response = await fetch("/asset", {
-        method: "GET",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch assets");
-      }
-
-      return response.json();
-    },
+    getAssets: (): Promise<Asset[]> => sendForJson(fetch("/asset"), "Failed to fetch assets"),
 
     uploadAsset: async (file: File, description?: string, category?: string): Promise<Asset> => {
       const formData = new FormData();
       formData.append("file", file);
-      if (description) {
-        formData.append("description", description);
-      }
-      if (category) {
-        formData.append("category", category);
-      }
-
-      const response = await fetch("/asset", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-        if (body?.isCopyrightViolation) {
-          const err = new Error((body.message as string) || "This image contains copyrighted material.") as Error & {
-            isCopyrightViolation: boolean;
-            reason?: string;
-            detectedItems?: string[];
-          };
-          err.isCopyrightViolation = true;
-          err.reason = body.reason as string | undefined;
-          err.detectedItems = body.detectedItems as string[] | undefined;
-          throw err;
-        }
-        throw new Error("Failed to upload asset");
-      }
-
-      return response.json();
+      if (description) formData.append("description", description);
+      if (category) formData.append("category", category);
+      return sendForJson(fetch("/asset", { method: "POST", body: formData }), "Failed to upload asset");
     },
 
     deleteAsset: async (id: string): Promise<void> => {
-      const response = await fetch(`/asset/${id}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to delete asset");
-      }
+      await send(fetch(`/asset/${id}`, { method: "DELETE" }), "Failed to delete asset");
     },
   };
 }

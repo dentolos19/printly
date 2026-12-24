@@ -7,9 +7,10 @@ import { Button } from "#/components/ui/button";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Spinner } from "#/components/ui/spinner";
 import { Textarea } from "#/components/ui/textarea";
-import { API_URL } from "#/environment";
+import { formatMessageTime } from "#/lib/message";
 import { useAuth } from "#/lib/providers/auth";
-import { cn, formatMessageTime } from "#/lib/utils";
+import { API_URL } from "#/lib/server/request";
+import { cn } from "#/lib/utils";
 
 interface ToolAction {
   type: string;

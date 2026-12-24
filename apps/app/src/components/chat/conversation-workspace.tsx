@@ -20,7 +20,7 @@ import { Button } from "#/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { Spinner } from "#/components/ui/spinner";
 import type { ConversationMessage, ConversationSummary } from "#/lib/server/conversation";
-import { CallType } from "#/lib/types/call";
+import { CallType } from "#/lib/server/conversation";
 import { cn } from "#/lib/utils";
 
 type ConversationWorkspaceProps = Omit<MessageInputProps, "disabled"> & {
