@@ -3,8 +3,6 @@ using PrintlyServer.Data.Entities;
 
 namespace PrintlyServer.Controllers.Dtos;
 
-// Refund DTOs
-
 public enum RefundStatusDto
 {
     Requested = 0,
@@ -37,7 +35,6 @@ public enum RefundReasonDto
     Other = 11,
 }
 
-// Request DTOs
 public record CreateRefundRequest(
     Guid OrderId,
     decimal RequestedAmount,
@@ -49,7 +46,6 @@ public record ApproveRefundRequest(decimal? ApprovedAmount, [StringLength(1000)]
 
 public record RejectRefundRequest([StringLength(1000)] string? AdminNotes);
 
-// Response DTOs
 public record RefundResponse(
     Guid Id,
     Guid PaymentId,

@@ -2,8 +2,6 @@ using PrintlyServer.Data.Entities;
 
 namespace PrintlyServer.Controllers.Dtos;
 
-// Payment DTOs
-
 public enum PaymentStatusDto
 {
     Pending = 0,

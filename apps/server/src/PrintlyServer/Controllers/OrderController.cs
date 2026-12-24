@@ -60,29 +60,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
         if (status.HasValue)
             query = query.Where(o => o.Status == status.Value);
 
-        var orders = await query
-            .Include(o => o.User)
-            .Include(o => o.Items)
-            .OrderByDescending(o => o.CreatedAt)
-            .Select(o => new OrderSummaryResponse(
-                o.Id,
-                o.UserId,
-                o.User.Email ?? "",
-                o.Status,
-                o.TotalAmount,
-                o.Items.Sum(i => i.Quantity),
-                o.Items.OrderBy(i => i.CreatedAt).ThenBy(i => i.Id).Select(i => i.Variant.Product.Name).ToList(),
-                o.Items.OrderBy(i => i.CreatedAt)
-                    .ThenBy(i => i.Id)
-                    .Where(i => i.Variant.Product.ImageId != null)
-                    .Select(i => $"/assets/{i.Variant.Product.ImageId}/view")
-                    .FirstOrDefault(),
-                o.CreatedAt,
-                o.UpdatedAt
-            ))
-            .ToListAsync();
-
-        return Ok(orders);
+        return Ok(await ListSummariesAsync(query));
     }
 
     /// <summary>
@@ -303,17 +281,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
             await Context.SaveChangesAsync();
             await transaction.CommitAsync();
 
-            // Reload with product info
-            var updatedOrder = await Context
-                .Orders.Include(o => o.User)
-                .Include(o => o.Items)
-                    .ThenInclude(i => i.Variant)
-                        .ThenInclude(v => v.Product)
-                .Include(o => o.Items)
-                    .ThenInclude(i => i.Imprint)
-                .FirstAsync(o => o.Id == id);
-
-            return Ok(MapToOrderResponse(updatedOrder));
+            return Ok(await ReloadOrderAsync(id));
         }
         catch (Exception)
         {
@@ -321,8 +289,6 @@ public class OrderController(DatabaseContext context) : BaseController(context)
             throw;
         }
     }
-
-    // ==================== Admin Endpoints ====================
 
     /// <summary>
     /// Get admin order statistics for dashboard
@@ -416,29 +382,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
         if (!string.IsNullOrEmpty(userId))
             query = query.Where(o => o.UserId == userId);
 
-        var orders = await query
-            .Include(o => o.User)
-            .Include(o => o.Items)
-            .OrderByDescending(o => o.CreatedAt)
-            .Select(o => new OrderSummaryResponse(
-                o.Id,
-                o.UserId,
-                o.User.Email ?? "",
-                o.Status,
-                o.TotalAmount,
-                o.Items.Sum(i => i.Quantity),
-                o.Items.OrderBy(i => i.CreatedAt).ThenBy(i => i.Id).Select(i => i.Variant.Product.Name).ToList(),
-                o.Items.OrderBy(i => i.CreatedAt)
-                    .ThenBy(i => i.Id)
-                    .Where(i => i.Variant.Product.ImageId != null)
-                    .Select(i => $"/assets/{i.Variant.Product.ImageId}/view")
-                    .FirstOrDefault(),
-                o.CreatedAt,
-                o.UpdatedAt
-            ))
-            .ToListAsync();
-
-        return Ok(orders);
+        return Ok(await ListSummariesAsync(query));
     }
 
     /// <summary>
@@ -507,17 +451,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
             await Context.SaveChangesAsync();
             await transaction.CommitAsync();
 
-            // Reload with product info
-            var updatedOrder = await Context
-                .Orders.Include(o => o.User)
-                .Include(o => o.Items)
-                    .ThenInclude(i => i.Variant)
-                        .ThenInclude(v => v.Product)
-                .Include(o => o.Items)
-                    .ThenInclude(i => i.Imprint)
-                .FirstAsync(o => o.Id == id);
-
-            return Ok(MapToOrderResponse(updatedOrder));
+            return Ok(await ReloadOrderAsync(id));
         }
         catch (Exception)
         {
@@ -580,17 +514,7 @@ public class OrderController(DatabaseContext context) : BaseController(context)
             await Context.SaveChangesAsync();
             await transaction.CommitAsync();
 
-            // Reload with product info
-            var updatedOrder = await Context
-                .Orders.Include(o => o.User)
-                .Include(o => o.Items)
-                    .ThenInclude(i => i.Variant)
-                        .ThenInclude(v => v.Product)
-                .Include(o => o.Items)
-                    .ThenInclude(i => i.Imprint)
-                .FirstAsync(o => o.Id == id);
-
-            return Ok(MapToOrderResponse(updatedOrder));
+            return Ok(await ReloadOrderAsync(id));
         }
         catch (Exception)
         {
@@ -649,8 +573,6 @@ public class OrderController(DatabaseContext context) : BaseController(context)
         }
     }
 
-    // ==================== Helper Methods ====================
-
     private async Task RestockAsync(Order order)
     {
         foreach (var item in order.Items.OrderBy(i => i.VariantId))
@@ -702,6 +624,43 @@ public class OrderController(DatabaseContext context) : BaseController(context)
             return null;
 
         return $"Invalid status transition from {currentStatus} to {newStatus}";
+    }
+
+    private static Task<List<OrderSummaryResponse>> ListSummariesAsync(IQueryable<Order> query)
+    {
+        return query
+            .OrderByDescending(o => o.CreatedAt)
+            .Select(o => new OrderSummaryResponse(
+                o.Id,
+                o.UserId,
+                o.User.Email ?? "",
+                o.Status,
+                o.TotalAmount,
+                o.Items.Sum(i => i.Quantity),
+                o.Items.OrderBy(i => i.CreatedAt).ThenBy(i => i.Id).Select(i => i.Variant.Product.Name).ToList(),
+                o.Items.OrderBy(i => i.CreatedAt)
+                    .ThenBy(i => i.Id)
+                    .Where(i => i.Variant.Product.ImageId != null)
+                    .Select(i => $"/assets/{i.Variant.Product.ImageId}/view")
+                    .FirstOrDefault(),
+                o.CreatedAt,
+                o.UpdatedAt
+            ))
+            .ToListAsync();
+    }
+
+    private async Task<OrderResponse> ReloadOrderAsync(Guid id)
+    {
+        var order = await Context
+            .Orders.Include(o => o.User)
+            .Include(o => o.Items)
+                .ThenInclude(i => i.Variant)
+                    .ThenInclude(v => v.Product)
+            .Include(o => o.Items)
+                .ThenInclude(i => i.Imprint)
+            .FirstAsync(o => o.Id == id);
+
+        return MapToOrderResponse(order);
     }
 
     private static OrderResponse MapToOrderResponse(Order order)

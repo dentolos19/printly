@@ -126,21 +126,21 @@ public class ChatbotController(
             {
                 id = "google/gemini-2.5-flash",
                 displayName = "Gemini 2.5 Flash",
-                description = "Fast and efficient, great for quick responses",
+                description = "Fast, for short questions",
                 isDefault = true,
             },
             new
             {
                 id = "openai/gpt-4o",
                 displayName = "GPT-4o",
-                description = "Advanced reasoning and comprehensive answers",
+                description = "Slower, for harder questions",
                 isDefault = false,
             },
             new
             {
                 id = "meta-llama/llama-3.1-70b-instruct",
                 displayName = "Llama 3.1 70B",
-                description = "Open source model with strong capabilities",
+                description = "An open model",
                 isDefault = false,
             },
         };

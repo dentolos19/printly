@@ -40,82 +40,14 @@ public class ProductController(
             .ToListAsync();
 
         var responses = new List<ProductResponse>();
-        foreach (var p in products)
-        {
-            string? productImageUrl = null;
-            if (p.Image != null)
-            {
-                productImageUrl = await storageService.DownloadFileAsync(p.Image);
-            }
-
-            string? productModelUrl = null;
-            if (p.Model != null)
-            {
-                productModelUrl = await storageService.DownloadFileAsync(p.Model);
-            }
-
-            string? productModelPreviewUrl = null;
-            if (p.ModelPreview != null)
-            {
-                productModelPreviewUrl = await storageService.DownloadFileAsync(p.ModelPreview);
-            }
-
-            var variantResponses = new List<ProductVariantResponse>();
-            foreach (var v in p.Variants)
-            {
-                string? imageUrl = null;
-                if (v.Image != null)
-                {
-                    imageUrl = await storageService.DownloadFileAsync(v.Image);
-                }
-                variantResponses.Add(
-                    new ProductVariantResponse(
-                        v.Id,
-                        v.ProductId,
-                        v.Size,
-                        v.Color,
-                        v.ImageId,
-                        imageUrl,
-                        v.CreatedAt,
-                        v.UpdatedAt,
-                        v.Inventory == null
-                            ? null
-                            : new InventoryResponse(
-                                v.Inventory.Id,
-                                v.Inventory.VariantId,
-                                v.Inventory.Quantity,
-                                v.Inventory.ReorderLevel,
-                                v.Inventory.CreatedAt,
-                                v.Inventory.UpdatedAt
-                            )
-                    )
-                );
-            }
-
-            responses.Add(
-                new ProductResponse(
-                    p.Id,
-                    p.Name,
-                    p.BasePrice,
-                    p.IsActive,
-                    p.ImageId,
-                    productImageUrl,
-                    p.ModelId,
-                    productModelUrl,
-                    p.ModelPreviewId,
-                    productModelPreviewUrl,
-                    p.CreatedAt,
-                    p.UpdatedAt,
-                    variantResponses
-                )
-            );
-        }
+        foreach (var product in products)
+            responses.Add(await MapToProductResponseAsync(product));
 
         return Ok(responses);
     }
 
     /// <summary>
-    /// Gets product summaries (without full variant details) - May be redundant.
+    /// Gets product summaries without full variant details.
     /// </summary>
     [HttpGet("summary")]
     [AllowAnonymous]
@@ -202,73 +134,7 @@ public class ProductController(
         if (product is null)
             return NotFound(new { message = "Product not found" });
 
-        string? productImageUrl = null;
-        if (product.Image != null)
-        {
-            productImageUrl = await storageService.DownloadFileAsync(product.Image);
-        }
-
-        string? productModelUrl = null;
-        if (product.Model != null)
-        {
-            productModelUrl = await storageService.DownloadFileAsync(product.Model);
-        }
-
-        string? productModelPreviewUrl = null;
-        if (product.ModelPreview != null)
-        {
-            productModelPreviewUrl = await storageService.DownloadFileAsync(product.ModelPreview);
-        }
-
-        var variantResponses = new List<ProductVariantResponse>();
-        foreach (var v in product.Variants)
-        {
-            string? imageUrl = null;
-            if (v.Image != null)
-            {
-                imageUrl = await storageService.DownloadFileAsync(v.Image);
-            }
-            variantResponses.Add(
-                new ProductVariantResponse(
-                    v.Id,
-                    v.ProductId,
-                    v.Size,
-                    v.Color,
-                    v.ImageId,
-                    imageUrl,
-                    v.CreatedAt,
-                    v.UpdatedAt,
-                    v.Inventory == null
-                        ? null
-                        : new InventoryResponse(
-                            v.Inventory.Id,
-                            v.Inventory.VariantId,
-                            v.Inventory.Quantity,
-                            v.Inventory.ReorderLevel,
-                            v.Inventory.CreatedAt,
-                            v.Inventory.UpdatedAt
-                        )
-                )
-            );
-        }
-
-        var response = new ProductResponse(
-            product.Id,
-            product.Name,
-            product.BasePrice,
-            product.IsActive,
-            product.ImageId,
-            productImageUrl,
-            product.ModelId,
-            productModelUrl,
-            product.ModelPreviewId,
-            productModelPreviewUrl,
-            product.CreatedAt,
-            product.UpdatedAt,
-            variantResponses
-        );
-
-        return Ok(response);
+        return Ok(await MapToProductResponseAsync(product));
     }
 
     /// <summary>
@@ -757,5 +623,56 @@ public class ProductController(
 
             await Context.SaveChangesAsync();
         }
+    }
+
+    private async Task<ProductResponse> MapToProductResponseAsync(Product product)
+    {
+        var variants = new List<ProductVariantResponse>();
+        foreach (var variant in product.Variants)
+        {
+            variants.Add(
+                new ProductVariantResponse(
+                    variant.Id,
+                    variant.ProductId,
+                    variant.Size,
+                    variant.Color,
+                    variant.ImageId,
+                    await GetUrlAsync(variant.Image),
+                    variant.CreatedAt,
+                    variant.UpdatedAt,
+                    variant.Inventory == null
+                        ? null
+                        : new InventoryResponse(
+                            variant.Inventory.Id,
+                            variant.Inventory.VariantId,
+                            variant.Inventory.Quantity,
+                            variant.Inventory.ReorderLevel,
+                            variant.Inventory.CreatedAt,
+                            variant.Inventory.UpdatedAt
+                        )
+                )
+            );
+        }
+
+        return new ProductResponse(
+            product.Id,
+            product.Name,
+            product.BasePrice,
+            product.IsActive,
+            product.ImageId,
+            await GetUrlAsync(product.Image),
+            product.ModelId,
+            await GetUrlAsync(product.Model),
+            product.ModelPreviewId,
+            await GetUrlAsync(product.ModelPreview),
+            product.CreatedAt,
+            product.UpdatedAt,
+            variants
+        );
+    }
+
+    private async Task<string?> GetUrlAsync(Asset? asset)
+    {
+        return asset == null ? null : await storageService.DownloadFileAsync(asset);
     }
 }

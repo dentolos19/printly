@@ -24,8 +24,6 @@ public class RefundController(
     private readonly INotificationService _notificationService = notificationService;
     private readonly IHubContext<ConversationHub> _hubContext = hubContext;
 
-    // ==================== User Endpoints ====================
-
     /// <summary>
     /// Request a refund for an order
     /// </summary>
@@ -268,8 +266,6 @@ public class RefundController(
 
         return NoContent();
     }
-
-    // ==================== Admin Endpoints ====================
 
     /// <summary>
     /// Get all refund requests (admin only)

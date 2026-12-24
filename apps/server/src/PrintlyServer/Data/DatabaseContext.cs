@@ -444,8 +444,6 @@ public class DatabaseContext(DbContextOptions<DatabaseContext> options) : Identi
         builder.Entity<UserBlock>().HasIndex(b => b.BlockerId);
         builder.Entity<UserBlock>().HasIndex(b => b.BlockedId);
 
-        // ============ New Community Feature Config ============
-
         // Tag - unique name
         builder.Entity<Tag>().HasIndex(t => t.Name).IsUnique();
 

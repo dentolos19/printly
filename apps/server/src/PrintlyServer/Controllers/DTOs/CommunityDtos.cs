@@ -3,8 +3,6 @@ using PrintlyServer.Data.Entities;
 
 namespace PrintlyServer.Controllers.Dtos;
 
-// ============ Paging ============
-
 /// <summary>
 /// Keeps what a caller asks for within what a page can hold.
 /// </summary>
@@ -22,8 +20,6 @@ public record PageQuery(int Page = 1, int PageSize = 20)
     public int Page { get; init; } = Paging.Page(Page);
     public int PageSize { get; init; } = Paging.Size(PageSize);
 }
-
-// ============ Post DTOs ============
 
 public record PostResponse(
     Guid Id,
@@ -101,8 +97,6 @@ public record UpdatePostDto(
     [StringLength(500)] string? ContentWarning = null
 );
 
-// ============ Comment DTOs ============
-
 public record PostCommentResponse(
     Guid Id,
     Guid PostId,
@@ -125,8 +119,6 @@ public record CreateCommentDto(
 
 public record UpdateCommentDto([StringLength(1000, MinimumLength = 1)] string? Content);
 
-// ============ Reaction DTOs ============
-
 public record PostReactionResponse(
     Guid Id,
     Guid PostId,
@@ -140,15 +132,11 @@ public record ReactionSummary(PostReactionType ReactionType, int Count);
 
 public record CreateReactionDto([Required] Guid PostId, [Required] PostReactionType ReactionType);
 
-// ============ Bookmark DTOs ============
-
 public record PostBookmarkResponse(Guid Id, Guid PostId, string UserId, DateTime CreatedAt);
 
 public record BookmarkedPostResponse(Guid BookmarkId, DateTime BookmarkedAt, PostSummaryResponse Post);
 
 public record CreateBookmarkDto([Required] Guid PostId);
-
-// ============ Feed/Query DTOs ============
 
 public record PostFeedQuery(
     int Page = 1,
@@ -164,8 +152,6 @@ public record PostFeedQuery(
 
 public record PostFeedResponse(List<PostSummaryResponse> Posts, int TotalCount, int Page, int PageSize, int TotalPages);
 
-// ============ Stats/Toggle DTOs ============
-
 public record CommunityStatsResponse(
     int TotalPosts,
     int TotalComments,
@@ -176,13 +162,9 @@ public record CommunityStatsResponse(
 
 public record BookmarkToggleResponse(bool IsBookmarked, string Message);
 
-// ============ AI Caption DTOs ============
-
 public record GenerateCaptionRequest([Required] Guid PhotoId, [StringLength(500)] string? Prompt = null);
 
 public record GenerateCaptionResponse(string Caption);
-
-// ============ Follow DTOs ============
 
 public record FollowListQuery(int Page = 1, int PageSize = 20)
 {
@@ -209,8 +191,6 @@ public record FollowStatusResponse(
 );
 
 public record FollowCountsResponse(int FollowerCount, int FollowingCount);
-
-// ============ Notification DTOs ============
 
 public record CommunityNotificationResponse(
     Guid Id,
@@ -239,8 +219,6 @@ public record CommunityNotificationListResponse(
 );
 
 public record NotificationCountResponse(int TotalCount, int UnreadCount);
-
-// ============ Report DTOs ============
 
 public record CreateReportDto(
     [Required][EnumDataType(typeof(ReportType))] ReportType ReportType,
@@ -302,8 +280,6 @@ public record ReportListResponse(
     int TotalPages
 );
 
-// ============ Block DTOs ============
-
 public record BlockedUserResponse(string UserId, string UserName, DateTime BlockedAt);
 
 public record BlockListQuery(int Page = 1, int PageSize = 20)
@@ -322,21 +298,13 @@ public record BlockListResponse(
 
 public record BlockStatusResponse(bool IsBlocked, bool IsBlockedBy);
 
-// ============ Tag DTOs ============
-
 public record TagSummaryResponse(string Name, int PostCount);
 
-// ============ Comment Reaction DTOs ============
-
 public record CreateCommentReactionDto([Required] PostReactionType ReactionType);
-
-// ============ Post Share DTOs ============
 
 public record CreateShareDto([StringLength(1000)] string? Caption);
 
 public record ShareCountResponse(int Count);
-
-// ============ Mute DTOs ============
 
 public record MutedUserResponse(string UserId, string UserName, DateTime MutedAt);
 
@@ -348,11 +316,7 @@ public record MuteListQuery(int Page = 1, int PageSize = 20)
 
 public record MuteListResponse(List<MutedUserResponse> Users, int TotalCount, int Page, int PageSize, int TotalPages);
 
-// ============ Content Flag DTOs ============
-
 public record FlagPostDto(bool IsNsfw, [StringLength(500)] string? ContentWarning);
-
-// ============ Follow Request DTOs ============
 
 public record FollowRequestResponse(
     Guid Id,
@@ -369,8 +333,6 @@ public record FollowRequestListResponse(
     int PageSize,
     int TotalPages
 );
-
-// ============ User Search DTOs ============
 
 public record UserSearchResult(
     string Id,
@@ -389,19 +351,9 @@ public record UserSearchQuery(string? Q = null, int Page = 1, int PageSize = 20)
 
 public record PagedResponse<T>(List<T> Items, int TotalCount, int Page, int PageSize, int TotalPages);
 
-// ============ Push Token DTOs ============
-
 public record RegisterPushTokenDto([Required][StringLength(1000)] string Token, [Required] PushPlatform Platform);
 
-// ============ Notification Preference DTOs ============
-
 public record NotificationPreferenceDto(NotificationType Type, bool InAppEnabled, bool PushEnabled);
-
-// ============ Post View DTOs ============
-
-// (no extra DTOs needed — upsert is server-side only)
-
-// ============ Analytics DTOs ============
 
 public record DailyCount(DateOnly Date, int Count);
 
@@ -424,8 +376,6 @@ public record ProfileStatsResponse(
     int FollowerCount,
     int FollowingCount
 );
-
-// ============ Admin DTOs ============
 
 public record AdminStatsResponse(
     int TotalUsers,
