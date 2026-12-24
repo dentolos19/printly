@@ -6,7 +6,7 @@ import Loading from "#/components/loading";
 import { finishGoogleSignIn } from "#/lib/google";
 import { useAuth } from "#/lib/providers/auth";
 
-export const Route = createFileRoute("/auth/callback")({
+export const Route = createFileRoute("/(public)/auth/callback")({
   component: AuthCallbackPage,
 });
 

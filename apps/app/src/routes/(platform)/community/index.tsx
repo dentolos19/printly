@@ -17,15 +17,13 @@ import {
   type PostSummaryResponse,
   type ReactionType,
 } from "#/lib/server/community";
-import {
-  CreatePostDialog,
-  EmptyState,
-  PostCard,
-  PostDetailDialog,
-  PostGrid,
-  SearchBar,
-  StatsLine,
-} from "#/routes/(platform)/community/-components";
+import { CreatePostDialog } from "#/routes/(platform)/community/-components/create-post-dialog";
+import { EmptyState } from "#/routes/(platform)/community/-components/empty-state";
+import { PostCard } from "#/routes/(platform)/community/-components/post-card";
+import { PostDetailDialog } from "#/routes/(platform)/community/-components/post-detail-dialog";
+import { PostGrid } from "#/routes/(platform)/community/-components/post-grid";
+import { SearchBar } from "#/routes/(platform)/community/-components/search-bar";
+import { StatsLine } from "#/routes/(platform)/community/-components/stats-line";
 
 // ==================== Main Page Component ====================
 function CommunityPage() {

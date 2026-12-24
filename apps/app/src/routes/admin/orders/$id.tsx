@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "#/components/confirm-dialog";
 import { OrderItemRow } from "#/components/order-item-row";
 import { OrderProgressTracker } from "#/components/order-progress-tracker";
-import { OrderStatusBadge, OrderStatusDialog } from "#/components/order-status-dialog";
 import { OrderTotals, RefundSummary } from "#/components/order-summary";
 import { Page, PageHeader } from "#/components/page";
 import { StatusPage } from "#/components/status-page";
@@ -17,6 +16,7 @@ import { useServer } from "#/lib/providers/server";
 import { type OrderResponse, OrderStatus, OrderStatusLabels, OrderStatusTransitions } from "#/lib/server/order";
 import type { RefundResponse } from "#/lib/server/refund";
 import { formatDateTime } from "#/lib/utils";
+import { OrderStatusBadge, OrderStatusDialog } from "#/routes/admin/-components/order-status-dialog";
 
 function Detail({ children, label }: { children: ReactNode; label: string }) {
   return (

@@ -117,18 +117,6 @@ public record PostCommentResponse(
     PostReactionType? UserReaction = null
 );
 
-public record PostCommentDetailResponse(
-    Guid Id,
-    Guid PostId,
-    string AuthorId,
-    string AuthorName,
-    string Content,
-    Guid? ParentId,
-    List<PostCommentResponse> Replies,
-    DateTime CreatedAt,
-    DateTime UpdatedAt
-);
-
 public record CreateCommentDto(
     [Required] Guid PostId,
     [Required][StringLength(1000, MinimumLength = 1)] string Content,
@@ -151,8 +139,6 @@ public record PostReactionResponse(
 public record ReactionSummary(PostReactionType ReactionType, int Count);
 
 public record CreateReactionDto([Required] Guid PostId, [Required] PostReactionType ReactionType);
-
-public record UpdateReactionDto([Required] PostReactionType ReactionType);
 
 // ============ Bookmark DTOs ============
 

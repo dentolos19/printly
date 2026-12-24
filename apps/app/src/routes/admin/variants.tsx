@@ -8,7 +8,6 @@ import { EmptyRow, SearchField, SortableHead, TablePanel, TableSkeleton, useSort
 import { Page, PageHeader } from "#/components/page";
 import { ProductImage } from "#/components/product-image";
 import { StatGroup } from "#/components/stat-card";
-import { getStockLevel, StockBadge } from "#/components/stock-badge";
 import { Button } from "#/components/ui/button";
 import {
   DropdownMenu,
@@ -24,6 +23,7 @@ import { useServer } from "#/lib/providers/server";
 import { type ProductResponse, ProductSizeLabels } from "#/lib/server/product";
 import type { ProductVariantWithProductResponse } from "#/lib/server/variant";
 import { ImageDialog } from "#/routes/admin/-components/image-dialog";
+import { getStockLevel, StockBadge } from "#/routes/admin/-components/stock-badge";
 import { VariantDialog } from "#/routes/admin/-components/variant-dialog";
 
 type SortField = "productName" | "size" | "color" | "stock";

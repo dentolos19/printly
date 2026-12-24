@@ -13,7 +13,7 @@ import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
 import { type PaymentResponse, PaymentStatus } from "#/lib/server/payment";
 
-export const Route = createFileRoute("/checkout/$paymentId")({
+export const Route = createFileRoute("/(public)/checkout/$paymentId")({
   component: CheckoutPage,
 });
 

@@ -1,11 +1,11 @@
 import { Package } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { ProductModal } from "#/components/product-modal";
 import { Button } from "#/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { useServer } from "#/lib/providers/server";
 import type { ProductResponse } from "#/lib/server/product";
+import { ProductModal } from "#/routes/(public)/-components/product-modal";
 
 import { ProductCard } from "./product-card";
 import { ProductsSkeleton } from "./products-skeleton";

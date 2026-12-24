@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { EmptyRow, SearchField, SortableHead, TablePanel, TableSkeleton, useSort } from "#/components/data-table";
 import { Page, PageHeader } from "#/components/page";
 import { StatGroup } from "#/components/stat-card";
-import { getStockLevel, StockBadge } from "#/components/stock-badge";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
@@ -23,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#
 import { useServer } from "#/lib/providers/server";
 import type { InventoryWithVariantResponse, TotalStockResponse } from "#/lib/server/inventory";
 import { ProductSizeLabels } from "#/lib/server/product";
+import { getStockLevel, StockBadge } from "#/routes/admin/-components/stock-badge";
 import { StockDialog } from "#/routes/admin/-components/stock-dialog";
 
 type SortField = "productName" | "quantity" | "reorderLevel";

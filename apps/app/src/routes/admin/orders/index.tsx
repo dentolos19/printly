@@ -5,7 +5,6 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "#/components/confirm-dialog";
 import { EmptyRow, SearchField, TablePanel, TableSkeleton } from "#/components/data-table";
-import { OrderStatusBadge, OrderStatusDialog } from "#/components/order-status-dialog";
 import { Page, PageHeader } from "#/components/page";
 import { Button } from "#/components/ui/button";
 import {
@@ -20,6 +19,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { useServer } from "#/lib/providers/server";
 import { OrderStatus, OrderStatusLabels, OrderStatusTransitions, type OrderSummaryResponse } from "#/lib/server/order";
+import { OrderStatusBadge, OrderStatusDialog } from "#/routes/admin/-components/order-status-dialog";
 
 type Filter = { label: string; statuses: OrderStatus[] };
 

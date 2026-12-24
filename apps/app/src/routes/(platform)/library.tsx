@@ -19,7 +19,6 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "#/components/confirm-dialog";
 import { FallbackImage } from "#/components/fallback-image";
-import { LibraryCard, libraryCardAction } from "#/components/library-card";
 import { Page, PageHeader } from "#/components/page";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -44,6 +43,7 @@ import type { Asset } from "#/lib/server/asset";
 import type { Design } from "#/lib/server/design";
 import type { Imprint } from "#/lib/server/imprint";
 import { CopyrightError } from "#/lib/server/request";
+import { LibraryCard, libraryCardAction } from "#/routes/(platform)/-components/library-card";
 
 type DesignWithPreview = Design & {
   preview?: string;

@@ -8,7 +8,6 @@ import { OrderProgressTracker } from "#/components/order-progress-tracker";
 import { OrderTotals, RefundSummary } from "#/components/order-summary";
 import { Page, PageHeader } from "#/components/page";
 import { ProductImage } from "#/components/product-image";
-import { RefundRequestDialog } from "#/components/refund-request-dialog";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import {
@@ -42,6 +41,7 @@ import {
   type OrderSummaryResponse,
 } from "#/lib/server/order";
 import { canRequestRefund, type RefundResponse } from "#/lib/server/refund";
+import { RefundRequestDialog } from "#/routes/(platform)/orders/-components/refund-request-dialog";
 
 const ORDER_TABS = ["all", "active", "completed", "cancelled"] as const;
 

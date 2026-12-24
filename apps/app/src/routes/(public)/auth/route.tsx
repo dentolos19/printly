@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, redirect } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/auth")({
+export const Route = createFileRoute("/(public)/auth")({
   ssr: false,
   beforeLoad: () => {
     if (typeof window !== "undefined") {

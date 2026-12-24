@@ -7,7 +7,8 @@ import { Pagination } from "#/components/pagination";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
 import { type PostSummaryResponse, type ReactionType } from "#/lib/server/community";
-import { PostDetailDialog, PostGrid } from "#/routes/(platform)/community/-components";
+import { PostDetailDialog } from "#/routes/(platform)/community/-components/post-detail-dialog";
+import { PostGrid } from "#/routes/(platform)/community/-components/post-grid";
 
 function TagPage() {
   const { api } = useServer();

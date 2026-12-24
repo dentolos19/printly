@@ -42,7 +42,10 @@ import {
   type ReactionType,
   ReportType,
 } from "#/lib/server/community";
-import { EmptyState, PostDetailDialog, PostGrid, ReportDialog } from "#/routes/(platform)/community/-components";
+import { EmptyState } from "#/routes/(platform)/community/-components/empty-state";
+import { PostDetailDialog } from "#/routes/(platform)/community/-components/post-detail-dialog";
+import { PostGrid } from "#/routes/(platform)/community/-components/post-grid";
+import { ReportDialog } from "#/routes/(platform)/community/-components/report-dialog";
 import { FollowListDialog } from "#/routes/(platform)/user/-components/follow-list-dialog";
 import { ManagedUsersCard } from "#/routes/(platform)/user/-components/managed-users-card";
 

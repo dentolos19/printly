@@ -11,9 +11,9 @@ import {
 
 import AccessDenied from "#/components/access-denied";
 import { AppShell, type NavigationItem } from "#/components/app-shell";
-import { ChatbotWidget } from "#/components/chatbot-widget";
 import Loading from "#/components/loading";
 import { useAuth } from "#/lib/providers/auth";
+import { ChatbotWidget } from "#/routes/(platform)/-components/chatbot-widget";
 
 const items: NavigationItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboardIcon },

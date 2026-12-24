@@ -8,7 +8,6 @@ import { EmptyRow, TablePanel, TableSkeleton } from "#/components/data-table";
 import { Page, PageHeader } from "#/components/page";
 import { ProductImage } from "#/components/product-image";
 import { StatGroup } from "#/components/stat-card";
-import { getStockLevel, StockBadge } from "#/components/stock-badge";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent } from "#/components/ui/card";
@@ -28,6 +27,7 @@ import { type ProductResponse, ProductSizeLabels, type ProductVariantResponse } 
 import { ImageDialog } from "#/routes/admin/-components/image-dialog";
 import { ModelDialog } from "#/routes/admin/-components/model-dialog";
 import { PrintAreaDialog } from "#/routes/admin/-components/print-area-dialog";
+import { getStockLevel, StockBadge } from "#/routes/admin/-components/stock-badge";
 import { StockDialog } from "#/routes/admin/-components/stock-dialog";
 import { VariantDialog } from "#/routes/admin/-components/variant-dialog";
 

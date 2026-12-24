@@ -8,7 +8,6 @@ import { OrderItemRow } from "#/components/order-item-row";
 import { OrderProgressTracker } from "#/components/order-progress-tracker";
 import { OrderTotals, RefundSummary } from "#/components/order-summary";
 import { Page, PageHeader } from "#/components/page";
-import { RefundRequestDialog } from "#/components/refund-request-dialog";
 import { StatusPage } from "#/components/status-page";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -18,6 +17,7 @@ import { Spinner } from "#/components/ui/spinner";
 import { useServer } from "#/lib/providers/server";
 import { type OrderResponse, OrderStatus, OrderStatusColors, OrderStatusLabels } from "#/lib/server/order";
 import { canRequestRefund, type RefundResponse } from "#/lib/server/refund";
+import { RefundRequestDialog } from "#/routes/(platform)/orders/-components/refund-request-dialog";
 
 function OrderDetailsPage() {
   const navigate = useNavigate();

@@ -105,7 +105,7 @@ function EmptyCart() {
   );
 }
 
-export const Route = createFileRoute("/cart")({
+export const Route = createFileRoute("/(public)/cart")({
   component: CartPage,
 });
 

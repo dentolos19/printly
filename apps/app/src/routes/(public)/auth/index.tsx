@@ -21,7 +21,7 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>;
 
-export const Route = createFileRoute("/auth/")({
+export const Route = createFileRoute("/(public)/auth/")({
   component: LoginPage,
 });
 

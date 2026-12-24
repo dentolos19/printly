@@ -23,6 +23,6 @@ function CheckoutCancelPage() {
   );
 }
 
-export const Route = createFileRoute("/checkout/cancel")({
+export const Route = createFileRoute("/(public)/checkout/cancel")({
   component: CheckoutCancelPage,
 });

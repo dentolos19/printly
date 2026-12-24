@@ -72,6 +72,6 @@ function CheckoutSuccessPage() {
   );
 }
 
-export const Route = createFileRoute("/checkout/success")({
+export const Route = createFileRoute("/(public)/checkout/success")({
   component: CheckoutSuccessPage,
 });

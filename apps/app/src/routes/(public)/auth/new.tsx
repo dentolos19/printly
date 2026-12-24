@@ -39,7 +39,7 @@ function PasswordRequirement({ met, text }: { met: boolean; text: string }) {
   );
 }
 
-export const Route = createFileRoute("/auth/new")({
+export const Route = createFileRoute("/(public)/auth/new")({
   component: RegistrationPage,
 });
 
