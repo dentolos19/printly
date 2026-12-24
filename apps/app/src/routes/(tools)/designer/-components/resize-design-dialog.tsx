@@ -86,7 +86,7 @@ export function ResizeDesignDialog({ open, onOpenChange, currentSize, onResize }
                       <Button
                         className={cn(
                           "h-auto justify-start py-2",
-                          selectedPreset === preset.name && "border-primary bg-primary/5",
+                          selectedPreset === preset.name && "border-ring bg-ring/5",
                         )}
                         key={preset.name}
                         onClick={() => handlePresetSelect(preset)}
@@ -111,7 +111,7 @@ export function ResizeDesignDialog({ open, onOpenChange, currentSize, onResize }
                       <Button
                         className={cn(
                           "h-auto justify-start py-2",
-                          selectedPreset === preset.name && "border-primary bg-primary/5",
+                          selectedPreset === preset.name && "border-ring bg-ring/5",
                         )}
                         key={preset.name}
                         onClick={() => handlePresetSelect(preset)}
@@ -136,7 +136,7 @@ export function ResizeDesignDialog({ open, onOpenChange, currentSize, onResize }
                       <Button
                         className={cn(
                           "h-auto justify-start py-2",
-                          selectedPreset === preset.name && "border-primary bg-primary/5",
+                          selectedPreset === preset.name && "border-ring bg-ring/5",
                         )}
                         key={preset.name}
                         onClick={() => handlePresetSelect(preset)}

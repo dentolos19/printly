@@ -25,7 +25,7 @@ export function FeaturesSection() {
       <div className="mt-10 grid gap-8 md:grid-cols-3 md:gap-12">
         {features.map((feature) => (
           <div className="flex gap-4 md:flex-col" key={feature.title}>
-            <feature.icon aria-hidden className="size-7 shrink-0" strokeWidth={1.5} />
+            <feature.icon aria-hidden className="size-7 shrink-0 text-link" strokeWidth={1.75} />
             <div className="flex flex-col gap-1.5">
               <h3 className="text-lg font-semibold">{feature.title}</h3>
               <p className="leading-relaxed text-pretty text-muted-foreground">{feature.description}</p>

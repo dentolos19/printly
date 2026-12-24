@@ -84,7 +84,7 @@ function DesignItem({
         <rect
           fill="none"
           height={designSize + 4}
-          stroke="var(--primary)"
+          stroke="var(--ring)"
           strokeDasharray="4 2"
           strokeWidth={2}
           width={designSize + 4}

@@ -144,7 +144,7 @@ const ModelPreview = forwardRef<ModelPreviewHandle, ModelPreviewProps>(function 
           </Canvas>
           {!loaded && !hasError && (
             <div className="absolute inset-0 flex items-center justify-center">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-ring border-t-transparent" />
             </div>
           )}
         </>

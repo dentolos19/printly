@@ -80,8 +80,8 @@ function ProductsPanel() {
               className={cn(
                 "group relative aspect-square w-full overflow-hidden rounded-md border transition-all outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 selectedProduct?.product.id === product.id
-                  ? "border-primary ring-2 ring-primary/20"
-                  : "bg-muted hover:border-primary",
+                  ? "border-ring ring-2 ring-ring/20"
+                  : "bg-muted hover:border-ring",
               )}
               key={product.id}
               onClick={() => handleProductClick(product)}
@@ -117,7 +117,7 @@ function ProductsPanel() {
                   "rounded-md border px-3 py-1.5 text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:py-3",
                   selectedProduct.variant?.id === variant.id
                     ? "border-primary bg-primary text-primary-foreground"
-                    : "hover:border-primary",
+                    : "hover:border-ring",
                 )}
                 key={variant.id}
                 onClick={() => handleVariantClick(variant)}
@@ -200,7 +200,7 @@ function DesignsPanel() {
     <div className="grid grid-cols-2 gap-2 p-3 max-md:grid-cols-3">
       {designs.map((design) => (
         <button
-          className="group relative aspect-square w-full overflow-hidden rounded-md border bg-muted transition-colors outline-none hover:border-primary focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="group relative aspect-square w-full overflow-hidden rounded-md border bg-muted transition-colors outline-none hover:border-ring focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           key={design.id}
           onClick={() => handleDesignClick(design)}
         >
@@ -302,7 +302,7 @@ function AssetsPanel() {
           <div className="grid grid-cols-2 gap-2 p-3 max-md:grid-cols-3">
             {assets.map((asset) => (
               <button
-                className="group relative aspect-square w-full overflow-hidden rounded-md border bg-muted transition-colors outline-none hover:border-primary focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="group relative aspect-square w-full overflow-hidden rounded-md border bg-muted transition-colors outline-none hover:border-ring focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 key={asset.id}
                 onClick={() => handleAssetClick(asset)}
               >

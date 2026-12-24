@@ -59,7 +59,7 @@ export const Route = createRootRoute({
     </html>
   ),
   component: () => (
-    <ThemeProvider attribute="class" defaultTheme="system" disableTransitionOnChange enableSystem>
+    <ThemeProvider attribute="class" defaultTheme="light" disableTransitionOnChange enableSystem>
       <AuthProvider>
         <ServerProvider>
           <CartProvider>

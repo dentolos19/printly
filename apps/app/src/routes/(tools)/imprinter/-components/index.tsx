@@ -168,7 +168,7 @@ export function ImprinterContent() {
                 <button
                   className={cn(
                     "relative aspect-square overflow-hidden rounded-md border transition-all outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                    "bg-muted hover:border-primary hover:ring-2 hover:ring-primary/20",
+                    "bg-muted hover:border-ring hover:ring-2 hover:ring-ring/20",
                   )}
                   key={product.id}
                   onClick={() => {

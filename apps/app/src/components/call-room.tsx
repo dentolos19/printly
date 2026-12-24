@@ -139,7 +139,7 @@ export default function CallRoom({ token, isCaller, callType, onLeave, callId, a
   const applyTheme = useCallback((element: HTMLDivElement | null) => {
     if (!element) return;
     provideRtkDesignSystem(element, {
-      theme: document.documentElement.classList.contains("dark") ? "darkest" : "light",
+      theme: document.documentElement.classList.contains("dark") ? "dark" : "light",
       googleFont: undefined,
       fontFamily: "Inter Variable, sans-serif",
       borderRadius: "rounded",

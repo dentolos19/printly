@@ -196,7 +196,7 @@ function AppliedDesignsSection({ open, onOpenChange }: AppliedDesignsSectionProp
             <div
               className={cn(
                 "rounded-md border p-1.5 text-sm transition-colors hover:bg-accent",
-                selectedDesignId === design.id && "border-primary bg-accent",
+                selectedDesignId === design.id && "border-ring bg-accent",
                 !design.visible && "opacity-50",
               )}
               key={design.id}

@@ -613,8 +613,8 @@ export function ImprinterScene() {
       onDrop={handleDrop}
     >
       {isDragging && (
-        <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/10">
-          <p className="text-lg font-medium text-primary">Drop the Image to Place It</p>
+        <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center rounded-lg border-2 border-dashed border-ring bg-ring/10">
+          <p className="text-lg font-medium text-link">Drop the Image to Place It</p>
         </div>
       )}
       {activeTool === "place" && (

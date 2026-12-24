@@ -149,7 +149,7 @@ function AIGeneratorPanel() {
               <button
                 className={cn(
                   "group relative aspect-square overflow-hidden rounded-lg border",
-                  "outline-none hover:ring-2 hover:ring-primary focus-visible:ring-3 focus-visible:ring-ring/50",
+                  "outline-none hover:ring-2 hover:ring-ring focus-visible:ring-3 focus-visible:ring-ring/50",
                 )}
                 key={image.id}
                 onClick={() => handleImageClick(image.url)}
@@ -434,7 +434,7 @@ function AssetsPanel() {
                   <button
                     className={cn(
                       "group relative aspect-square overflow-hidden rounded-lg border bg-muted",
-                      "outline-none hover:ring-2 hover:ring-primary focus-visible:ring-3 focus-visible:ring-ring/50",
+                      "outline-none hover:ring-2 hover:ring-ring focus-visible:ring-3 focus-visible:ring-ring/50",
                     )}
                     key={asset.id}
                     onClick={() => handleAssetClick(asset.id)}

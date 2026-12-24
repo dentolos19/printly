@@ -1,6 +1,6 @@
 # Design System
 
-Printly uses a clean, neutral storefront look that lets product imagery and customer designs carry the color.
+Printly looks bright and friendly. Its colors come from the logo: a marigold shirt with sky-blue trim, on white, with ink-blue text.
 
 ## Framework
 
@@ -15,11 +15,15 @@ Printly uses a clean, neutral storefront look that lets product imagery and cust
 
 - Styling uses Tailwind CSS 4 with tokens defined in [`apps/app/src/styles.css`](apps/app/src/styles.css). Do not add a Tailwind config file.
 - Use the semantic color utilities (`bg-background`, `text-muted-foreground`, `border-border`) instead of raw palette colors.
-- Theme switching uses `next-themes` with the `class` attribute and follows the system theme by default. The `dark` variant targets `.dark` descendants, and every page must render correctly in both themes.
+- Theme switching uses `next-themes` with the `class` attribute. Printly is light until someone picks Dark or System in the account menu. The `dark` variant targets `.dark` descendants, and every page must render correctly in both themes.
 
 ## Tokens
 
-- **Colors**: The neutral shadcn/ui palette in OKLCH, with light values on `:root` and dark values on `.dark`. Tokens cover background, foreground, card, popover, primary, secondary, muted, accent, destructive, border, input, ring, five chart colors, and sidebar colors. The light `--muted-foreground` is slightly darker than the shadcn/ui default, so small gray text keeps a 4.5:1 contrast on muted backgrounds too.
+- **Colors**: OKLCH values, with light ones on `:root` and dark ones on `.dark`. The dark theme is a mid navy, never near-black.
+  - `primary` is marigold with ink text. Use it to fill buttons, badges, and one bold panel. It is too light for text or thin lines on white.
+  - `link` is the blue for text links and accent icons, and `ring` is the sky blue for focus, selection, drop targets, and loading spinners.
+  - `secondary`, `muted`, `accent`, and `sidebar` are pale sky tints. The home page's hero and the concept notice use `secondary`.
+  - Text tokens keep a 4.5:1 contrast on every surface token, and `ring` keeps 3:1. Check both themes after changing a value.
 - **Radius**: `--radius` is `0.625rem` on `:root` and `0.375rem` on `.dark`. The `sm` to `4xl` radius scale is derived from it by fixed offsets.
 - **Fonts**: Inter Variable is the sans and heading font. Geist Variable is imported but not referenced by a token. `--font-mono` uses the device's own monospace font. `--font-serif` names Source Serif 4, which is not bundled.
 - **Shadows and Tracking**: Shadow tokens from `2xs` to `2xl` use a black shadow color with a `1px` vertical offset, and tracking tokens derive from `--tracking-normal`.

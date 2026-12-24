@@ -15,19 +15,16 @@ const benefits = [
 export function BulkOrderSection() {
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 md:py-24 lg:px-8" id="bulk">
-      {/* The panel keeps its dark colors in both themes. */}
-      <div className="dark grid gap-10 rounded-2xl bg-card p-6 text-card-foreground ring-1 ring-border sm:p-10 lg:grid-cols-2 lg:gap-16 lg:p-14">
-        <div className="flex flex-col gap-6">
+      <div className="grid gap-10 rounded-2xl bg-primary p-6 text-primary-foreground sm:p-10 lg:grid-cols-2 lg:gap-16">
+        <div className="flex flex-col gap-6 lg:py-4">
           <h2 className="text-3xl font-bold tracking-tight text-balance md:text-4xl">
             Scale Your Brand With Bulk Orders
           </h2>
-          <p className="text-lg leading-relaxed text-pretty text-muted-foreground">
-            Order for a whole team or a large event at once.
-          </p>
+          <p className="text-lg leading-relaxed text-pretty">Order for a whole team or a large event at once.</p>
           <ul className="flex flex-col gap-3">
             {benefits.map((benefit) => (
               <li className="flex items-center gap-2.5" key={benefit}>
-                <CheckIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                <CheckIcon aria-hidden className="size-4 shrink-0" />
                 {benefit}
               </li>
             ))}
@@ -35,7 +32,7 @@ export function BulkOrderSection() {
         </div>
 
         <form
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-5 rounded-xl bg-card p-5 text-card-foreground sm:p-8"
           onSubmit={(event) => {
             event.preventDefault();
             toast.info("Quote Not Sent", {
