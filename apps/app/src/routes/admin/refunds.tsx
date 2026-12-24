@@ -29,6 +29,7 @@ import {
   RefundStatusLabels,
   type RefundWithOrderResponse,
 } from "#/lib/server/refund";
+import { formatDateTime } from "#/lib/utils";
 
 const groups = {
   pending: { label: "Pending Review", statuses: [RefundStatus.Requested, RefundStatus.UnderReview] },
@@ -37,9 +38,6 @@ const groups = {
   rejected: { label: "Rejected", statuses: [RefundStatus.Rejected, RefundStatus.Failed] },
 };
 type Group = keyof typeof groups;
-
-const formatDateTime = (value: string) =>
-  new Date(value).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 
 export const Route = createFileRoute("/admin/refunds")({
   component: AdminRefundsPage,
@@ -106,7 +104,7 @@ function RefundDialog({
           </Button>
           {refund.conversationId && (
             <Button asChild size="sm" variant="outline">
-              <Link search={{ conversation: refund.conversationId }} to="/admin/support">
+              <Link search={{ conversation: refund.conversationId }} to="/admin/chat">
                 <MessageSquare data-icon="inline-start" />
                 Open Chat
               </Link>

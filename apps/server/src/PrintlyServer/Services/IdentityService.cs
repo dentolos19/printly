@@ -224,13 +224,12 @@ public class IdentityService(IConfiguration configuration, DatabaseContext conte
 
     private async Task<RefreshToken?> FindRefreshToken(string token)
     {
-        // A stored hash is not a credential. Tokens issued before hashing are stored as they are until they expire.
-        if (string.IsNullOrEmpty(token) || token.StartsWith(TokenHashPrefix, StringComparison.Ordinal))
+        if (string.IsNullOrEmpty(token))
             return null;
 
         var hash = HashToken(token);
         return await context
             .RefreshTokens!.Include(rt => rt.User)
-            .FirstOrDefaultAsync(rt => rt.Token == hash || rt.Token == token);
+            .FirstOrDefaultAsync(rt => rt.Token == hash);
     }
 }

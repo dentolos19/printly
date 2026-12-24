@@ -15,17 +15,6 @@ export type InventoryWithVariantResponse = {
   updatedAt: string;
 };
 
-export type LowStockAlertResponse = {
-  inventoryId: string;
-  variantId: string;
-  productId: string;
-  productName: string;
-  size: ProductSize;
-  color: string;
-  quantity: number;
-  reorderLevel: number;
-};
-
 export type CreateInventoryDto = {
   variantId: string;
   quantity: number;
@@ -109,26 +98,6 @@ export default function initInventoryController(fetch: ServerFetch) {
       return response.json();
     },
 
-    // Update inventory by ID
-    updateInventory: async (id: string, data: UpdateInventoryDto): Promise<InventoryWithVariantResponse> => {
-      const response = await fetch(`/inventory/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to update inventory" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to update inventory",
-        );
-      }
-
-      return response.json();
-    },
-
     // Adjust inventory
     adjustInventory: async (variantId: string, data: AdjustInventoryDto): Promise<InventoryWithVariantResponse> => {
       const response = await fetch(`/inventory/variant/${variantId}/adjust`, {
@@ -143,22 +112,6 @@ export default function initInventoryController(fetch: ServerFetch) {
           typeof error === "object" && error !== null && "message" in error
             ? (error as { message: string }).message
             : "Failed to adjust inventory",
-        );
-      }
-
-      return response.json();
-    },
-
-    // Get low stock items
-    getLowStockItems: async (): Promise<LowStockAlertResponse[]> => {
-      const response = await fetch("/inventory/low-stock", { method: "GET" });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: "Failed to fetch low stock items" }));
-        throw new Error(
-          typeof error === "object" && error !== null && "message" in error
-            ? (error as { message: string }).message
-            : "Failed to fetch low stock items",
         );
       }
 

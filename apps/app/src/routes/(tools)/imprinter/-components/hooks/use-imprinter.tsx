@@ -18,7 +18,6 @@ import type {
   PlacementMode,
   PrintArea,
   PrintAreaConfig,
-  ProductModel,
   SelectedProduct,
   Tool,
   Transform3D,
@@ -53,7 +52,6 @@ function toPrintAreaConfig(response: PrintAreaResponse): PrintAreaConfig {
 
 type ImprinterContextValue = {
   // Product state
-  productModel: ProductModel;
   productColor: string;
   appliedDesigns: AppliedDesign[];
   selectedDesignId: string | null;
@@ -85,7 +83,6 @@ type ImprinterContextValue = {
   isDirty: boolean;
 
   // Product actions
-  changeProductModel: (model: ProductModel) => void;
   changeProductColor: (color: string) => void;
   selectProduct: (product: ProductResponse, variant?: ProductVariantResponse | null) => void;
   setAvailableProducts: (products: ProductResponse[]) => void;
@@ -202,7 +199,6 @@ export function ImprinterProvider({
   onUploadPreview,
 }: ImprinterProviderProps) {
   // Product state (legacy support for hardcoded models)
-  const [productModel, setProductModel] = useState<ProductModel>("");
   const [productColor, setProductColor] = useState("#ffffff");
   const [appliedDesigns, setAppliedDesigns] = useState<AppliedDesign[]>([]);
   const [selectedDesignId, setSelectedDesignId] = useState<string | null>(null);
@@ -342,12 +338,10 @@ export function ImprinterProvider({
       productColor,
       appliedDesigns: optimizedAppliedDesigns as AppliedDesign[],
       cameraState,
-      // Legacy support
-      productModel: productModel || undefined,
     };
 
     return imprintData;
-  }, [appliedDesigns, cameraState, productColor, selectedProduct, productModel]);
+  }, [appliedDesigns, cameraState, productColor, selectedProduct]);
 
   // Wrap onSave to capture and upload preview before saving
   const onSaveWithPreview = useCallback(
@@ -398,14 +392,6 @@ export function ImprinterProvider({
   // Product actions
   // ============================================================================
 
-  const changeProductModel = useCallback(
-    (model: ProductModel) => {
-      setProductModel(model);
-      triggerAutoSave();
-    },
-    [triggerAutoSave],
-  );
-
   const changeProductColor = useCallback(
     (color: string) => {
       setProductColor(color);
@@ -417,7 +403,6 @@ export function ImprinterProvider({
   const selectProduct = useCallback(
     async (product: ProductResponse, variant?: ProductVariantResponse | null) => {
       setSelectedProduct({ product, variant: variant || null });
-      setProductModel(product.id);
 
       // Auto-select color from variant if available
       if (variant?.color) {
@@ -825,17 +810,12 @@ export function ImprinterProvider({
         const productsToSearch = products || availableProducts;
         const productId = data.productId ?? result.productId ?? undefined;
 
-        // Handle legacy productModel or new productId format
         if (productId && productsToSearch.length > 0) {
           const product = productsToSearch.find((p) => p.id === productId);
           if (product) {
             const variant = data.variantId ? product.variants.find((v) => v.id === data.variantId) || null : null;
             setSelectedProduct({ product, variant });
-            setProductModel(product.id);
           }
-        } else if (data.productModel) {
-          // Legacy support for hardcoded models
-          setProductModel(data.productModel);
         }
 
         // Restore full design data for each applied design using source-type-aware loading
@@ -1017,7 +997,6 @@ export function ImprinterProvider({
             if (product) {
               const variant = initialVariantId ? product.variants.find((v) => v.id === initialVariantId) || null : null;
               setSelectedProduct({ product, variant });
-              setProductModel(product.id);
 
               // Auto-select color from variant
               if (variant?.color) {
@@ -1040,7 +1019,6 @@ export function ImprinterProvider({
   const value = useMemo<ImprinterContextValue>(
     () => ({
       // Product state
-      productModel,
       productColor,
       appliedDesigns,
       selectedDesignId,
@@ -1072,7 +1050,6 @@ export function ImprinterProvider({
       isDirty,
 
       // Product actions
-      changeProductModel,
       changeProductColor,
       selectProduct,
       setAvailableProducts: handleSetAvailableProducts,
@@ -1120,7 +1097,6 @@ export function ImprinterProvider({
       registerHighResCaptureFunction,
     }),
     [
-      productModel,
       productColor,
       appliedDesigns,
       selectedDesignId,
@@ -1141,7 +1117,6 @@ export function ImprinterProvider({
       saveStatus,
       lastSavedAt,
       isDirty,
-      changeProductModel,
       changeProductColor,
       selectProduct,
       handleSetAvailableProducts,

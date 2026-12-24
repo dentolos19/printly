@@ -174,24 +174,10 @@ public class NotificationController(DatabaseContext context) : BaseController(co
     }
 
     /// <summary>
-    /// Archive notification (POST method).
+    /// Archive notification.
     /// </summary>
     [HttpPost("{id:guid}/archive")]
     public async Task<IActionResult> Archive(Guid id)
-    {
-        return await ArchiveInternal(id);
-    }
-
-    /// <summary>
-    /// Archive notification (PATCH method).
-    /// </summary>
-    [HttpPatch("{id:guid}/archive")]
-    public async Task<IActionResult> ArchivePatch(Guid id)
-    {
-        return await ArchiveInternal(id);
-    }
-
-    private async Task<IActionResult> ArchiveInternal(Guid id)
     {
         var userId = GetUserId();
         if (userId == null)
@@ -210,24 +196,10 @@ public class NotificationController(DatabaseContext context) : BaseController(co
     }
 
     /// <summary>
-    /// Unarchive notification (POST method).
+    /// Unarchive notification.
     /// </summary>
     [HttpPost("{id:guid}/unarchive")]
     public async Task<IActionResult> Unarchive(Guid id)
-    {
-        return await UnarchiveInternal(id);
-    }
-
-    /// <summary>
-    /// Unarchive notification (PATCH method).
-    /// </summary>
-    [HttpPatch("{id:guid}/unarchive")]
-    public async Task<IActionResult> UnarchivePatch(Guid id)
-    {
-        return await UnarchiveInternal(id);
-    }
-
-    private async Task<IActionResult> UnarchiveInternal(Guid id)
     {
         var userId = GetUserId();
         if (userId == null)
@@ -276,15 +248,6 @@ public class NotificationController(DatabaseContext context) : BaseController(co
             .ToListAsync();
 
         return Ok(notifications);
-    }
-
-    /// <summary>
-    /// Mark notification as read (PATCH method).
-    /// </summary>
-    [HttpPatch("{id:guid}/read")]
-    public async Task<IActionResult> MarkAsReadPatch(Guid id)
-    {
-        return await MarkAsRead(id);
     }
 
     /// <summary>

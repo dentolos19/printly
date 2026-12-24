@@ -1,5 +1,3 @@
-import type { ServerFetch } from "#/lib/types";
-
 // Notification types matching backend enum
 export enum NotificationType {
   ConversationCreated = 0,
@@ -41,40 +39,3 @@ export type RealTimeNotification = {
   isRead?: boolean;
   isArchived?: boolean;
 };
-
-export async function markAsRead(serverFetch: ServerFetch, id: string): Promise<void> {
-  const response = await serverFetch(`/notification/${id}/mark-read`, {
-    method: "POST",
-  });
-  if (!response.ok) {
-    throw new Error("Failed to mark notification as read");
-  }
-}
-
-export async function markAllAsRead(serverFetch: ServerFetch): Promise<{ count: number }> {
-  const response = await serverFetch("/notification/mark-all-read", {
-    method: "POST",
-  });
-  if (!response.ok) {
-    throw new Error("Failed to mark all notifications as read");
-  }
-  return response.json();
-}
-
-export async function archiveNotification(serverFetch: ServerFetch, id: string): Promise<void> {
-  const response = await serverFetch(`/notification/${id}/archive`, {
-    method: "POST",
-  });
-  if (!response.ok) {
-    throw new Error("Failed to archive notification");
-  }
-}
-
-export async function deleteNotification(serverFetch: ServerFetch, id: string): Promise<void> {
-  const response = await serverFetch(`/notification/${id}`, {
-    method: "DELETE",
-  });
-  if (!response.ok) {
-    throw new Error("Failed to delete notification");
-  }
-}

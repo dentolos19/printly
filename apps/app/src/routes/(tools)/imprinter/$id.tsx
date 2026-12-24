@@ -6,7 +6,7 @@ import { TooltipProvider } from "#/components/ui/tooltip";
 import { useServer } from "#/lib/providers/server";
 import { ImprinterContent } from "#/routes/(tools)/imprinter/-components";
 import { ImprinterProvider } from "#/routes/(tools)/imprinter/-components/hooks/use-imprinter";
-import type { AppliedDesign, CameraState, ProductModel } from "#/routes/(tools)/imprinter/-types";
+import type { AppliedDesign, CameraState } from "#/routes/(tools)/imprinter/-types";
 
 export const Route = createFileRoute("/(tools)/imprinter/$id")({
   component: Page,
@@ -76,7 +76,6 @@ function Page() {
     (
       data: { name: string; data: string; currentId: string | null; previewId?: string | null } & Partial<{
         version: string;
-        productModel: ProductModel;
         productColor: string;
         appliedDesigns: AppliedDesign[];
         cameraState: CameraState;

@@ -19,31 +19,6 @@ export enum ReactionType {
   Wow = 2,
 }
 
-export enum NotificationType {
-  ConversationCreated = 0,
-  ConversationAssigned = 1,
-  ConversationStatusChanged = 2,
-  ConversationPriorityChanged = 3,
-  NewMessage = 4,
-  ConversationClosed = 5,
-  MentionedInMessage = 6,
-  AdminJoinedConversation = 7,
-  BroadcastSent = 8,
-  RefundRequested = 9,
-  RefundApproved = 10,
-  RefundRejected = 11,
-  RefundCompleted = 12,
-  NewFollower = 20,
-  PostLiked = 21,
-  PostCommented = 22,
-  CommentReplied = 23,
-  Mentioned = 24,
-  FollowRequested = 25,
-  FollowRequestApproved = 26,
-  CommentReacted = 27,
-  PostShared = 28,
-}
-
 export enum ReportType {
   Post = 0,
   Comment = 1,

@@ -16,9 +16,7 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { useServer } from "#/lib/providers/server";
 import { type OrderResponse, OrderStatus, OrderStatusLabels, OrderStatusTransitions } from "#/lib/server/order";
 import type { RefundResponse } from "#/lib/server/refund";
-
-const formatDateTime = (value: string) =>
-  new Date(value).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+import { formatDateTime } from "#/lib/utils";
 
 function Detail({ children, label }: { children: ReactNode; label: string }) {
   return (

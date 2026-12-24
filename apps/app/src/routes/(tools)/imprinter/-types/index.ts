@@ -1,9 +1,6 @@
 import type { Design } from "#/lib/server/design";
 import type { ProductResponse, ProductVariantResponse } from "#/lib/server/product";
 
-// Product model now references a product ID (or legacy hardcoded types)
-export type ProductModel = string; // Product ID or legacy: "tshirt" | "mug" | "hoodie"
-
 // Print areas are now dynamic based on the model
 export type PrintArea = string; // Dynamic print area ID
 
@@ -75,8 +72,6 @@ export type ImprinterData = {
   productColor: string;
   appliedDesigns: AppliedDesign[];
   cameraState: CameraState;
-  // Legacy support
-  productModel?: string;
 };
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";

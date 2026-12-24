@@ -113,19 +113,6 @@ public class AuthTests(ServerFixture server)
     }
 
     [Fact]
-    public async Task RefreshTokensIssuedBeforeHashingStillWork()
-    {
-        var user = await server.SignUp();
-        await server.Save(
-            new Data.Entities.RefreshToken { Token = $"legacy-{user.Id}", UserId = user.Id, ExpiresAt = DateTime.UtcNow.AddDays(1) }
-        );
-
-        var response = await user.Client.PostAsJsonAsync("auth/refresh", new { refreshToken = $"legacy-{user.Id}" }, TestContext.Current.CancellationToken);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-
-    [Fact]
     public async Task BannedUsersLoseAccess()
     {
         var user = await server.SignUp();
