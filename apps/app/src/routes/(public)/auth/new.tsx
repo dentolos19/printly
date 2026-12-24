@@ -158,6 +158,27 @@ function RegistrationPage() {
                 "Sign Up"
               )}
             </Button>
+            <p className={"text-center text-xs text-muted-foreground"}>
+              By signing up, you agree to the{" "}
+              <a
+                className="font-medium underline underline-offset-4 hover:text-foreground"
+                href="https://dennise.me/terms"
+                rel="noopener"
+                target="_blank"
+              >
+                Terms of Service
+              </a>{" "}
+              and{" "}
+              <a
+                className="font-medium underline underline-offset-4 hover:text-foreground"
+                href="https://dennise.me/privacy"
+                rel="noopener"
+                target="_blank"
+              >
+                Privacy Policy
+              </a>
+              .
+            </p>
             <p className={"text-center text-sm text-muted-foreground"}>
               Already have an account?{" "}
               <Link className={"font-medium underline underline-offset-4 hover:text-foreground"} to="/auth">
