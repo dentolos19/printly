@@ -17,10 +17,10 @@ export function ContactSection() {
         </p>
         <a
           className="flex w-fit items-center gap-2 py-1 font-medium underline-offset-4 hover:underline"
-          href="mailto:apps@dennise.me"
+          href="mailto:dennise@dennise.me"
         >
           <MailIcon aria-hidden className="size-4" />
-          apps@dennise.me
+          dennise@dennise.me
         </a>
       </div>
       <div className="flex flex-wrap gap-3">
