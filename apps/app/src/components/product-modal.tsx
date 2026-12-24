@@ -14,6 +14,7 @@ import {
 } from "#/components/ui/dialog";
 import { Field, FieldGroup, FieldTitle } from "#/components/ui/field";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
+import { getSwatch } from "#/lib/color";
 import { useCart } from "#/lib/providers/cart";
 import {
   type ProductResponse,
@@ -21,6 +22,9 @@ import {
   ProductSizeLabels,
   type ProductVariantResponse,
 } from "#/lib/server/product";
+import { cn } from "#/lib/utils";
+
+const soldOut = "text-muted-foreground line-through decoration-muted-foreground/60";
 
 type ProductModalProps = {
   product: ProductResponse | null;
@@ -30,9 +34,9 @@ type ProductModalProps = {
 
 export function ProductModal({ product, open, onOpenChange }: ProductModalProps) {
   const { addItem } = useCart();
-  const [selectedSize, setSelectedSize] = useState<ProductSize | null>(null);
-  const [selectedColor, setSelectedColor] = useState<string | null>(null);
-  const [quantity, setQuantity] = useState(1);
+  const [chosenSize, setSelectedSize] = useState<ProductSize | null>(null);
+  const [chosenColor, setSelectedColor] = useState<string | null>(null);
+  const [chosenQuantity, setQuantity] = useState(1);
 
   // Get unique available sizes and colors from variants
   const availableSizes = useMemo(() => {
@@ -46,6 +50,17 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
     const colors = new Set(product.variants.map((v) => v.color));
     return Array.from(colors).sort();
   }, [product]);
+
+  // A product that comes in only one size or color leaves nothing to choose
+  const selectedSize = chosenSize ?? (availableSizes.length === 1 ? availableSizes[0] : null);
+  const selectedColor = chosenColor ?? (availableColors.length === 1 ? availableColors[0] : null);
+
+  /** Whether the size and color can be bought together. An open choice matches anything. */
+  const isAvailable = (size: ProductSize | null, color: string | null) =>
+    product?.variants.some(
+      (v) =>
+        (size === null || v.size === size) && (color === null || v.color === color) && (v.inventory?.quantity ?? 0) > 0,
+    ) ?? false;
 
   // Get the selected variant
   const selectedVariant = useMemo<ProductVariantResponse | null>(() => {
@@ -77,6 +92,9 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
   // Check stock availability
   const stock = selectedVariant?.inventory?.quantity ?? 0;
   const isInStock = stock > 0;
+  // Another size or color can have less stock than the quantity picked for the last one
+  const quantity = Math.max(1, Math.min(chosenQuantity, stock));
+  const missing = selectedSize === null ? "Size" : selectedColor === null ? "Color" : null;
 
   // Reset selections when product changes
   const handleOpenChange = (newOpen: boolean) => {
@@ -96,13 +114,13 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
 
   const incrementQuantity = () => {
     if (quantity < stock) {
-      setQuantity((q) => q + 1);
+      setQuantity(quantity + 1);
     }
   };
 
   const decrementQuantity = () => {
     if (quantity > 1) {
-      setQuantity((q) => q - 1);
+      setQuantity(quantity - 1);
     }
   };
 
@@ -113,9 +131,7 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{product.name}</DialogTitle>
-          <DialogDescription>
-            Choose a size and color, then add it to your cart or put your own print on it.
-          </DialogDescription>
+          <DialogDescription>Buy it as it is, or put your own print on it.</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-5">
@@ -128,7 +144,7 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
                   ? isInStock
                     ? `${stock} in stock`
                     : "Out of stock"
-                  : "Choose a size and color to see what is in stock."}
+                  : missing && "Choose a size and color to see what is in stock."}
               </p>
             </div>
           </div>
@@ -146,8 +162,13 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
                 variant="outline"
               >
                 {availableSizes.map((size) => (
-                  <ToggleGroupItem className="px-4" key={size} value={String(size)}>
+                  <ToggleGroupItem
+                    className={cn("px-4", !isAvailable(size, selectedColor) && soldOut)}
+                    key={size}
+                    value={String(size)}
+                  >
                     {ProductSizeLabels[size]}
+                    {!isAvailable(size, selectedColor) && <span className="sr-only">, sold out</span>}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
@@ -165,8 +186,18 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
                 variant="outline"
               >
                 {availableColors.map((color) => (
-                  <ToggleGroupItem className="px-4" key={color} value={color}>
+                  <ToggleGroupItem
+                    className={cn("gap-2 px-3", !isAvailable(selectedSize, color) && soldOut)}
+                    key={color}
+                    value={color}
+                  >
+                    <span
+                      aria-hidden
+                      className="size-4 rounded-full border border-foreground/20 bg-muted"
+                      style={{ backgroundColor: getSwatch(color) }}
+                    />
                     {color}
+                    {!isAvailable(selectedSize, color) && <span className="sr-only">, sold out</span>}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
@@ -234,8 +265,8 @@ export function ProductModal({ product, open, onOpenChange }: ProductModalProps)
             Create Imprint
           </Button>
           <Button disabled={!selectedVariant || !isInStock} onClick={handleAddToCart}>
-            <ShoppingCart data-icon="inline-start" />
-            Add to Cart
+            {!missing && <ShoppingCart data-icon="inline-start" />}
+            {missing ? `Choose a ${missing}` : selectedVariant && !isInStock ? "Out of Stock" : "Add to Cart"}
           </Button>
         </DialogFooter>
       </DialogContent>
