@@ -13,6 +13,7 @@ import {
 } from "fabric";
 import type { ReactNode } from "react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { useAutoSave } from "#/hooks/use-auto-save";
 import { useServer } from "#/lib/providers/server";
@@ -59,6 +60,8 @@ function useDesignerState(initialDesign: Design | null) {
   const [clipboard, setClipboard] = useState<FabricObject[]>([]);
   const [history, setHistory] = useState<{ entries: string[]; index: number }>({ entries: [], index: -1 });
   const isRestoringRef = useRef(false);
+  // Saving before the design is on the canvas would replace it with an empty one
+  const [isOpened, setIsOpened] = useState(!initialDesign);
   const [generatedImages, setGeneratedImages] = useState<GeneratedImageData[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
 
@@ -82,7 +85,7 @@ function useDesignerState(initialDesign: Design | null) {
     initialId: initialDesign?.id ?? null,
     name: designName,
     serialize: () => {
-      if (!canvas) return null;
+      if (!canvas || !isOpened) return null;
 
       clearTimeout(coverTimeoutRef.current);
       const wait = lastCoverTimeRef.current + COVER_INTERVAL_MS - Date.now();
@@ -495,12 +498,16 @@ function useDesignerState(initialDesign: Design | null) {
           canvas.setDimensions(canvasSize);
         }
         await restoreCanvas(canvas, { background: backgroundColor || "#ffffff", objects: objects || [] });
+        setIsOpened(true);
       }
       // The first undo returns to how the design opened
       recordHistory();
     }
 
-    open(canvas).catch((error) => console.error("Failed to open the design:", error));
+    open(canvas).catch((error) => {
+      console.error("Failed to open the design:", error);
+      toast.error("Failed to open the design. Reload the page to try again.");
+    });
   }, [canvas, initialDesign, recordHistory]);
 
   return {

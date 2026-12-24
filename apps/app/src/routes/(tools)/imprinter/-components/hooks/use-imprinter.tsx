@@ -63,6 +63,8 @@ function useImprinterState({ initialDesignId, initialImprint, initialProductId, 
   const [leftPanelView, setLeftPanelView] = useState<LeftPanelView>(initialDesignId ? "products" : "designs");
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
   const [imprintName, setImprintName] = useState(initialImprint?.name ?? "Untitled Imprint");
+  // Saving before the imprint is restored would replace it with an empty one
+  const [isOpened, setIsOpened] = useState(!initialImprint);
   /** Changes when the camera should frame the product again. */
   const [framing, setFraming] = useState(0);
 
@@ -101,6 +103,8 @@ function useImprinterState({ initialDesignId, initialImprint, initialProductId, 
     initialId: initialImprint?.id ?? null,
     name: imprintName,
     serialize: () => {
+      if (!isOpened) return null;
+
       const data: ImprinterData = {
         version: IMPRINTER_DATA_VERSION,
         productId: product?.id ?? null,
@@ -295,6 +299,7 @@ function useImprinterState({ initialDesignId, initialImprint, initialProductId, 
         (data.appliedDesigns ?? []).map((saved) => restorePrint(saved, api.design.getDesign)),
       );
       setAppliedDesigns(prints.filter((print) => print !== null));
+      setIsOpened(true);
     },
     [api.design],
   );
@@ -317,7 +322,10 @@ function useImprinterState({ initialDesignId, initialImprint, initialProductId, 
       if (variant) setProductColor(toColorCode(variant.color));
     }
 
-    open().catch((error) => console.error("Failed to open the imprinter:", error));
+    open().catch((error) => {
+      console.error("Failed to open the imprinter:", error);
+      toast.error("Failed to open the imprinter. Reload the page to try again.");
+    });
   }, [api.product, initialImprint, initialProductId, initialVariantId, restoreImprint]);
 
   return {
