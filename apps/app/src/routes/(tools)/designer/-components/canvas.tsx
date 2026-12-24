@@ -37,6 +37,8 @@ export function DesignerCanvas() {
       backgroundColor: "#ffffff",
       selection: true,
       preserveObjectStacking: true,
+      // Lets a right-click reach the context menu around the canvas
+      stopContextMenu: false,
     });
 
     fabricRef.current = canvas;
@@ -45,6 +47,13 @@ export function DesignerCanvas() {
     canvas.on("selection:created", ({ selected }) => setSelectedObjects(selected));
     canvas.on("selection:updated", ({ selected }) => setSelectedObjects(selected));
     canvas.on("selection:cleared", () => setSelectedObjects([]));
+    canvas.on("contextmenu", ({ target }) => {
+      // Fabric selects with the left button only, and the menu acts on the selection
+      if (!target?.selectable || target === canvas.getActiveObject()) return;
+
+      canvas.setActiveObject(target);
+      canvas.requestRenderAll();
+    });
     canvas.on("object:modified", () => callbacksRef.current.saveHistory());
     canvas.on("path:created", () => callbacksRef.current.saveHistory());
     canvas.on("object:added", () => callbacksRef.current.updateLayers());
