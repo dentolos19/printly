@@ -43,7 +43,7 @@ public class AssetController(
             return Unauthorized();
 
         var assets = await Context
-            .Assets.Where(a => a.UserId == userId && !a.IsDeleted && a.Category != AssetCategory.Cover)
+            .Assets.Where(a => a.UserId == userId && !a.IsDeleted && a.Category != AssetCategory.Cover && a.Category != AssetCategory.Preview)
             .OrderByDescending(a => a.CreatedAt)
             .Select(a => new AssetResponse(
                 a.Id,
@@ -106,7 +106,7 @@ public class AssetController(
             return BadRequest("No file uploaded.");
 
         // Other categories mark files that the server stores for conversations and covers
-        if (category is not (AssetCategory.Cover or AssetCategory.Avatar))
+        if (category is not (AssetCategory.Cover or AssetCategory.Preview or AssetCategory.Avatar))
             category = AssetCategory.User;
 
         // Upload file to storage and create database record
@@ -119,8 +119,9 @@ public class AssetController(
         asset.CreatedAt = DateTime.UtcNow;
         asset.UpdatedAt = DateTime.UtcNow;
 
-        // Check uploaded images for copyrighted material
-        if (asset.Type.StartsWith("image/", StringComparison.Ordinal))
+        // Check uploaded images for copyrighted material. Saving an imprint uploads a preview every time, and each check
+        // is a paid request, so previews skip it.
+        if (category != AssetCategory.Preview && asset.Type.StartsWith("image/", StringComparison.Ordinal))
         {
             try
             {

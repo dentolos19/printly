@@ -1,17 +1,31 @@
 import { Decal, Environment, OrbitControls, PerspectiveCamera, useGLTF, useTexture } from "@react-three/drei";
-import { Canvas, createPortal, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, createPortal, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import type { ComponentRef, DragEvent, ErrorInfo, ReactNode } from "react";
 import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import * as THREE from "three";
 
 import { getAssetUrl } from "#/lib/server/asset";
 
 import type { AppliedDesign, PrintAreaConfig } from "../-types";
 import { getFramingDistance } from "../-utils/camera";
+import { findPlacement } from "../-utils/placement";
 import { getCoverUrl } from "../-utils/print";
 import { type Capture, useImprinter } from "./hooks/use-imprinter";
 
 const MODEL_NAME = "imprinter-model";
+/** How far, in pixels, the pointer may move between pressing and releasing for it to still be a click. */
+const CLICK_TOLERANCE = 4;
+
+/** Prints are children of the mesh they are on, so looking for the product's surface has to skip them. */
+const isPrint = (object: THREE.Object3D) => object.userData.isPrint === true;
+
+/** A mesh's own box, without the prints on it. */
+function getMeshBox(mesh: THREE.Mesh) {
+  mesh.updateWorldMatrix(true, false);
+  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+  return new THREE.Box3().copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
+}
 
 function calculateDecalTransform(
   targetMesh: THREE.Mesh,
@@ -20,7 +34,7 @@ function calculateDecalTransform(
 ): { position: THREE.Vector3; orientation: THREE.Euler } {
   const raycaster = new THREE.Raycaster();
 
-  const box = new THREE.Box3().setFromObject(targetMesh);
+  const box = getMeshBox(targetMesh);
   const meshCenter = box.getCenter(new THREE.Vector3());
   const meshSize = box.getSize(new THREE.Vector3());
   const maxDimension = Math.max(meshSize.x, meshSize.y, meshSize.z);
@@ -35,7 +49,7 @@ function calculateDecalTransform(
 
   raycaster.set(rayOrigin, rayDirection.clone().negate());
 
-  const intersects = raycaster.intersectObject(targetMesh, true);
+  const intersects = raycaster.intersectObjects(getMeshParts(targetMesh), false);
 
   if (intersects.length > 0) {
     const intersection = intersects[0];
@@ -204,7 +218,13 @@ function DecalMesh({
   }, [design.transform.scale, targetMesh]);
 
   return (
-    <Decal position={position} renderOrder={order} rotation={finalOrientation} scale={scale}>
+    <Decal
+      position={position}
+      renderOrder={order}
+      rotation={finalOrientation}
+      scale={scale}
+      userData={{ isPrint: true }}
+    >
       <meshStandardMaterial
         depthTest={true}
         depthWrite={false}
@@ -279,7 +299,16 @@ function LoadingModel() {
 }
 
 function CanvasModel() {
-  const { productColor, appliedDesigns, selectedProduct, availablePrintAreas } = useImprinter();
+  const {
+    productColor,
+    appliedDesigns,
+    selectedProduct,
+    availablePrintAreas,
+    moveDesignTo,
+    placementMode,
+    selectedDesignId,
+    setActivePrintArea,
+  } = useImprinter();
   const { gl } = useThree();
   const modelRef = useRef<THREE.Group>(null);
   const [meshes, setMeshes] = useState<MeshMap>({ body: null, leftSleeve: null, rightSleeve: null });
@@ -368,26 +397,23 @@ function CanvasModel() {
   // Helper function to get the appropriate mesh for a print area
   const getMeshForPrintArea = useCallback(
     (printArea: string): THREE.Mesh | null => {
-      // First, try to find mesh by name from print area config
       const config = printAreaConfigMap.get(printArea);
-      if (config?.meshName && modelRef.current) {
-        let foundMesh: THREE.Mesh | null = null;
-        modelRef.current.traverse((child) => {
-          if (child instanceof THREE.Mesh && child.name === config.meshName) {
-            foundMesh = child;
-          }
-        });
-        if (foundMesh) return foundMesh;
-      }
+      const model = modelRef.current;
+      const named = config?.meshName && model?.getObjectByName(config.meshName);
+      if (named instanceof THREE.Mesh) return named;
 
-      // Loaders rename some meshes, so fall back to the surface that faces the print area
-      if (config?.rayDirection && modelRef.current && meshes.body) {
-        const box = new THREE.Box3().setFromObject(modelRef.current);
+      // A name can belong to a group of meshes, and loaders rename some of them, so look for the surface that faces the
+      // print area: within the group, or anywhere on the product
+      const target = named || model;
+      if (config?.rayDirection && target && meshes.body) {
+        const box = new THREE.Box3().setFromObject(target);
         const direction = new THREE.Vector3(...config.rayDirection).normalize();
         const origin = box
           .getCenter(new THREE.Vector3())
           .addScaledVector(direction, box.getSize(new THREE.Vector3()).length());
-        const hit = new THREE.Raycaster(origin, direction.negate()).intersectObject(modelRef.current, true)[0];
+        const hit = new THREE.Raycaster(origin, direction.negate())
+          .intersectObject(target, true)
+          .find(({ object }) => !isPrint(object));
         if (hit?.object instanceof THREE.Mesh) return hit.object;
       }
 
@@ -415,8 +441,32 @@ function CanvasModel() {
     return grouped;
   }, [visibleDesigns, getMeshForPrintArea]);
 
+  /** In free placement, a click moves the selected layer to that point of the product. */
+  function handleClick(event: ThreeEvent<MouseEvent>) {
+    if (placementMode !== "free" || event.delta > CLICK_TOLERANCE) return;
+    event.stopPropagation();
+
+    const design = appliedDesigns.find(({ id }) => id === selectedDesignId);
+    if (!design) return toast.info("Select a layer first, then click where it should go.");
+    if (design.locked) return toast.info("This layer is locked. Unlock it to move it.");
+
+    const hit = event.intersections.find(({ object }) => !isPrint(object));
+    if (!hit?.face) return;
+    const surfaces = availablePrintAreas.flatMap(({ id, rayDirection }) => {
+      const mesh = getMeshForPrintArea(id);
+      if (!mesh || !getMeshParts(mesh).includes(hit.object as THREE.Mesh)) return [];
+      return [{ id, rayDirection, center: getMeshBox(mesh).getCenter(new THREE.Vector3()) }];
+    });
+    const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    const placement = findPlacement(hit.point, normal, surfaces);
+    if (!placement) return toast.info("This part of the product has no print area.");
+
+    moveDesignTo(design.id, placement.printArea, placement.position);
+    setActivePrintArea(placement.printArea);
+  }
+
   return (
-    <group name={meshes.body ? MODEL_NAME : ""} ref={modelRef}>
+    <group name={meshes.body ? MODEL_NAME : ""} onClick={handleClick} ref={modelRef}>
       {modelUrl && (
         <Suspense fallback={<LoadingModel />}>
           <DynamicModel color={productColor} onLoad={handleLoad} url={modelUrl} />

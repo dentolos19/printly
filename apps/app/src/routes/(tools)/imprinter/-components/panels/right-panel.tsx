@@ -134,7 +134,7 @@ function PrintAreaSection() {
             <p className="text-xs text-muted-foreground">
               {placementMode === "zone"
                 ? "Designs stay inside the active print area."
-                : "Click the product to place a design."}
+                : "Click the product to move the selected layer there."}
             </p>
           </div>
         </div>

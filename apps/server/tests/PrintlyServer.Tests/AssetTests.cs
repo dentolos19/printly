@@ -82,6 +82,20 @@ public class AssetTests(ServerFixture server)
     }
 
     [Fact]
+    public async Task ImprintPreviewsSkipThePaidCheckAndStayOutOfTheLibrary()
+    {
+        var user = await server.SignUp();
+
+        var before = server.Model.Requests;
+        await Upload(user.Client, Png, "imprint-preview.png", "image/png", AssetCategory.Preview);
+        Assert.Equal(before, server.Model.Requests);
+        Assert.Equal("[]", await user.Client.GetStringAsync("asset", TestContext.Current.CancellationToken));
+
+        await Upload(user.Client, Png, "a.png", "image/png", AssetCategory.Cover);
+        Assert.Equal(before + 1, server.Model.Requests);
+    }
+
+    [Fact]
     public async Task UsersCannotReadOrChangeEachOthersDesigns()
     {
         var owner = await server.SignUp();

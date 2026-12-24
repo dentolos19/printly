@@ -5,6 +5,9 @@ public static class AssetCategory
     public const string User = "user";
     public const string Generated = "generated";
     public const string Cover = "cover";
+
+    /// <summary>A picture the app takes of an imprint. It only shows images that were checked when they were uploaded.</summary>
+    public const string Preview = "preview";
     public const string Avatar = "avatar";
 }
 

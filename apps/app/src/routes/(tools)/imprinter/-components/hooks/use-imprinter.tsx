@@ -132,7 +132,7 @@ function useImprinterState({ initialDesignId, initialImprint, initialProductId, 
       const picture = await captureRef.current?.();
       if (!picture) return undefined;
       const file = new File([picture], `imprint-preview-${Date.now()}.png`, { type: "image/png" });
-      return (await api.asset.uploadAsset(file, "Imprint preview", "cover")).id;
+      return (await api.asset.uploadAsset(file, "Imprint preview", "preview")).id;
     } catch (error) {
       console.error("Failed to save the preview:", error);
       return undefined;
@@ -210,6 +210,10 @@ function useImprinterState({ initialDesignId, initialImprint, initialProductId, 
 
   const updateDesignPrintArea = (id: string, printArea: string) =>
     updateDesign(id, ({ transform }) => ({ printArea, transform: { ...transform, position: [0, 0, 0] } }));
+
+  /** Moves a layer to a point on the product, given as an offset from the middle of its print area. */
+  const moveDesignTo = (id: string, printArea: string, position: Transform3D["position"]) =>
+    updateDesign(id, ({ transform }) => ({ printArea, transform: { ...transform, position } }));
 
   const renameDesign = (id: string, name: string) => updateDesign(id, () => ({ name }));
 
@@ -354,6 +358,7 @@ function useImprinterState({ initialDesignId, initialImprint, initialProductId, 
     duplicateDesign,
     exportRender,
     moveDesign,
+    moveDesignTo,
     placeFile,
     placeOnProduct,
     redo,
