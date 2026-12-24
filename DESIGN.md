@@ -1,6 +1,6 @@
 # Design System
 
-Printly looks bright and friendly. Its colors come from the logo: a marigold shirt with sky-blue trim, on white, with ink-blue text.
+Printly looks bright and friendly. Its colors come from the logo: a white shirt on marigold, printed with circles of cyan, magenta, and yellow ink. Pages are white with ink-blue text.
 
 ## Framework
 
