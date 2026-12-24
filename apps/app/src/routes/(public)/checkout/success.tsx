@@ -6,6 +6,7 @@ import { StatusPage } from "#/components/status-page";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import { PaymentStatus } from "#/lib/server/payment";
 
 function CheckoutSuccessPage() {
@@ -74,4 +75,5 @@ function CheckoutSuccessPage() {
 
 export const Route = createFileRoute("/(public)/checkout/success")({
   component: CheckoutSuccessPage,
+  head: () => pageHead("Payment Complete"),
 });

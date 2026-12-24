@@ -15,6 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/com
 import { Skeleton } from "#/components/ui/skeleton";
 import { Spinner } from "#/components/ui/spinner";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import { type OrderResponse, OrderStatus, OrderStatusColors, OrderStatusLabels } from "#/lib/server/order";
 import { canRequestRefund, type RefundResponse } from "#/lib/server/refund";
 import { RefundRequestDialog } from "#/routes/(platform)/orders/-components/refund-request-dialog";
@@ -231,4 +232,5 @@ function OrderDetailsPage() {
 
 export const Route = createFileRoute("/(platform)/orders/$id")({
   component: OrderDetailsPage,
+  head: () => pageHead("Order"),
 });

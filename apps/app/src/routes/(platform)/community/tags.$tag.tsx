@@ -6,6 +6,7 @@ import { Page, PageHeader } from "#/components/page";
 import { Pagination } from "#/components/pagination";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import { type PostSummaryResponse, type ReactionType } from "#/lib/server/community";
 import { PostDetailDialog } from "#/routes/(platform)/community/-components/post-detail-dialog";
 import { PostGrid } from "#/routes/(platform)/community/-components/post-grid";
@@ -111,4 +112,5 @@ function TagPage() {
 
 export const Route = createFileRoute("/(platform)/community/tags/$tag")({
   component: TagPage,
+  head: ({ params }) => pageHead(`#${params.tag}`),
 });

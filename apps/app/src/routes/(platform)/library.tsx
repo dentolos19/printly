@@ -39,6 +39,7 @@ import { Spinner } from "#/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { Textarea } from "#/components/ui/textarea";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import type { Asset } from "#/lib/server/asset";
 import type { Design } from "#/lib/server/design";
 import type { Imprint } from "#/lib/server/imprint";
@@ -767,4 +768,5 @@ function LibraryEmpty({
 
 export const Route = createFileRoute("/(platform)/library")({
   component: LibraryPage,
+  head: () => pageHead("My Library"),
 });

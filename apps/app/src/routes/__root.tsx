@@ -7,11 +7,13 @@ import { Toaster } from "#/components/ui/sonner";
 import AuthProvider from "#/lib/providers/auth";
 import CartProvider from "#/lib/providers/cart";
 import ServerProvider from "#/lib/providers/server";
+import { siteLinks, siteMeta } from "#/lib/seo";
 
 import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({
-  ssr: false,
+  // The server only answers with the head of a page: components need the visitor's browser storage to render.
+  ssr: "data-only",
   head: () => ({
     meta: [
       {
@@ -21,25 +23,10 @@ export const Route = createRootRoute({
         name: "viewport",
         content: "width=device-width, initial-scale=1",
       },
-      {
-        title: "Printly",
-      },
-      {
-        name: "description",
-        content: "Design custom apparel, preview it in 3D, and order it from Printly.",
-      },
+      ...siteMeta,
     ],
     links: [
-      {
-        rel: "icon",
-        type: "image/png",
-        sizes: "64x64",
-        href: "/favicon.png",
-      },
-      {
-        rel: "apple-touch-icon",
-        href: "/icon.png",
-      },
+      ...siteLinks,
       {
         rel: "stylesheet",
         href: appCss,

@@ -34,6 +34,7 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { Spinner } from "#/components/ui/spinner";
 import { formatCurrency } from "#/lib/currency";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import type { AiSalesAnalysisResponse } from "#/lib/server/analysis";
 import type { AdminOrderStatsResponse, MonthlyRevenueData, OrderStatusData } from "#/lib/server/order";
 import { cn } from "#/lib/utils";
@@ -170,6 +171,7 @@ function StatusDistribution({ data, loading }: { data: OrderStatusData[]; loadin
 
 export const Route = createFileRoute("/admin/")({
   component: AdminDashboardPage,
+  head: () => pageHead("Admin"),
 });
 
 function AdminDashboardPage() {

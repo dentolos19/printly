@@ -31,6 +31,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Switch } from "#/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import type { ProductResponse } from "#/lib/server/product";
 
 type SortField = "name" | "basePrice" | "variants" | "stock" | "createdAt";
@@ -40,6 +41,7 @@ const getTotalStock = (product: ProductResponse) =>
 
 export const Route = createFileRoute("/admin/products/")({
   component: ProductsPage,
+  head: () => pageHead("Products"),
 });
 
 function ProductsPage() {

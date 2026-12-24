@@ -13,6 +13,7 @@ import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import { Skeleton } from "#/components/ui/skeleton";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import { type OrderResponse, OrderStatus, OrderStatusLabels, OrderStatusTransitions } from "#/lib/server/order";
 import type { RefundResponse } from "#/lib/server/refund";
 import { formatDateTime } from "#/lib/utils";
@@ -29,6 +30,7 @@ function Detail({ children, label }: { children: ReactNode; label: string }) {
 
 export const Route = createFileRoute("/admin/orders/$id")({
   component: AdminOrderDetailsPage,
+  head: () => pageHead("Manage Order"),
 });
 
 function AdminOrderDetailsPage() {

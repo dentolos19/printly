@@ -20,6 +20,7 @@ import { Input } from "#/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import type { InventoryWithVariantResponse, TotalStockResponse } from "#/lib/server/inventory";
 import { ProductSizeLabels } from "#/lib/server/product";
 import { getStockLevel, StockBadge } from "#/routes/admin/-components/stock-badge";
@@ -35,6 +36,7 @@ export const Route = createFileRoute("/admin/inventory")({
     filter: search.filter === "low-stock" || search.filter === "out-of-stock" ? search.filter : undefined,
   }),
   component: InventoryPage,
+  head: () => pageHead("Inventory"),
 });
 
 function InventoryPage() {

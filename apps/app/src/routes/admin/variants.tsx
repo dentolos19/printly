@@ -20,6 +20,7 @@ import {
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import { type ProductResponse, ProductSizeLabels } from "#/lib/server/product";
 import type { ProductVariantWithProductResponse } from "#/lib/server/variant";
 import { ImageDialog } from "#/routes/admin/-components/image-dialog";
@@ -30,6 +31,7 @@ type SortField = "productName" | "size" | "color" | "stock";
 
 export const Route = createFileRoute("/admin/variants")({
   component: VariantsPage,
+  head: () => pageHead("Variants"),
 });
 
 function VariantsPage() {

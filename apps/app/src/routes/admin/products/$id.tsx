@@ -22,6 +22,7 @@ import {
 import { Skeleton } from "#/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import type { PrintAreaResponse } from "#/lib/server/print-area";
 import { type ProductResponse, ProductSizeLabels, type ProductVariantResponse } from "#/lib/server/product";
 import { ImageDialog } from "#/routes/admin/-components/image-dialog";
@@ -33,6 +34,7 @@ import { VariantDialog } from "#/routes/admin/-components/variant-dialog";
 
 export const Route = createFileRoute("/admin/products/$id")({
   component: ProductDetailPage,
+  head: () => pageHead("Manage Product"),
 });
 
 type DialogName =

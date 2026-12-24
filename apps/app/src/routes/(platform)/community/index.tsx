@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
 import { textSearch } from "#/lib/search";
+import { pageHead } from "#/lib/seo";
 import {
   type BookmarkedPostResponse,
   type CommunityStatsResponse,
@@ -373,4 +374,5 @@ function CommunityPage() {
 export const Route = createFileRoute("/(platform)/community/")({
   validateSearch: textSearch("post"),
   component: CommunityPage,
+  head: () => pageHead("Community"),
 });

@@ -25,6 +25,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Skeleton } from "#/components/ui/skeleton";
 import { formatCurrency } from "#/lib/currency";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import type { Design } from "#/lib/server/design";
 import type { OrderSummaryResponse, UserOrderStatsResponse } from "#/lib/server/order";
 import { describeOrder, OrderStatusColors, OrderStatusLabels } from "#/lib/server/order";
@@ -344,4 +345,5 @@ function RowsSkeleton({ count, hasImage = false }: { count: number; hasImage?: b
 
 export const Route = createFileRoute("/(platform)/dashboard")({
   component: DashboardPage,
+  head: () => pageHead("Dashboard"),
 });

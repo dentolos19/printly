@@ -12,6 +12,7 @@ import { Input } from "#/components/ui/input";
 import { Spinner } from "#/components/ui/spinner";
 import { startGoogleSignIn } from "#/lib/google";
 import { useAuth } from "#/lib/providers/auth";
+import { pageHead } from "#/lib/seo";
 import { API_URL } from "#/lib/server/request";
 
 const loginSchema = z.object({
@@ -23,6 +24,7 @@ type LoginForm = z.infer<typeof loginSchema>;
 
 export const Route = createFileRoute("/(public)/auth/")({
   component: LoginPage,
+  head: () => pageHead("Sign In"),
 });
 
 function LoginPage() {

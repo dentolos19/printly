@@ -7,11 +7,13 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { useChat } from "#/hooks/use-chat";
 import { useServer } from "#/lib/providers/server";
 import { textSearch } from "#/lib/search";
+import { pageHead } from "#/lib/seo";
 import type { ConversationPriority, ConversationStatus } from "#/lib/server/conversation";
 
 export const Route = createFileRoute("/admin/chat")({
   validateSearch: textSearch("conversation"),
   component: AdminChatPage,
+  head: () => pageHead("Support Inbox"),
 });
 
 function AdminChatPage() {

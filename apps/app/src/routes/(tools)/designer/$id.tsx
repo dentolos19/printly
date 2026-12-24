@@ -5,6 +5,7 @@ import { Spinner } from "#/components/ui/spinner";
 import { TooltipProvider } from "#/components/ui/tooltip";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { useServer } from "#/lib/providers/server";
+import { pageHead, publicHead } from "#/lib/seo";
 import type { Design } from "#/lib/server/design";
 
 import { DesignerCanvas } from "./-components/canvas";
@@ -18,6 +19,14 @@ import { ToolbarHeader } from "./-components/toolbar-header";
 
 export const Route = createFileRoute("/(tools)/designer/$id")({
   component: Page,
+  head: ({ params }) =>
+    params.id === "new"
+      ? publicHead(
+          "/designer/new",
+          "Designer",
+          "Draw your own artwork with shapes, text, and images, ready to print on a product.",
+        )
+      : pageHead("Designer"),
 });
 
 function Page() {

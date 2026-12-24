@@ -14,6 +14,7 @@ import { Spinner } from "#/components/ui/spinner";
 import { useAuth } from "#/lib/providers/auth";
 import { type CartItem, useCart } from "#/lib/providers/cart";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import { ProductSizeLabels } from "#/lib/server/product";
 
 function CartItemRow({
@@ -107,6 +108,7 @@ function EmptyCart() {
 
 export const Route = createFileRoute("/(public)/cart")({
   component: CartPage,
+  head: () => pageHead("Shopping Cart"),
 });
 
 function CartPage() {

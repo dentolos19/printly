@@ -20,11 +20,13 @@ import { Textarea } from "#/components/ui/textarea";
 import { useChat } from "#/hooks/use-chat";
 import { useServer } from "#/lib/providers/server";
 import { textSearch } from "#/lib/search";
+import { pageHead } from "#/lib/seo";
 import type { ConversationSummary } from "#/lib/server/conversation";
 
 export const Route = createFileRoute("/(platform)/chat")({
   validateSearch: textSearch("conversation"),
   component: ChatPage,
+  head: () => pageHead("Support Chat"),
 });
 
 function ChatPage() {

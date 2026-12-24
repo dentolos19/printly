@@ -12,10 +12,12 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { useLiveNotifications } from "#/hooks/use-live-notifications";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import type { Notification } from "#/lib/server/notification";
 
 export const Route = createFileRoute("/(platform)/notifications")({
   component: NotificationsPage,
+  head: () => pageHead("Notifications"),
 });
 
 function NotificationsPage() {

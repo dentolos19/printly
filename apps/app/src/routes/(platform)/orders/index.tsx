@@ -32,6 +32,7 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { Spinner } from "#/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import {
   describeOrder,
   type OrderResponse,
@@ -489,4 +490,5 @@ function OrdersPage() {
 
 export const Route = createFileRoute("/(platform)/orders/")({
   component: OrdersPage,
+  head: () => pageHead("My Orders"),
 });

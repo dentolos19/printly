@@ -31,10 +31,12 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { Textarea } from "#/components/ui/textarea";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import type { AdminOverviewStatsResponse, AdminTrendingTagResponse, AdminUserResponse } from "#/lib/server/community";
 
 export const Route = createFileRoute("/admin/community")({
   component: AdminCommunityPage,
+  head: () => pageHead("Manage Community"),
 });
 
 function AdminCommunityPage() {

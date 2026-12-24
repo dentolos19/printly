@@ -3,6 +3,7 @@ import { CircleXIcon } from "lucide-react";
 
 import { StatusPage } from "#/components/status-page";
 import { Button } from "#/components/ui/button";
+import { pageHead } from "#/lib/seo";
 
 function CheckoutCancelPage() {
   return (
@@ -25,4 +26,5 @@ function CheckoutCancelPage() {
 
 export const Route = createFileRoute("/(public)/checkout/cancel")({
   component: CheckoutCancelPage,
+  head: () => pageHead("Payment Cancelled"),
 });

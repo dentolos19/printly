@@ -35,6 +35,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Skeleton } from "#/components/ui/skeleton";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import {
   type FollowStatusResponse,
   type PostSummaryResponse,
@@ -513,4 +514,5 @@ function UserProfilePage() {
 
 export const Route = createFileRoute("/(platform)/user/$userId")({
   component: UserProfilePage,
+  head: () => pageHead("User Profile"),
 });

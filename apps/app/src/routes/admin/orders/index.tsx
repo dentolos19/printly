@@ -18,6 +18,7 @@ import {
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import { OrderStatus, OrderStatusLabels, OrderStatusTransitions, type OrderSummaryResponse } from "#/lib/server/order";
 import { OrderStatusBadge, OrderStatusDialog } from "#/routes/admin/-components/order-status-dialog";
 
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/admin/orders/")({
     status: typeof search.status === "string" && Object.hasOwn(filters, search.status) ? search.status : undefined,
   }),
   component: AdminOrdersPage,
+  head: () => pageHead("Manage Orders"),
 });
 
 function AdminOrdersPage() {

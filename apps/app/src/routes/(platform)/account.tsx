@@ -28,6 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { Textarea } from "#/components/ui/textarea";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import type { UserProfileResponse } from "#/lib/server/user";
 
 const profileSchema = z.object({
@@ -681,4 +682,5 @@ function Page() {
 
 export const Route = createFileRoute("/(platform)/account")({
   component: Page,
+  head: () => pageHead("Account Settings"),
 });

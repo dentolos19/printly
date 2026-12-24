@@ -11,10 +11,12 @@ import { Separator } from "#/components/ui/separator";
 import { Spinner } from "#/components/ui/spinner";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import { type PaymentResponse, PaymentStatus } from "#/lib/server/payment";
 
 export const Route = createFileRoute("/(public)/checkout/$paymentId")({
   component: CheckoutPage,
+  head: () => pageHead("Checkout"),
 });
 
 function CheckoutPage() {

@@ -5,9 +5,11 @@ import { toast } from "sonner";
 import Loading from "#/components/loading";
 import { finishGoogleSignIn } from "#/lib/google";
 import { useAuth } from "#/lib/providers/auth";
+import { pageHead } from "#/lib/seo";
 
 export const Route = createFileRoute("/(public)/auth/callback")({
   component: AuthCallbackPage,
+  head: () => pageHead("Signing In"),
 });
 
 function AuthCallbackPage() {

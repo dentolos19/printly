@@ -24,6 +24,7 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { Textarea } from "#/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import {
   type AdminReportResponse,
   ReportReasonLabels,
@@ -42,6 +43,7 @@ const statusColors: Record<ReportStatus, string> = {
 
 export const Route = createFileRoute("/admin/reports")({
   component: AdminReportsPage,
+  head: () => pageHead("Reports"),
 });
 
 function Filter({

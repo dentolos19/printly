@@ -11,6 +11,7 @@ import { Input } from "#/components/ui/input";
 import { Skeleton } from "#/components/ui/skeleton";
 import { useDebounce } from "#/hooks/use-debounce";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import { updateFollowState, type UserSearchResponse } from "#/lib/server/community";
 
 function UserSearchPage() {
@@ -269,4 +270,5 @@ function ListSkeleton() {
 
 export const Route = createFileRoute("/(platform)/community/search")({
   component: UserSearchPage,
+  head: () => pageHead("Find Users"),
 });

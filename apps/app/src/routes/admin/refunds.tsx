@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#/components/ui/table";
 import { Textarea } from "#/components/ui/textarea";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import {
   RefundReasonLabels,
   RefundStatus,
@@ -41,6 +42,7 @@ type Group = keyof typeof groups;
 
 export const Route = createFileRoute("/admin/refunds")({
   component: AdminRefundsPage,
+  head: () => pageHead("Refunds"),
 });
 
 function Detail({ children, label }: { children: ReactNode; label: string }) {

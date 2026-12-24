@@ -5,6 +5,7 @@ import { Spinner } from "#/components/ui/spinner";
 import { TooltipProvider } from "#/components/ui/tooltip";
 import { useServer } from "#/lib/providers/server";
 import { textSearch } from "#/lib/search";
+import { pageHead, publicHead } from "#/lib/seo";
 import type { Imprint } from "#/lib/server/imprint";
 
 import { ImprinterContent } from "./-components";
@@ -13,6 +14,14 @@ import { ImprinterProvider } from "./-components/hooks/use-imprinter";
 export const Route = createFileRoute("/(tools)/imprinter/$id")({
   validateSearch: textSearch("design", "product", "variant"),
   component: Page,
+  head: ({ params }: { params: { id: string } }) =>
+    params.id === "new"
+      ? publicHead(
+          "/imprinter/new",
+          "Imprinter",
+          "Place your artwork on a 3D model of a shirt, hoodie, or mug, and see the print before you order it.",
+        )
+      : pageHead("Imprinter"),
 });
 
 function Page() {

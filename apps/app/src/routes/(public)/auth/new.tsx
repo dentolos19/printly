@@ -12,6 +12,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from "#/components/ui/input";
 import { Spinner } from "#/components/ui/spinner";
 import { useAuth } from "#/lib/providers/auth";
+import { pageHead } from "#/lib/seo";
 import { cn } from "#/lib/utils";
 
 const registerSchema = z.object({
@@ -41,6 +42,7 @@ function PasswordRequirement({ met, text }: { met: boolean; text: string }) {
 
 export const Route = createFileRoute("/(public)/auth/new")({
   component: RegistrationPage,
+  head: () => pageHead("Sign Up"),
 });
 
 function RegistrationPage() {

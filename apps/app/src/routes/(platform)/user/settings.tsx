@@ -10,6 +10,7 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { Spinner } from "#/components/ui/spinner";
 import { Switch } from "#/components/ui/switch";
 import { useServer } from "#/lib/providers/server";
+import { pageHead } from "#/lib/seo";
 import type { UserProfileResponse } from "#/lib/server/user";
 
 function UserSettingsPage() {
@@ -89,4 +90,5 @@ function UserSettingsPage() {
 
 export const Route = createFileRoute("/(platform)/user/settings")({
   component: UserSettingsPage,
+  head: () => pageHead("Settings"),
 });
