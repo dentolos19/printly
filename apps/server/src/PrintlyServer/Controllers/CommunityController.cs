@@ -1513,7 +1513,8 @@ public class CommunityController(
         if (userId == null)
             return Unauthorized();
 
-        // Validate target exists based on report type
+        // Validate target exists based on report type, and that any other ID describes the same content
+        const string mismatch = "The reported IDs do not belong together";
         switch (dto.ReportType)
         {
             case ReportType.Post:
@@ -1522,6 +1523,8 @@ public class CommunityController(
                 var post = await FindPostAsync(dto.PostId.Value, userId);
                 if (post == null)
                     return NotFound("Post not found");
+                if (dto.CommentId.HasValue || (dto.ReportedUserId ?? post.AuthorId) != post.AuthorId)
+                    return BadRequest(mismatch);
                 break;
 
             case ReportType.Comment:
@@ -1530,6 +1533,11 @@ public class CommunityController(
                 var comment = await Context.PostComments.FindAsync(dto.CommentId.Value);
                 if (comment == null || await FindPostAsync(comment.PostId, userId) == null)
                     return NotFound("Comment not found");
+                if (
+                    (dto.PostId ?? comment.PostId) != comment.PostId
+                    || (dto.ReportedUserId ?? comment.AuthorId) != comment.AuthorId
+                )
+                    return BadRequest(mismatch);
                 break;
 
             case ReportType.User:
@@ -1537,20 +1545,27 @@ public class CommunityController(
                     return BadRequest("ReportedUserId is required for user reports");
                 if (dto.ReportedUserId == userId)
                     return BadRequest("Cannot report yourself");
+                if (dto.PostId.HasValue || dto.CommentId.HasValue)
+                    return BadRequest(mismatch);
                 var targetUser = await Context.Users.FindAsync(dto.ReportedUserId);
                 if (targetUser == null)
                     return NotFound("User not found");
                 break;
         }
 
+        // Keep only the reported item's own ID, so extra IDs cannot get past the duplicate check
+        Guid? postId = dto.ReportType == ReportType.Post ? dto.PostId : null;
+        Guid? commentId = dto.ReportType == ReportType.Comment ? dto.CommentId : null;
+        var reportedUserId = dto.ReportType == ReportType.User ? dto.ReportedUserId : null;
+
         // Check for duplicate pending report
         var existingReport = await Context.Reports.FirstOrDefaultAsync(r =>
             r.ReporterId == userId
             && r.Status == ReportStatus.Pending
             && r.ReportType == dto.ReportType
-            && r.PostId == dto.PostId
-            && r.CommentId == dto.CommentId
-            && r.ReportedUserId == dto.ReportedUserId
+            && r.PostId == postId
+            && r.CommentId == commentId
+            && r.ReportedUserId == reportedUserId
         );
 
         if (existingReport != null)
@@ -1560,9 +1575,9 @@ public class CommunityController(
         {
             ReporterId = userId,
             ReportType = dto.ReportType,
-            PostId = dto.PostId,
-            CommentId = dto.CommentId,
-            ReportedUserId = dto.ReportedUserId,
+            PostId = postId,
+            CommentId = commentId,
+            ReportedUserId = reportedUserId,
             Reason = dto.Reason,
             Description = dto.Description,
         };

@@ -288,6 +288,39 @@ public class CommunityTests(ServerFixture server)
     }
 
     [Fact]
+    public async Task ReportsOnlyNameContentThatBelongsTogether()
+    {
+        var author = await server.SignUp();
+        var other = await server.SignUp();
+        var reporter = await server.SignUp();
+        var post = await Post(author);
+        var otherPost = await Post(other);
+        var comment = await server.Save(new PostComment { PostId = post.Id, AuthorId = other.Id, Content = "Reported" });
+        Task<HttpResponseMessage> Report(object body) => reporter.Client.PostAsJsonAsync("community/reports", body, Cancel);
+
+        foreach (
+            var mismatch in new object[]
+            {
+                new { reportType = 0, postId = post.Id, reportedUserId = other.Id, reason = 0 },
+                new { reportType = 0, postId = otherPost.Id, commentId = comment.Id, reason = 0 },
+                new { reportType = 1, commentId = comment.Id, postId = otherPost.Id, reason = 0 },
+                new { reportType = 1, commentId = comment.Id, reportedUserId = author.Id, reason = 0 },
+                new { reportType = 2, reportedUserId = author.Id, postId = otherPost.Id, reason = 0 },
+                new { reportType = 2, reportedUserId = author.Id, commentId = comment.Id, reason = 0 },
+            }
+        )
+            Assert.Equal(HttpStatusCode.BadRequest, (await Report(mismatch)).StatusCode);
+
+        var matching = await Report(new { reportType = 1, commentId = comment.Id, postId = post.Id, reportedUserId = other.Id, reason = 0 });
+        var repeated = await Report(new { reportType = 1, commentId = comment.Id, reason = 0 });
+
+        Assert.Equal(HttpStatusCode.Created, matching.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, repeated.StatusCode);
+        var saved = Assert.Single(await server.Database(d => d.Reports.Where(r => r.ReporterId == reporter.Id).ToListAsync(Cancel)));
+        Assert.Equal((null, comment.Id, null), (saved.PostId, saved.CommentId, saved.ReportedUserId));
+    }
+
+    [Fact]
     public async Task BlockingWithdrawsFollowRequests()
     {
         var author = await server.SignUp();
