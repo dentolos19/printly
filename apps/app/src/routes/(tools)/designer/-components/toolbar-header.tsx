@@ -1,6 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
 import {
-  AlertTriangle,
   AlignCenter,
   AlignHorizontalDistributeCenter,
   AlignLeft,
@@ -29,7 +28,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "#/components/ui/button";
 import {
@@ -44,20 +43,14 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
-import { cn } from "#/lib/utils";
-import { DesignNameInput, type DesignNameInputHandle } from "#/routes/(tools)/-shared/components/design-name-input";
-import { SaveIndicator } from "#/routes/(tools)/-shared/components/save-indicator";
-import { useUnsavedChangesGuard } from "#/routes/(tools)/-shared/hooks";
+import { useUnsavedChangesGuard } from "#/hooks/use-unsaved-changes-guard";
+import { DesignNameInput, type DesignNameInputHandle } from "#/routes/(tools)/-components/design-name-input";
+import { SaveIndicator } from "#/routes/(tools)/-components/save-indicator";
 
-import { useDesigner } from "./hooks";
+import { useDesigner } from "./hooks/use-designer";
 import { ResizeDesignDialog } from "./resize-design-dialog";
 
-type ToolbarHeaderProps = {
-  className?: string;
-  problemCount?: number;
-};
-
-export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProps) {
+export function ToolbarHeader() {
   const navigate = useNavigate();
   const [resizeDialogOpen, setResizeDialogOpen] = useState(false);
   const nameInputRef = useRef<DesignNameInputHandle | null>(null);
@@ -97,55 +90,27 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
     canvasSize,
   } = useDesigner();
 
-  const hasPendingServerSave = isDirty || saveStatus === "saving" || saveStatus === "error";
-  const { allowNextNavigation, confirmNavigation } = useUnsavedChangesGuard({
-    when: hasPendingServerSave,
-    message: "Your design is not fully saved to the server yet. Leave anyway?",
-  });
-
-  const navigateWithGuard = useCallback(
-    (href: string) => {
-      if (!confirmNavigation(href)) {
-        return;
-      }
-
-      allowNextNavigation();
-      window.location.href = href;
-    },
-    [allowNextNavigation, confirmNavigation],
+  const { allowNextNavigation, leaveTo } = useUnsavedChangesGuard(
+    isDirty || saveStatus === "saving" || saveStatus === "error",
+    "Your design is not fully saved to the server yet. Leave anyway?",
   );
 
-  const handleSaveDesign = useCallback(async () => {
-    const latestName = nameInputRef.current?.flush();
-    return saveDesign({ force: true, nameOverride: latestName });
-  }, [saveDesign]);
+  const handleSaveDesign = () => saveDesign({ force: true, nameOverride: nameInputRef.current?.flush() });
 
   async function handleImprint() {
-    try {
-      const savedDesignId = await handleSaveDesign();
-      const idToUse = savedDesignId || designId;
-      if (idToUse) {
-        allowNextNavigation();
-        navigate({ to: "/imprinter/$id", params: { id: "new" }, search: { design: idToUse } });
-      }
-    } catch (error) {
-      console.error("Failed to save design before imprinting:", error);
-    }
+    const id = (await handleSaveDesign()) ?? designId;
+    if (!id) return;
+    allowNextNavigation();
+    void navigate({ to: "/imprinter/$id", params: { id: "new" }, search: { design: id } });
   }
 
   return (
-    <header
-      className={cn(
-        "flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-background px-2 py-1.5 md:flex-nowrap",
-        className,
-      )}
-    >
-      {/* Back button */}
+    <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b bg-background px-2 py-1.5 md:flex-nowrap">
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             aria-label="Go to Library"
-            onClick={() => navigateWithGuard("/library?tab=designs")}
+            onClick={() => leaveTo("/library?tab=designs")}
             size="icon-sm"
             type={"button"}
             variant={"ghost"}
@@ -156,9 +121,7 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
         <TooltipContent>Library</TooltipContent>
       </Tooltip>
 
-      {/* Menu Bar */}
       <div className="flex items-center gap-0.5 max-[22rem]:[&_[data-icon=inline-end]]:hidden">
-        {/* File Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="sm" type="button" variant="ghost">
@@ -167,7 +130,7 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align={"start"}>
-            <DropdownMenuItem onClick={() => navigateWithGuard("/designer")}>
+            <DropdownMenuItem onClick={() => leaveTo("/designer")}>
               <FilePlus />
               New
               <DropdownMenuShortcut>⌘N</DropdownMenuShortcut>
@@ -202,7 +165,6 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Edit Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="sm" type="button" variant="ghost">
@@ -262,7 +224,6 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Layer Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="sm" type="button" variant="ghost">
@@ -340,7 +301,6 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* View Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="sm" type="button" variant="ghost">
@@ -379,9 +339,7 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
             setDesignName(name);
             triggerAutoSave();
           }}
-          onCommit={(name) => {
-            void saveDesign({ force: true, nameOverride: name });
-          }}
+          onCommit={(name) => void saveDesign({ force: true, nameOverride: name })}
           placeholder="Untitled Design"
           ref={nameInputRef}
           value={designName}
@@ -397,14 +355,6 @@ export function ToolbarHeader({ className, problemCount = 0 }: ToolbarHeaderProp
           <TooltipContent>Place this design on a product</TooltipContent>
         </Tooltip>
       </div>
-
-      {/* Problem indicator */}
-      {problemCount > 0 && (
-        <Button className={"h-7 gap-1 text-destructive"} size={"sm"} type={"button"} variant={"ghost"}>
-          <AlertTriangle className={"h-4 w-4"} />
-          {problemCount} problem{problemCount > 1 ? "s" : ""} found
-        </Button>
-      )}
 
       <ResizeDesignDialog
         currentSize={canvasSize}

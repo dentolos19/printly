@@ -1,155 +1,43 @@
-import { createFileRoute, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 
 import { Spinner } from "#/components/ui/spinner";
 import { TooltipProvider } from "#/components/ui/tooltip";
 import { useServer } from "#/lib/providers/server";
-import { ImprinterContent } from "#/routes/(tools)/imprinter/-components";
-import { ImprinterProvider } from "#/routes/(tools)/imprinter/-components/hooks/use-imprinter";
-import type { AppliedDesign, CameraState } from "#/routes/(tools)/imprinter/-types";
+import { textSearch } from "#/lib/search";
+import type { Imprint } from "#/lib/server/imprint";
+
+import { ImprinterContent } from "./-components";
+import { ImprinterProvider } from "./-components/hooks/use-imprinter";
 
 export const Route = createFileRoute("/(tools)/imprinter/$id")({
+  validateSearch: textSearch("design", "product", "variant"),
   component: Page,
 });
 
 function Page() {
-  const navigate = useNavigate();
-  const params = useParams({ strict: false }) as { id?: string };
-  const search = useSearch({ strict: false }) as Record<string, string | undefined>;
+  const { id } = Route.useParams();
+  const { design, product, variant } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const { api } = useServer();
 
-  const imprintId = params.id as string | undefined;
-  const isNew = imprintId === "new";
+  // The address gets an ID once a new imprint is saved, which must not load it again
+  const [openedId] = useState(id === "new" ? null : id);
+  const [imprint, setImprint] = useState<Imprint | null>(null);
+  const [isLoading, setIsLoading] = useState(openedId !== null);
 
-  // Get product/variant/design from URL params
-  const initialProductId = search["product"];
-  const initialVariantId = search["variant"];
-  const initialDesignId = search["design"];
-
-  const [initialImprintId, _setInitialImprintId] = useState<string | null>(isNew ? null : imprintId || null);
-  const [initialImprintName, setInitialImprintName] = useState("Untitled Imprint");
-  const [isLoading, setIsLoading] = useState(true);
-  const [needsProductSelection, setNeedsProductSelection] = useState(false);
-
-  // Load imprint data if editing an existing one
   useEffect(() => {
-    if (!isNew && imprintId && imprintId !== "new") {
-      api.imprint
-        .getImprint(imprintId)
-        .then((imprint) => {
-          setInitialImprintName(imprint.name);
-        })
-        .catch((error) => {
-          console.error("Failed to load imprint:", error);
-          navigate({ to: "/imprinter/$id", params: { id: "new" } });
-        })
-        .finally(() => {
-          setIsLoading(false);
-        });
-    } else {
-      // Check if we have a design but no product - need to show product selection
-      if (initialDesignId && !initialProductId) {
-        setNeedsProductSelection(true);
-      }
-      setIsLoading(false);
-    }
-  }, [imprintId, isNew, initialDesignId, initialProductId, api.imprint, navigate]);
+    if (!openedId) return;
 
-  // Handler to load products with 3D models
-  const handleLoadProducts = useCallback(async () => {
-    const products = await api.product.getProducts();
-    return products;
-  }, [api.product]);
-
-  // Upload preview handler
-  const handleUploadPreview = useCallback(
-    async (blob: Blob): Promise<string> => {
-      const file = new File([blob], `imprint-preview-${Date.now()}.png`, { type: "image/png" });
-      const asset = await api.asset.uploadAsset(file, "Imprint preview", "cover");
-      return asset.id;
-    },
-    [api.asset],
-  );
-
-  // Save handler
-  const handleSave = useCallback(
-    (
-      data: { name: string; data: string; currentId: string | null; previewId?: string | null } & Partial<{
-        version: string;
-        productColor: string;
-        appliedDesigns: AppliedDesign[];
-        cameraState: CameraState;
-      }>,
-    ) => {
-      return new Promise<{ id: string }>((resolve, reject) => {
-        const targetId = data.currentId || initialImprintId;
-
-        if (targetId) {
-          // Update existing imprint
-          api.imprint
-            .updateImprint(targetId, {
-              name: data.name,
-              data: data.data,
-              previewId: data.previewId || undefined,
-            })
-            .then((imprint) => {
-              resolve({ id: imprint.id });
-            })
-            .catch(reject);
-        } else {
-          // Create new imprint
-          api.imprint
-            .createImprint({
-              name: data.name,
-              data: data.data,
-              description: "Imprint configuration",
-              previewId: data.previewId || undefined,
-            })
-            .then((imprint) => {
-              window.history.replaceState(null, "", `/imprinter/${imprint.id}`);
-              resolve({ id: imprint.id });
-            })
-            .catch(reject);
-        }
-      });
-    },
-    [initialImprintId, api.imprint],
-  );
-
-  // Load handler
-  const handleLoad = useCallback(
-    (id: string) => {
-      return new Promise<{ name: string; data: string; productId?: string | null }>((resolve, reject) => {
-        api.imprint
-          .getImprint(id)
-          .then((imprint) => {
-            resolve({
-              name: imprint.name,
-              data: imprint.data,
-              productId: imprint.productId,
-            });
-          })
-          .catch(reject);
-      });
-    },
-    [api.imprint],
-  );
-
-  // Load design handler for restoring full design data
-  const handleLoadDesign = useCallback(
-    (designId: string) => {
-      return api.design.getDesign(designId);
-    },
-    [api.design],
-  );
-
-  // Load print areas handler
-  const handleLoadPrintAreas = useCallback(
-    (productId: string) => {
-      return api.printArea.getByProduct(productId);
-    },
-    [api.printArea],
-  );
+    api.imprint
+      .getImprint(openedId)
+      .then(setImprint)
+      .catch((error) => {
+        console.error("Failed to load imprint:", error);
+        void navigate({ params: { id: "new" }, to: "/imprinter/$id" });
+      })
+      .finally(() => setIsLoading(false));
+  }, [api.imprint, navigate, openedId]);
 
   if (isLoading) {
     return (
@@ -165,19 +53,10 @@ function Page() {
       <h1 className="sr-only">Imprinter</h1>
       <TooltipProvider delayDuration={300}>
         <ImprinterProvider
-          initialDesignId={initialDesignId}
-          initialImprintId={initialImprintId}
-          initialImprintName={initialImprintName}
-          initialProductId={initialProductId}
-          initialVariantId={initialVariantId}
-          needsProductSelection={needsProductSelection}
-          onLoad={handleLoad}
-          onLoadDesign={handleLoadDesign}
-          onLoadPrintAreas={handleLoadPrintAreas}
-          onLoadProducts={handleLoadProducts}
-          onProductSelected={() => setNeedsProductSelection(false)}
-          onSave={handleSave}
-          onUploadPreview={handleUploadPreview}
+          initialDesignId={!openedId && !product && design ? design : null}
+          initialImprint={imprint}
+          initialProductId={product}
+          initialVariantId={variant}
         >
           <ImprinterContent />
         </ImprinterProvider>

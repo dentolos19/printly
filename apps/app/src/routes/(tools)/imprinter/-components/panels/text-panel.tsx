@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
@@ -21,17 +21,17 @@ const FONT_OPTIONS = [
 ];
 
 export function TextPanel() {
-  const { addTextToProduct, activePrintArea, setActiveTool } = useImprinter();
+  const { placeOnProduct, setActiveTool } = useImprinter();
   const [text, setText] = useState("");
-  const [fontFamily, setFontFamily] = useState("Inter, sans-serif");
+  const [fontFamily, setFontFamily] = useState(FONT_OPTIONS[0].value);
   const [fontSize, setFontSize] = useState(48);
   const [color, setColor] = useState("#000000");
 
-  const handleApply = useCallback(() => {
+  function handleApply() {
     if (!text.trim()) return;
-    addTextToProduct(text, fontFamily, fontSize, color, activePrintArea);
+    placeOnProduct({ type: "text", text, fontFamily, fontSize, color });
     setText("");
-  }, [text, fontFamily, fontSize, color, activePrintArea, addTextToProduct]);
+  }
 
   return (
     <div className="absolute top-3 left-3 z-30 w-72 max-w-[calc(100%-1.5rem)] rounded-lg border bg-popover p-4 shadow-lg">

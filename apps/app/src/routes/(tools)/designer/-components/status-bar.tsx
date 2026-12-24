@@ -4,52 +4,31 @@ import { Button } from "#/components/ui/button";
 import { Separator } from "#/components/ui/separator";
 import { Slider } from "#/components/ui/slider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
-import { cn } from "#/lib/utils";
 
-import { useDesigner } from "./hooks";
+import { useDesigner } from "./hooks/use-designer";
 
-type StatusBarProps = {
-  className?: string;
-};
+const MIN_ZOOM = 0.05;
+const MAX_ZOOM = 3;
 
-export function StatusBar({ className }: StatusBarProps) {
+export function StatusBar() {
   const { canvasSize, fitToScreen, zoom, setZoom, canUndo, canRedo, undo, redo, snappingEnabled, setSnappingEnabled } =
     useDesigner();
 
-  function handleZoomIn() {
-    setZoom(Math.min(zoom * 1.25, 3));
-  }
-
-  function handleZoomOut() {
-    setZoom(Math.max(zoom / 1.25, 0.05));
-  }
-
-  function handleZoomSlider(value: number[]) {
-    setZoom(value[0]);
-  }
-
   return (
-    <div
-      className={cn(
-        "flex min-h-9 shrink-0 items-center justify-between border-t bg-background px-1 md:px-3",
-        className,
-      )}
-    >
-      {/* Left section - Document info */}
+    <div className="flex min-h-9 shrink-0 items-center justify-between border-t bg-background px-1 md:px-3">
       <div className="flex items-center gap-3 text-xs text-muted-foreground max-md:hidden">
         <span>
           {canvasSize.width} × {canvasSize.height} px
         </span>
       </div>
 
-      {/* Center section - Zoom controls */}
       <div className="flex items-center gap-1">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               aria-label="Zoom Out"
-              disabled={zoom <= 0.05}
-              onClick={handleZoomOut}
+              disabled={zoom <= MIN_ZOOM}
+              onClick={() => setZoom(Math.max(zoom / 1.25, MIN_ZOOM))}
               size="icon-sm"
               type={"button"}
               variant={"ghost"}
@@ -64,9 +43,9 @@ export function StatusBar({ className }: StatusBarProps) {
           <Slider
             aria-label="Zoom"
             className={"flex-1"}
-            max={3}
-            min={0.05}
-            onValueChange={handleZoomSlider}
+            max={MAX_ZOOM}
+            min={MIN_ZOOM}
+            onValueChange={([value]) => setZoom(value)}
             step={0.05}
             value={[zoom]}
           />
@@ -78,8 +57,8 @@ export function StatusBar({ className }: StatusBarProps) {
           <TooltipTrigger asChild>
             <Button
               aria-label="Zoom In"
-              disabled={zoom >= 3}
-              onClick={handleZoomIn}
+              disabled={zoom >= MAX_ZOOM}
+              onClick={() => setZoom(Math.min(zoom * 1.25, MAX_ZOOM))}
               size="icon-sm"
               type={"button"}
               variant={"ghost"}
@@ -91,7 +70,6 @@ export function StatusBar({ className }: StatusBarProps) {
         </Tooltip>
       </div>
 
-      {/* Right section - Undo/Redo/Reset */}
       <div className={"flex items-center gap-1"}>
         <Tooltip>
           <TooltipTrigger asChild>

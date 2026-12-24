@@ -1,8 +1,9 @@
-import { useCallback, useRef, useState } from "react";
+import { type PointerEvent, useRef, useState } from "react";
 
-import { PLACEHOLDER_SVG } from "#/routes/(tools)/-shared/components/fallback-image";
-import type { AppliedDesign, PrintAreaConfig } from "#/routes/(tools)/imprinter/-types";
+import { PLACEHOLDER_SVG } from "#/components/fallback-image";
 
+import type { AppliedDesign, PrintAreaConfig } from "../-types";
+import { getCoverUrl } from "../-utils/print";
 import { useImprinter } from "./hooks/use-imprinter";
 
 type DragState = {
@@ -45,7 +46,7 @@ function DesignItem({
   printAreaPosition: { x: number; y: number };
   isSelected: boolean;
   onSelect: () => void;
-  onDragStart: (e: React.PointerEvent, design: AppliedDesign) => void;
+  onDragStart: (event: PointerEvent, design: AppliedDesign) => void;
 }) {
   const designSize = 60 * design.transform.scale[0];
   const offsetX = design.transform.position[0] * 50;
@@ -55,9 +56,8 @@ function DesignItem({
   const y = printAreaPosition.y + PRINT_AREA_SIZE / 2 + offsetY - designSize / 2;
 
   const [imgFailed, setImgFailed] = useState(false);
-  const coverId = design.designData?.coverId;
-  if (!coverId) return null;
-  const imageHref = coverId.startsWith("blob:") || coverId.startsWith("data:") ? coverId : `/assets/${coverId}/view`;
+  const coverUrl = getCoverUrl(design);
+  if (!coverUrl) return null;
 
   return (
     <g
@@ -69,7 +69,7 @@ function DesignItem({
     >
       <image
         height={designSize}
-        href={imgFailed ? PLACEHOLDER_SVG : imageHref}
+        href={imgFailed ? PLACEHOLDER_SVG : coverUrl}
         onError={() => setImgFailed(true)}
         opacity={design.opacity}
         style={{
@@ -109,7 +109,7 @@ function PrintAreaBox({
   designs: AppliedDesign[];
   selectedDesignId: string | null;
   onSelectDesign: (id: string) => void;
-  onDragStart: (e: React.PointerEvent, design: AppliedDesign) => void;
+  onDragStart: (event: PointerEvent, design: AppliedDesign) => void;
 }) {
   return (
     <g>
@@ -157,85 +157,50 @@ export function Imprinter2DView() {
   const svgRef = useRef<SVGSVGElement>(null);
   const [dragState, setDragState] = useState<DragState>(null);
 
-  const printAreaMap = new Map<string, PrintAreaConfig>();
-  availablePrintAreas.forEach((pa) => printAreaMap.set(pa.id, pa));
-
-  const designsByPrintArea = new Map<string, AppliedDesign[]>();
-  appliedDesigns
-    .filter((d) => d.visible !== false)
-    .forEach((design) => {
-      const list = designsByPrintArea.get(design.printArea) || [];
-      list.push(design);
-      designsByPrintArea.set(design.printArea, list);
-    });
-
-  const printAreaPositions = availablePrintAreas.map((pa, index) => ({
-    id: pa.id,
+  const printAreas = availablePrintAreas.map((printArea, index) => ({
+    printArea,
     position: getPrintAreaPosition(index, availablePrintAreas.length),
+    designs: appliedDesigns.filter((design) => design.visible && design.printArea === printArea.id),
   }));
 
-  const handleDragStart = useCallback((e: React.PointerEvent, design: AppliedDesign) => {
-    e.preventDefault();
+  function handleDragStart(event: PointerEvent, design: AppliedDesign) {
+    event.preventDefault();
     setDragState({
       designId: design.id,
       originalPrintArea: design.printArea,
-      startX: e.clientX,
-      startY: e.clientY,
-      initialPosition: [...design.transform.position],
+      startX: event.clientX,
+      startY: event.clientY,
+      initialPosition: design.transform.position,
     });
-  }, []);
+  }
 
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent) => {
-      if (!dragState) return;
+  function handlePointerMove(event: PointerEvent) {
+    if (!dragState) return;
 
-      // The drawing shrinks to fit, so a pixel on screen is more than one unit in it
-      const units = CANVAS_SIZE / (svgRef.current?.getBoundingClientRect().width || CANVAS_SIZE) / 50;
-      const dx = (e.clientX - dragState.startX) * units;
-      const dy = -(e.clientY - dragState.startY) * units;
+    // The drawing shrinks to fit, so a pixel on screen is more than one unit in it
+    const units = CANVAS_SIZE / (svgRef.current?.getBoundingClientRect().width || CANVAS_SIZE) / 50;
+    const [x, y, z] = dragState.initialPosition;
+    updateDesignTransform(dragState.designId, {
+      position: [x + (event.clientX - dragState.startX) * units, y - (event.clientY - dragState.startY) * units, z],
+    });
+  }
 
-      const newPosition: [number, number, number] = [
-        dragState.initialPosition[0] + dx,
-        dragState.initialPosition[1] + dy,
-        dragState.initialPosition[2],
-      ];
-
-      updateDesignTransform(dragState.designId, { position: newPosition });
-    },
-    [dragState, updateDesignTransform],
-  );
-
-  const handlePointerUp = useCallback(
-    (e: React.PointerEvent) => {
-      if (!dragState || !svgRef.current) {
-        setDragState(null);
-        return;
-      }
-
-      const svgRect = svgRef.current.getBoundingClientRect();
-      const pointerX = ((e.clientX - svgRect.left) / svgRect.width) * CANVAS_SIZE;
-      const pointerY = ((e.clientY - svgRect.top) / svgRect.height) * CANVAS_SIZE;
-
-      const targetArea = printAreaPositions.find(
-        ({ position }) =>
-          pointerX >= position.x &&
-          pointerX <= position.x + PRINT_AREA_SIZE &&
-          pointerY >= position.y &&
-          pointerY <= position.y + PRINT_AREA_SIZE,
-      );
-
-      if (targetArea && targetArea.id !== dragState.originalPrintArea) {
-        updateDesignPrintArea(dragState.designId, targetArea.id);
-      }
-
-      setDragState(null);
-    },
-    [dragState, printAreaPositions, updateDesignPrintArea],
-  );
-
-  const handlePointerCancel = useCallback(() => {
+  function handlePointerUp(event: PointerEvent) {
     setDragState(null);
-  }, []);
+    if (!dragState || !svgRef.current) return;
+
+    const rect = svgRef.current.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * CANVAS_SIZE;
+    const y = ((event.clientY - rect.top) / rect.height) * CANVAS_SIZE;
+    const target = printAreas.find(
+      ({ position }) =>
+        x >= position.x && x <= position.x + PRINT_AREA_SIZE && y >= position.y && y <= position.y + PRINT_AREA_SIZE,
+    )?.printArea.id;
+
+    if (target && target !== dragState.originalPrintArea) updateDesignPrintArea(dragState.designId, target);
+  }
+
+  const handlePointerCancel = () => setDragState(null);
 
   if (availablePrintAreas.length === 0) {
     return (
@@ -256,22 +221,17 @@ export function Imprinter2DView() {
         ref={svgRef}
         viewBox={`0 0 ${CANVAS_SIZE} ${CANVAS_SIZE}`}
       >
-        {availablePrintAreas.map((printArea, index) => {
-          const position = getPrintAreaPosition(index, availablePrintAreas.length);
-          const designs = designsByPrintArea.get(printArea.id) || [];
-
-          return (
-            <PrintAreaBox
-              designs={designs}
-              key={printArea.id}
-              onDragStart={handleDragStart}
-              onSelectDesign={selectDesign}
-              position={position}
-              printArea={printArea}
-              selectedDesignId={selectedDesignId}
-            />
-          );
-        })}
+        {printAreas.map(({ designs, position, printArea }) => (
+          <PrintAreaBox
+            designs={designs}
+            key={printArea.id}
+            onDragStart={handleDragStart}
+            onSelectDesign={selectDesign}
+            position={position}
+            printArea={printArea}
+            selectedDesignId={selectedDesignId}
+          />
+        ))}
       </svg>
     </div>
   );

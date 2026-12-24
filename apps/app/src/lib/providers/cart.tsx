@@ -18,15 +18,11 @@ export type CartItem = {
   customizationPrice?: number;
 };
 
+type CartImprint = { id: string; name: string; customizationPrice: number };
+
 type CartContextType = {
   items: CartItem[];
-  addItem: (product: ProductResponse, variant: ProductVariantResponse, quantity: number) => void;
-  addItemWithImprint: (
-    product: ProductResponse,
-    variant: ProductVariantResponse,
-    quantity: number,
-    imprint: { id: string; name: string; customizationPrice: number },
-  ) => void;
+  addItem: (product: ProductResponse, variant: ProductVariantResponse, quantity: number, imprint?: CartImprint) => void;
   removeItem: (variantId: string, imprintId?: string | null) => void;
   updateQuantity: (variantId: string, quantity: number, imprintId?: string | null) => void;
   clearCart: () => void;
@@ -37,7 +33,6 @@ type CartContextType = {
 const CartContext = createContext<CartContextType>({
   items: [],
   addItem: () => {},
-  addItemWithImprint: () => {},
   removeItem: () => {},
   updateQuantity: () => {},
   clearCart: () => {},
@@ -48,6 +43,10 @@ const CartContext = createContext<CartContextType>({
 export function useCart() {
   return useContext(CartContext);
 }
+
+/** A product with a design on it is another item than the same product without one. */
+const isSameItem = (item: CartItem, variantId: string, imprintId?: string | null) =>
+  item.variantId === variantId && (item.imprintId ?? null) === (imprintId ?? null);
 
 const CART_STORAGE_KEY = "printly-cart";
 
@@ -79,116 +78,40 @@ export default function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items, isHydrated]);
 
-  const addItem = (product: ProductResponse, variant: ProductVariantResponse, quantity: number) => {
-    const stock = variant.inventory?.quantity ?? 0;
-
-    if (stock <= 0) {
-      toast.error("Out of stock", {
-        description: `${product.name} (${ProductSizeLabels[variant.size]}, ${variant.color}) is currently out of stock.`,
-      });
-      return;
-    }
-
-    setItems((currentItems) => {
-      const existingIndex = currentItems.findIndex((item) => item.variantId === variant.id);
-
-      if (existingIndex >= 0) {
-        const existingItem = currentItems[existingIndex];
-        const newQuantity = existingItem.quantity + quantity;
-
-        if (newQuantity > stock) {
-          toast.error("Not enough stock", {
-            description: `Only ${stock} items available. You already have ${existingItem.quantity} in your cart.`,
-          });
-          return currentItems;
-        }
-
-        const newItems = [...currentItems];
-        newItems[existingIndex] = { ...existingItem, quantity: newQuantity };
-
-        toast.success("Cart updated", {
-          description: `${product.name} quantity increased to ${newQuantity}.`,
-        });
-
-        return newItems;
-      }
-
-      if (quantity > stock) {
-        toast.error("Not enough stock", {
-          description: `Only ${stock} items available.`,
-        });
-        return currentItems;
-      }
-
-      const newItem: CartItem = {
-        variantId: variant.id,
-        productId: product.id,
-        productName: product.name,
-        size: variant.size,
-        color: variant.color,
-        quantity,
-        unitPrice: product.basePrice,
-        maxStock: stock,
-      };
-
-      toast.success("Added to cart", {
-        description: `${product.name} (${ProductSizeLabels[variant.size]}, ${variant.color}) added to your cart.`,
-      });
-
-      return [...currentItems, newItem];
-    });
-  };
-
-  const addItemWithImprint = (
+  const addItem = (
     product: ProductResponse,
     variant: ProductVariantResponse,
     quantity: number,
-    imprint: { id: string; name: string; customizationPrice: number },
+    imprint?: CartImprint,
   ) => {
     const stock = variant.inventory?.quantity ?? 0;
+    const variantName = `${product.name} (${ProductSizeLabels[variant.size]}, ${variant.color})`;
 
     if (stock <= 0) {
-      toast.error("Out of stock", {
-        description: `${product.name} (${ProductSizeLabels[variant.size]}, ${variant.color}) is currently out of stock.`,
-      });
+      toast.error("Out of stock", { description: `${variantName} is currently out of stock.` });
       return;
     }
 
-    setItems((currentItems) => {
-      // For imprinted items, check if same variant + imprint combo exists
-      const existingIndex = currentItems.findIndex(
-        (item) => item.variantId === variant.id && item.imprintId === imprint.id,
-      );
+    const existing = items.find((item) => isSameItem(item, variant.id, imprint?.id));
+    const inCart = existing?.quantity ?? 0;
+    const total = inCart + quantity;
 
-      if (existingIndex >= 0) {
-        const existingItem = currentItems[existingIndex];
-        const newQuantity = existingItem.quantity + quantity;
+    if (total > stock) {
+      const alreadyInCart = existing ? ` You already have ${inCart} in your cart.` : "";
+      toast.error("Not enough stock", { description: `Only ${stock} items available.${alreadyInCart}` });
+      return;
+    }
 
-        if (newQuantity > stock) {
-          toast.error("Not enough stock", {
-            description: `Only ${stock} items available. You already have ${existingItem.quantity} in your cart.`,
-          });
-          return currentItems;
-        }
+    if (existing) {
+      setItems(items.map((item) => (item === existing ? { ...item, quantity: total } : item)));
+      const name = imprint ? `${product.name} with "${imprint.name}"` : product.name;
+      toast.success("Cart updated", { description: `${name} quantity increased to ${total}.` });
+      return;
+    }
 
-        const newItems = [...currentItems];
-        newItems[existingIndex] = { ...existingItem, quantity: newQuantity };
-
-        toast.success("Cart updated", {
-          description: `${product.name} with "${imprint.name}" quantity increased to ${newQuantity}.`,
-        });
-
-        return newItems;
-      }
-
-      if (quantity > stock) {
-        toast.error("Not enough stock", {
-          description: `Only ${stock} items available.`,
-        });
-        return currentItems;
-      }
-
-      const newItem: CartItem = {
+    setItems([
+      ...items,
+      {
         variantId: variant.id,
         productId: product.id,
         productName: product.name,
@@ -197,34 +120,27 @@ export default function CartProvider({ children }: { children: ReactNode }) {
         quantity,
         unitPrice: product.basePrice,
         maxStock: stock,
-        imprintId: imprint.id,
-        imprintName: imprint.name,
-        customizationPrice: imprint.customizationPrice,
-      };
-
-      toast.success("Added to cart", {
-        description: `${product.name} with "${imprint.name}" customization added to your cart.`,
-      });
-
-      return [...currentItems, newItem];
+        ...(imprint && {
+          imprintId: imprint.id,
+          imprintName: imprint.name,
+          customizationPrice: imprint.customizationPrice,
+        }),
+      },
+    ]);
+    toast.success("Added to cart", {
+      description: imprint
+        ? `${product.name} with "${imprint.name}" customization added to your cart.`
+        : `${variantName} added to your cart.`,
     });
   };
 
   const removeItem = (variantId: string, imprintId?: string | null) => {
-    setItems((currentItems) => {
-      const item = currentItems.find(
-        (i) => i.variantId === variantId && (imprintId === undefined || i.imprintId === imprintId),
-      );
-      if (item) {
-        const itemDesc = item.imprintName ? `${item.productName} with "${item.imprintName}"` : item.productName;
-        toast.success("Removed from cart", {
-          description: `${itemDesc} removed from your cart.`,
-        });
-      }
-      return currentItems.filter(
-        (i) => !(i.variantId === variantId && (imprintId === undefined || i.imprintId === imprintId)),
-      );
-    });
+    const item = items.find((item) => isSameItem(item, variantId, imprintId));
+    if (!item) return;
+
+    setItems(items.filter((other) => other !== item));
+    const name = item.imprintName ? `${item.productName} with "${item.imprintName}"` : item.productName;
+    toast.success("Removed from cart", { description: `${name} removed from your cart.` });
   };
 
   const updateQuantity = (variantId: string, quantity: number, imprintId?: string | null) => {
@@ -233,29 +149,14 @@ export default function CartProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    setItems((currentItems) => {
-      const existingIndex = currentItems.findIndex(
-        (item) => item.variantId === variantId && (imprintId === undefined || item.imprintId === imprintId),
-      );
+    const existing = items.find((item) => isSameItem(item, variantId, imprintId));
+    if (!existing) return;
+    if (quantity > existing.maxStock) {
+      toast.error("Not enough stock", { description: `Only ${existing.maxStock} items available.` });
+      return;
+    }
 
-      if (existingIndex < 0) {
-        return currentItems;
-      }
-
-      const existingItem = currentItems[existingIndex];
-
-      if (quantity > existingItem.maxStock) {
-        toast.error("Not enough stock", {
-          description: `Only ${existingItem.maxStock} items available.`,
-        });
-        return currentItems;
-      }
-
-      const newItems = [...currentItems];
-      newItems[existingIndex] = { ...existingItem, quantity };
-
-      return newItems;
-    });
+    setItems(items.map((item) => (item === existing ? { ...item, quantity } : item)));
   };
 
   const clearCart = () => {
@@ -281,7 +182,6 @@ export default function CartProvider({ children }: { children: ReactNode }) {
       value={{
         items,
         addItem,
-        addItemWithImprint,
         removeItem,
         updateQuantity,
         clearCart,

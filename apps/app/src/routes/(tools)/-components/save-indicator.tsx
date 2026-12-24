@@ -1,11 +1,7 @@
-/**
- * Shared save status indicator component
- */
-
 import { AlertTriangle, Cloud, Loader2 } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
-import type { SaveStatus } from "#/routes/(tools)/-shared/hooks/use-auto-save";
+import type { SaveStatus } from "#/hooks/use-auto-save";
 
 type SaveIndicatorProps = {
   status: SaveStatus;
@@ -45,9 +41,7 @@ export function SaveIndicator({ status, lastSavedAt, isDirty }: SaveIndicatorPro
 }
 
 function formatLastSaved(lastSavedAt: Date): string {
-  const now = new Date();
-  const diff = now.getTime() - lastSavedAt.getTime();
-  const seconds = Math.floor(diff / 1000);
+  const seconds = Math.floor((Date.now() - lastSavedAt.getTime()) / 1000);
   const minutes = Math.floor(seconds / 60);
 
   if (seconds < 60) return "Saved just now";

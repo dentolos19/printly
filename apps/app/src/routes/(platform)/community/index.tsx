@@ -9,7 +9,7 @@ import { Button } from "#/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
-import { postSearch } from "#/lib/search";
+import { textSearch } from "#/lib/search";
 import {
   type BookmarkedPostResponse,
   type CommunityStatsResponse,
@@ -373,6 +373,6 @@ function CommunityPage() {
 }
 
 export const Route = createFileRoute("/(platform)/community/")({
-  validateSearch: postSearch,
+  validateSearch: textSearch("post"),
   component: CommunityPage,
 });

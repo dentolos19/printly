@@ -18,10 +18,10 @@ export type DesignNameInputHandle = {
 };
 
 type DesignNameInputProps = {
-  placeholder?: string;
+  placeholder: string;
   value: string;
   onChange: (name: string) => void;
-  onCommit?: (name: string) => void;
+  onCommit: (name: string) => void;
 };
 
 /** Names a design or an imprint. It reports the name once typing pauses, and commits it on Enter or on leaving. */
@@ -74,10 +74,10 @@ export const DesignNameInput = forwardRef<DesignNameInputHandle, DesignNameInput
     <Input
       aria-label="Name"
       className="h-8 min-w-0 flex-1 border-transparent bg-transparent px-2 text-sm font-medium shadow-none hover:border-input md:w-48 md:flex-none dark:bg-transparent"
-      onBlur={() => onCommit?.(flush())}
+      onBlur={() => onCommit(flush())}
       onChange={handleChange}
       onKeyDown={(event: KeyboardEvent) => {
-        if (event.key === "Enter") onCommit?.(flush());
+        if (event.key === "Enter") onCommit(flush());
       }}
       placeholder={placeholder}
       value={localValue}

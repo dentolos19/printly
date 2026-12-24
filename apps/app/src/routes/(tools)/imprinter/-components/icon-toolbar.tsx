@@ -5,28 +5,21 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip
 import { useIsMobile } from "#/hooks/use-mobile";
 import { cn } from "#/lib/utils";
 
+import type { LeftPanelView } from "../-types";
 import { useImprinter } from "./hooks/use-imprinter";
 
-const PANEL_TOOLS: {
-  icon: LucideIcon;
-  label: string;
-  view: "designs" | "assets" | "templates" | "products";
-}[] = [
+const PANEL_TOOLS: { icon: LucideIcon; label: string; view: LeftPanelView }[] = [
   { icon: Shirt, label: "Products", view: "products" },
   { icon: Sparkles, label: "Designs", view: "designs" },
   { icon: Image, label: "Assets", view: "assets" },
 ];
 
-type IconToolbarProps = {
-  className?: string;
-};
-
-export function IconToolbar({ className }: IconToolbarProps) {
+export function IconToolbar() {
   const { activeTool, leftPanelView, rightPanelOpen, setActiveTool, setLeftPanelView, setRightPanelOpen } =
     useImprinter();
   const isMobile = useIsMobile();
 
-  function handlePanelToggle(view: "designs" | "assets" | "templates" | "products") {
+  function handlePanelToggle(view: LeftPanelView) {
     setLeftPanelView(leftPanelView === view ? null : view);
     // A phone has room for one panel at a time
     if (isMobile) setRightPanelOpen(false);
@@ -70,10 +63,7 @@ export function IconToolbar({ className }: IconToolbarProps) {
   return (
     <div
       aria-label="Tools"
-      className={cn(
-        "flex shrink-0 items-center gap-1 bg-background p-1 max-md:border-t md:w-13 md:flex-col md:border-r md:py-2",
-        className,
-      )}
+      className="flex shrink-0 items-center gap-1 bg-background p-1 max-md:border-t md:w-13 md:flex-col md:border-r md:py-2"
       role="toolbar"
     >
       {PANEL_TOOLS.map(({ icon, label, view }) =>

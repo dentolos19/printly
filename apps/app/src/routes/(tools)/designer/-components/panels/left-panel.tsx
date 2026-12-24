@@ -1,7 +1,8 @@
 import { Image as ImageIcon, Loader2, Sparkles, Upload } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { FallbackImage } from "#/components/fallback-image";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
@@ -9,12 +10,11 @@ import { Skeleton } from "#/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { Textarea } from "#/components/ui/textarea";
 import { useServer } from "#/lib/providers/server";
-import type { Asset } from "#/lib/server/asset";
+import { type Asset, getAssetUrl } from "#/lib/server/asset";
 import { CopyrightError } from "#/lib/server/request";
 import { cn } from "#/lib/utils";
-import { FallbackImage } from "#/routes/(tools)/-shared/components/fallback-image";
-import { ToolPanel } from "#/routes/(tools)/-shared/components/tool-panel";
-import { useDesigner } from "#/routes/(tools)/designer/-components/hooks";
+import { ToolPanel } from "#/routes/(tools)/-components/tool-panel";
+import { useDesigner } from "#/routes/(tools)/designer/-components/hooks/use-designer";
 import { ART_STYLES, type ArtStyle, type ToolType } from "#/routes/(tools)/designer/-types";
 
 const PANEL_TITLES: Partial<Record<ToolType, string>> = {
@@ -39,10 +39,6 @@ export function LeftPanel() {
   );
 }
 
-// ============================================================================
-// AI Generator Panel
-// ============================================================================
-
 function AIGeneratorPanel() {
   const { generatedImages, isGenerating, generateImage, addImage } = useDesigner();
   const [prompt, setPrompt] = useState("");
@@ -52,7 +48,7 @@ function AIGeneratorPanel() {
     if (!prompt.trim() || isGenerating) return;
     generateImage(prompt.trim(), selectedStyle)
       .then((meta) => {
-        if (meta?.promptRewritten) {
+        if (meta.promptRewritten) {
           toast.info(meta.rewriteExplanation || "Your prompt was modified to avoid copyrighted material.");
         }
       })
@@ -70,13 +66,7 @@ function AIGeneratorPanel() {
     }
   }
 
-  function handleImageClick(url: string) {
-    addImage(url);
-  }
-
-  function handleStyleClick(style: ArtStyle) {
-    setSelectedStyle(selectedStyle === style ? undefined : style);
-  }
+  const style = ART_STYLES.find(({ value }) => value === selectedStyle);
 
   return (
     <div className={"flex flex-col gap-4 p-3"}>
@@ -92,7 +82,7 @@ function AIGeneratorPanel() {
               )}
               disabled={isGenerating}
               key={style.value}
-              onClick={() => handleStyleClick(style.value)}
+              onClick={() => setSelectedStyle(selectedStyle === style.value ? undefined : style.value)}
               size={"sm"}
               type={"button"}
               variant={selectedStyle === style.value ? "default" : "outline"}
@@ -101,11 +91,7 @@ function AIGeneratorPanel() {
             </Button>
           ))}
         </div>
-        {selectedStyle && (
-          <p className={"text-xs text-muted-foreground"}>
-            {ART_STYLES.find((s) => s.value === selectedStyle)?.description}
-          </p>
-        )}
+        {style && <p className="text-xs text-muted-foreground">{style.description}</p>}
       </div>
 
       {/* Prompt input */}
@@ -127,7 +113,7 @@ function AIGeneratorPanel() {
           type={"button"}
         >
           {isGenerating ? <Loader2 className="animate-spin" /> : <Sparkles />}
-          Generate {selectedStyle ? `(${ART_STYLES.find((s) => s.value === selectedStyle)?.label})` : ""}
+          Generate {style && `(${style.label})`}
         </Button>
       </div>
 
@@ -151,13 +137,13 @@ function AIGeneratorPanel() {
                   "outline-none hover:ring-2 hover:ring-ring focus-visible:ring-3 focus-visible:ring-ring/50",
                 )}
                 key={image.id}
-                onClick={() => handleImageClick(image.url)}
+                onClick={() => addImage(getAssetUrl(image.id))}
                 type={"button"}
               >
                 <img
                   alt={image.prompt}
                   className={"h-full w-full object-cover transition-transform group-hover:scale-105"}
-                  src={image.url}
+                  src={getAssetUrl(image.id)}
                 />
                 <div
                   className={cn(
@@ -191,67 +177,37 @@ function AIGeneratorPanel() {
   );
 }
 
-// ============================================================================
-// Shapes Panel
-// ============================================================================
-
 function ShapesPanel() {
   const { addRectangle, addCircle, addTriangle, addLine, setActiveTool } = useDesigner();
 
   const shapes = [
+    { label: "Rectangle", className: "size-8 rounded-sm bg-blue-500", add: addRectangle },
+    { label: "Circle", className: "size-8 rounded-full bg-green-500", add: addCircle },
     {
-      id: "rect",
-      label: "Rectangle",
-      onClick: () => {
-        addRectangle();
-        setActiveTool("select");
-      },
-    },
-    {
-      id: "circle",
-      label: "Circle",
-      onClick: () => {
-        addCircle();
-        setActiveTool("select");
-      },
-    },
-    {
-      id: "triangle",
       label: "Triangle",
-      onClick: () => {
-        addTriangle();
-        setActiveTool("select");
-      },
+      className: "size-8 bg-amber-500 [clip-path:polygon(50%_0,100%_100%,0_100%)]",
+      add: addTriangle,
     },
-    {
-      id: "line",
-      label: "Line",
-      onClick: () => {
-        addLine();
-        setActiveTool("select");
-      },
-    },
+    { label: "Line", className: "h-1 w-8 bg-foreground", add: addLine },
   ];
 
   return (
-    <div className={"flex flex-col gap-4 p-3"}>
-      <Label className={"text-xs font-medium text-muted-foreground"}>Basic Shapes</Label>
-      <div className={"grid grid-cols-2 gap-2"}>
-        {shapes.map((shape) => (
+    <div className="flex flex-col gap-4 p-3">
+      <Label className="text-xs font-medium text-muted-foreground">Basic Shapes</Label>
+      <div className="grid grid-cols-2 gap-2">
+        {shapes.map(({ add, className, label }) => (
           <Button
-            className={"aspect-square h-auto flex-col gap-2"}
-            key={shape.id}
-            onClick={shape.onClick}
-            type={"button"}
-            variant={"outline"}
+            className="aspect-square h-auto flex-col gap-2"
+            key={label}
+            onClick={() => {
+              add();
+              setActiveTool("select");
+            }}
+            type="button"
+            variant="outline"
           >
-            {shape.id === "rect" && <div className={"h-8 w-8 rounded-sm bg-blue-500"} />}
-            {shape.id === "circle" && <div className={"h-8 w-8 rounded-full bg-green-500"} />}
-            {shape.id === "triangle" && (
-              <div className="size-8 bg-amber-500 [clip-path:polygon(50%_0,100%_100%,0_100%)]" />
-            )}
-            {shape.id === "line" && <div className={"h-1 w-8 bg-foreground"} />}
-            <span className={"text-xs"}>{shape.label}</span>
+            <div className={className} />
+            <span className="text-xs">{label}</span>
           </Button>
         ))}
       </div>
@@ -259,23 +215,19 @@ function ShapesPanel() {
   );
 }
 
-// ============================================================================
-// Stickers Panel
-// ============================================================================
+const STICKERS = [
+  { emoji: "⭐", label: "Star" },
+  { emoji: "❤️", label: "Heart" },
+  { emoji: "🔥", label: "Fire" },
+  { emoji: "👍", label: "Thumbs Up" },
+  { emoji: "😊", label: "Smile" },
+  { emoji: "🎉", label: "Party Popper" },
+  { emoji: "🚀", label: "Rocket" },
+  { emoji: "✅", label: "Check Mark" },
+];
 
 function StickersPanel() {
   const { addText, setActiveTool } = useDesigner();
-
-  const stickers = [
-    { id: "star", emoji: "⭐", label: "Star" },
-    { id: "heart", emoji: "❤️", label: "Heart" },
-    { id: "fire", emoji: "🔥", label: "Fire" },
-    { id: "thumbsup", emoji: "👍", label: "Thumbs Up" },
-    { id: "smile", emoji: "😊", label: "Smile" },
-    { id: "party", emoji: "🎉", label: "Party Popper" },
-    { id: "rocket", emoji: "🚀", label: "Rocket" },
-    { id: "check", emoji: "✅", label: "Check Mark" },
-  ];
 
   function handleStickerClick(emoji: string) {
     addText(emoji);
@@ -286,11 +238,11 @@ function StickersPanel() {
     <div className={"flex flex-col gap-4 p-3"}>
       <Label className={"text-xs font-medium text-muted-foreground"}>Emoji Stickers</Label>
       <div className={"grid grid-cols-4 gap-2"}>
-        {stickers.map((sticker) => (
+        {STICKERS.map((sticker) => (
           <Button
             aria-label={`Add ${sticker.label}`}
             className="aspect-square h-auto text-2xl"
-            key={sticker.id}
+            key={sticker.label}
             onClick={() => handleStickerClick(sticker.emoji)}
             type={"button"}
             variant={"outline"}
@@ -303,10 +255,6 @@ function StickersPanel() {
   );
 }
 
-// ============================================================================
-// Assets Panel
-// ============================================================================
-
 function AssetsPanel() {
   const { addImage, setActiveTool } = useDesigner();
   const { api } = useServer();
@@ -316,90 +264,48 @@ function AssetsPanel() {
   const [isLoadingAssets, setIsLoadingAssets] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
 
-  const loadAssets = useCallback(() => {
-    setIsLoadingAssets(true);
+  useEffect(() => {
     api.asset
       .getAssets()
-      .then((data) => {
-        const imageAssets = data.filter((asset) => asset.type.startsWith("image/"));
-        setAssets(imageAssets);
-      })
-      .catch((error) => {
-        console.error("Failed to load assets:", error);
-      })
-      .finally(() => {
-        setIsLoadingAssets(false);
-      });
+      .then((assets) => setAssets(assets.filter((asset) => asset.type.startsWith("image/"))))
+      .catch((error) => console.error("Failed to load assets:", error))
+      .finally(() => setIsLoadingAssets(false));
   }, [api.asset]);
 
-  useEffect(() => {
-    loadAssets();
-  }, [api.asset, loadAssets]);
+  function placeAsset(id: string) {
+    addImage(getAssetUrl(id));
+    setActiveTool("select");
+  }
 
-  function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  async function uploadImage(getFile: () => File | Promise<File>, failure: string) {
     setIsUploading(true);
-    api.asset
-      .uploadAsset(file)
-      .then((asset) => {
-        const assetUrl = `/assets/${asset.id}/view`;
-        addImage(assetUrl);
-        setActiveTool("select");
-        loadAssets();
-      })
-      .catch((error: unknown) => {
-        toast.error(error instanceof CopyrightError ? error.message : "The image could not be uploaded.");
-      })
-      .finally(() => {
-        setIsUploading(false);
-        if (fileInputRef.current) {
-          fileInputRef.current.value = "";
-        }
-      });
+    try {
+      const { id } = await api.asset.uploadAsset(await getFile());
+      placeAsset(id);
+    } catch (error) {
+      console.error("Failed to upload the image:", error);
+      toast.error(error instanceof CopyrightError ? error.message : failure);
+    } finally {
+      setIsUploading(false);
+    }
+  }
+
+  function handleFileSelect(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) void uploadImage(() => file, "The image could not be uploaded.");
   }
 
   function handleUrlSubmit() {
-    if (!imageUrl.trim()) return;
+    const url = imageUrl.trim();
+    if (!url || isUploading) return;
 
-    setIsUploading(true);
-    globalThis
-      .fetch(imageUrl.trim())
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error("Failed to fetch image from URL");
-        }
-        return response.blob();
-      })
-      .then((blob) => {
-        const fileName = imageUrl.split("/").pop() || "image.png";
-        const file = new File([blob], fileName, { type: blob.type });
-        return api.asset.uploadAsset(file);
-      })
-      .then((asset) => {
-        const assetUrl = `/assets/${asset.id}/view`;
-        addImage(assetUrl);
-        setImageUrl("");
-        setActiveTool("select");
-        loadAssets();
-      })
-      .catch((error: unknown) => {
-        toast.error(
-          error instanceof CopyrightError
-            ? error.message
-            : "That address could not be read. Save the image, then choose the file instead.",
-        );
-      })
-      .finally(() => {
-        setIsUploading(false);
-      });
-  }
-
-  function handleAssetClick(assetId: string) {
-    const assetUrl = `/assets/${assetId}/view`;
-    addImage(assetUrl);
-    setActiveTool("select");
+    void uploadImage(async () => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`The image answered with ${response.status}.`);
+      const blob = await response.blob();
+      return new File([blob], url.split("/").pop() || "image.png", { type: blob.type });
+    }, "That address could not be read. Save the image, then choose the file instead.");
   }
 
   return (
@@ -432,13 +338,13 @@ function AssetsPanel() {
                       "outline-none hover:ring-2 hover:ring-ring focus-visible:ring-3 focus-visible:ring-ring/50",
                     )}
                     key={asset.id}
-                    onClick={() => handleAssetClick(asset.id)}
+                    onClick={() => placeAsset(asset.id)}
                     type={"button"}
                   >
                     <FallbackImage
                       alt={asset.name}
                       className={"h-full w-full object-cover transition-transform group-hover:scale-105"}
-                      src={`/assets/${asset.id}/view`}
+                      src={getAssetUrl(asset.id)}
                     />
                     <div
                       className={cn(
@@ -497,9 +403,7 @@ function AssetsPanel() {
                   disabled={isUploading}
                   onChange={(e) => setImageUrl(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && !isUploading) {
-                      handleUrlSubmit();
-                    }
+                    if (e.key === "Enter") handleUrlSubmit();
                   }}
                   placeholder={"https://..."}
                   type={"url"}

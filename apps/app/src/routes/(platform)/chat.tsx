@@ -19,11 +19,11 @@ import { Input } from "#/components/ui/input";
 import { Textarea } from "#/components/ui/textarea";
 import { useChat } from "#/hooks/use-chat";
 import { useServer } from "#/lib/providers/server";
-import { conversationSearch } from "#/lib/search";
+import { textSearch } from "#/lib/search";
 import type { ConversationSummary } from "#/lib/server/conversation";
 
 export const Route = createFileRoute("/(platform)/chat")({
-  validateSearch: conversationSearch,
+  validateSearch: textSearch("conversation"),
   component: ChatPage,
 });
 

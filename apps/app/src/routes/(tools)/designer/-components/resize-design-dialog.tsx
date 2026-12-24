@@ -15,8 +15,8 @@ import { Label } from "#/components/ui/label";
 import { ScrollArea } from "#/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { cn } from "#/lib/utils";
-import type { CanvasSize } from "#/routes/(tools)/designer/-types";
-import { CANVAS_PRESETS } from "#/routes/(tools)/designer/-types";
+
+import { CANVAS_PRESETS, type CanvasPreset, type CanvasSize } from "../-types";
 
 type ResizeDesignDialogProps = {
   open: boolean;
@@ -31,14 +31,10 @@ export function ResizeDesignDialog({ open, onOpenChange, currentSize, onResize }
   const [scaleContent, setScaleContent] = useState(true);
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null);
 
-  function handlePresetSelect(preset: (typeof CANVAS_PRESETS)[number]) {
+  function handlePresetSelect(preset: CanvasPreset) {
     setWidth(preset.width);
     setHeight(preset.height);
     setSelectedPreset(preset.name);
-  }
-
-  function handleCustomChange() {
-    setSelectedPreset(null);
   }
 
   function handleSubmit() {
@@ -55,10 +51,6 @@ export function ResizeDesignDialog({ open, onOpenChange, currentSize, onResize }
     }
     onOpenChange(newOpen);
   }
-
-  const socialPresets = CANVAS_PRESETS.filter((p) => p.category === "social");
-  const printPresets = CANVAS_PRESETS.filter((p) => p.category === "print");
-  const presentationPresets = CANVAS_PRESETS.filter((p) => p.category === "presentation");
 
   return (
     <Dialog onOpenChange={handleOpenChange} open={open}>
@@ -79,80 +71,32 @@ export function ResizeDesignDialog({ open, onOpenChange, currentSize, onResize }
           <TabsContent className={"mt-4"} value={"presets"}>
             <ScrollArea className={"h-64 pr-4"}>
               <div className={"space-y-4"}>
-                <div>
-                  <h4 className={"mb-2 text-sm font-medium text-muted-foreground"}>Social Media</h4>
-                  <div className={"grid grid-cols-2 gap-2"}>
-                    {socialPresets.map((preset) => (
-                      <Button
-                        className={cn(
-                          "h-auto justify-start py-2",
-                          selectedPreset === preset.name && "border-ring bg-ring/5",
-                        )}
-                        key={preset.name}
-                        onClick={() => handlePresetSelect(preset)}
-                        type={"button"}
-                        variant={"outline"}
-                      >
-                        <div className={"text-left"}>
-                          <div className={"text-sm font-medium"}>{preset.name}</div>
-                          <div className={"text-xs text-muted-foreground"}>
-                            {preset.width} × {preset.height}
+                {Object.entries(CANVAS_PRESETS).map(([category, presets]) => (
+                  <div key={category}>
+                    <h4 className={"mb-2 text-sm font-medium text-muted-foreground"}>{category}</h4>
+                    <div className={"grid grid-cols-2 gap-2"}>
+                      {presets.map((preset) => (
+                        <Button
+                          className={cn(
+                            "h-auto justify-start py-2",
+                            selectedPreset === preset.name && "border-ring bg-ring/5",
+                          )}
+                          key={preset.name}
+                          onClick={() => handlePresetSelect(preset)}
+                          type={"button"}
+                          variant={"outline"}
+                        >
+                          <div className={"text-left"}>
+                            <div className={"text-sm font-medium"}>{preset.name}</div>
+                            <div className={"text-xs text-muted-foreground"}>
+                              {preset.width} × {preset.height}
+                            </div>
                           </div>
-                        </div>
-                      </Button>
-                    ))}
+                        </Button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-
-                <div>
-                  <h4 className={"mb-2 text-sm font-medium text-muted-foreground"}>Print</h4>
-                  <div className={"grid grid-cols-2 gap-2"}>
-                    {printPresets.map((preset) => (
-                      <Button
-                        className={cn(
-                          "h-auto justify-start py-2",
-                          selectedPreset === preset.name && "border-ring bg-ring/5",
-                        )}
-                        key={preset.name}
-                        onClick={() => handlePresetSelect(preset)}
-                        type={"button"}
-                        variant={"outline"}
-                      >
-                        <div className={"text-left"}>
-                          <div className={"text-sm font-medium"}>{preset.name}</div>
-                          <div className={"text-xs text-muted-foreground"}>
-                            {preset.width} × {preset.height}
-                          </div>
-                        </div>
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <h4 className={"mb-2 text-sm font-medium text-muted-foreground"}>Presentation</h4>
-                  <div className={"grid grid-cols-2 gap-2"}>
-                    {presentationPresets.map((preset) => (
-                      <Button
-                        className={cn(
-                          "h-auto justify-start py-2",
-                          selectedPreset === preset.name && "border-ring bg-ring/5",
-                        )}
-                        key={preset.name}
-                        onClick={() => handlePresetSelect(preset)}
-                        type={"button"}
-                        variant={"outline"}
-                      >
-                        <div className={"text-left"}>
-                          <div className={"text-sm font-medium"}>{preset.name}</div>
-                          <div className={"text-xs text-muted-foreground"}>
-                            {preset.width} × {preset.height}
-                          </div>
-                        </div>
-                      </Button>
-                    ))}
-                  </div>
-                </div>
+                ))}
               </div>
             </ScrollArea>
           </TabsContent>
@@ -167,7 +111,7 @@ export function ResizeDesignDialog({ open, onOpenChange, currentSize, onResize }
                   min={100}
                   onChange={(e) => {
                     setWidth(Number(e.target.value));
-                    handleCustomChange();
+                    setSelectedPreset(null);
                   }}
                   type={"number"}
                   value={width}
@@ -181,7 +125,7 @@ export function ResizeDesignDialog({ open, onOpenChange, currentSize, onResize }
                   min={100}
                   onChange={(e) => {
                     setHeight(Number(e.target.value));
-                    handleCustomChange();
+                    setSelectedPreset(null);
                   }}
                   type={"number"}
                   value={height}

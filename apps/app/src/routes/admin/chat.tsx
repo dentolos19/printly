@@ -6,11 +6,11 @@ import { ConversationWorkspace } from "#/components/chat/conversation-workspace"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { useChat } from "#/hooks/use-chat";
 import { useServer } from "#/lib/providers/server";
-import { conversationSearch } from "#/lib/search";
+import { textSearch } from "#/lib/search";
 import type { ConversationPriority, ConversationStatus } from "#/lib/server/conversation";
 
 export const Route = createFileRoute("/admin/chat")({
-  validateSearch: conversationSearch,
+  validateSearch: textSearch("conversation"),
   component: AdminChatPage,
 });
 

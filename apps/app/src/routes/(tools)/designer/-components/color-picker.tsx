@@ -11,9 +11,8 @@ type ColorPickerProps = {
   color: string;
   onChange: (color: string) => void;
   /** Runs once when the picker closes, after any number of changes. */
-  onCommit?: () => void;
-  label?: string;
-  className?: string;
+  onCommit: () => void;
+  label: string;
 };
 
 const PRESET_COLORS = [
@@ -39,7 +38,7 @@ const PRESET_COLORS = [
   "#78716c",
 ];
 
-export function ColorPicker({ color, onChange, onCommit, label, className }: ColorPickerProps) {
+export function ColorPicker({ color, onChange, onCommit, label }: ColorPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   const initialColorRef = useRef(color);
@@ -47,11 +46,7 @@ export function ColorPicker({ color, onChange, onCommit, label, className }: Col
   function handleOpenChange(open: boolean) {
     setIsOpen(open);
     if (open) initialColorRef.current = color;
-    else if (color !== initialColorRef.current) onCommit?.();
-  }
-
-  function handlePresetClick(presetColor: string) {
-    onChange(presetColor);
+    else if (color !== initialColorRef.current) onCommit();
   }
 
   function handleEyeDropper() {
@@ -66,8 +61,8 @@ export function ColorPicker({ color, onChange, onCommit, label, className }: Col
   }
 
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
-      {label && <Label className={"text-xs text-muted-foreground"}>{label}</Label>}
+    <div className="flex flex-col gap-1.5">
+      <Label className="text-xs text-muted-foreground">{label}</Label>
       <Popover onOpenChange={handleOpenChange} open={isOpen}>
         <PopoverTrigger asChild>
           <Button
@@ -124,7 +119,7 @@ export function ColorPicker({ color, onChange, onCommit, label, className }: Col
                       color === presetColor && "ring-2 ring-ring ring-offset-1",
                     )}
                     key={presetColor}
-                    onClick={() => handlePresetClick(presetColor)}
+                    onClick={() => onChange(presetColor)}
                     style={{ backgroundColor: presetColor }}
                     type={"button"}
                   />

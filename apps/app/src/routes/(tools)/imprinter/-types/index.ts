@@ -1,32 +1,17 @@
 import type { Design } from "#/lib/server/design";
 import type { ProductResponse, ProductVariantResponse } from "#/lib/server/product";
 
-// Print areas are now dynamic based on the model
-export type PrintArea = string; // Dynamic print area ID
-
-// Print area configuration for a model
 export type PrintAreaConfig = {
   id: string;
   name: string;
   meshName?: string | null;
   rayDirection: [number, number, number];
-  displayOrder?: number;
-  isAutoDetected?: boolean;
 };
 
-// Model configuration
-export type ModelConfig = {
-  id: string;
-  name: string;
-  modelUrl: string;
-  printAreas: PrintAreaConfig[];
-};
-
-// Selected product info
 export type SelectedProduct = {
   product: ProductResponse;
   variant: ProductVariantResponse | null;
-} | null;
+};
 
 export type Transform3D = {
   position: [number, number, number];
@@ -34,53 +19,57 @@ export type Transform3D = {
   scale: [number, number, number];
 };
 
-// Decal source can be an uploaded image, a design from the library, or generated text
-export type DecalSource =
-  | { type: "design"; designId: string; designData: Design }
-  | { type: "image"; assetId: string; name: string }
-  | { type: "text"; text: string; fontFamily: string; fontSize: number; color: string };
-
-export type AppliedDesign = {
-  id: string;
-  name?: string;
-  designId: string;
-  designData: Design;
-  printArea: PrintArea;
-  transform: Transform3D;
-  opacity: number;
-  // Layer system
-  zIndex: number;
-  visible: boolean;
-  locked: boolean;
-  // Placement mode used when this decal was created
-  placementMode: PlacementMode;
-  // Optional source info for non-design decals
-  source?: DecalSource;
+export type TextSource = {
+  type: "text";
+  text: string;
+  fontFamily: string;
+  fontSize: number;
+  color: string;
 };
+
+export type ImageSource = {
+  type: "image";
+  assetId: string;
+  name: string;
+};
+
+/** What a print shows: a design from the library, an uploaded image, or text. */
+export type PrintSource = { type: "design"; designId: string } | ImageSource | TextSource;
 
 export type PlacementMode = "zone" | "free";
 
-export type CameraState = {
-  position: [number, number, number];
-  target: [number, number, number];
+export type AppliedDesign = {
+  id: string;
+  name: string;
+  designId: string;
+  designData: Pick<Design, "id" | "name" | "coverId">;
+  printArea: string;
+  transform: Transform3D;
+  opacity: number;
+  zIndex: number;
+  visible: boolean;
+  locked: boolean;
+  placementMode: PlacementMode;
+  source: PrintSource;
 };
 
+/** A print as it is saved. Imprints from before layers, on 2026-02-16, hold only designs and lack the newer fields. */
+export type SavedPrint = Omit<AppliedDesign, "locked" | "name" | "placementMode" | "source" | "visible" | "zIndex"> &
+  Partial<AppliedDesign>;
+
+/** An imprint's `data`, as it is saved. */
 export type ImprinterData = {
   version: string;
   productId: string | null;
   variantId: string | null;
   productColor: string;
-  appliedDesigns: AppliedDesign[];
-  cameraState: CameraState;
+  appliedDesigns: SavedPrint[];
 };
 
-export type SaveStatus = "idle" | "saving" | "saved" | "error";
+export type Tool = "select" | "text";
 
-export type Tool = "select" | "move" | "rotate" | "scale" | "color-picker" | "place" | "text";
+export type LeftPanelView = "designs" | "assets" | "products" | null;
 
-export type LeftPanelView = "designs" | "assets" | "templates" | "products" | null;
-
-// Export resolution presets
 export type ExportPreset = {
   label: string;
   width: number;
@@ -94,11 +83,3 @@ export const EXPORT_PRESETS: ExportPreset[] = [
   { label: "Square (1080)", width: 1080, height: 1080 },
   { label: "Square (2160)", width: 2160, height: 2160 },
 ];
-
-// Undo/redo action
-export type HistoryAction = {
-  type: "add" | "remove" | "update" | "reorder";
-  designId: string;
-  before: AppliedDesign | null;
-  after: AppliedDesign | null;
-};

@@ -29,13 +29,9 @@ import {
   ContextMenuTrigger,
 } from "#/components/ui/context-menu";
 
-import { useDesigner } from "./hooks";
+import { useDesigner } from "./hooks/use-designer";
 
-type CanvasContextMenuProps = {
-  children: ReactNode;
-};
-
-export function CanvasContextMenu({ children }: CanvasContextMenuProps) {
+export function CanvasContextMenu({ children }: { children: ReactNode }) {
   const {
     selectedObjects,
     copySelected,
@@ -55,7 +51,6 @@ export function CanvasContextMenu({ children }: CanvasContextMenuProps) {
 
   const hasSelection = selectedObjects.length > 0;
   const hasMultipleSelection = selectedObjects.length > 1;
-  const canGroup = selectedObjects.length > 1;
   const canUngroup = selectedObjects.length === 1 && selectedObjects[0]?.type === "group";
 
   return (
@@ -89,7 +84,7 @@ export function CanvasContextMenu({ children }: CanvasContextMenuProps) {
           <ContextMenuShortcut>⌫</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem disabled={!canGroup} onClick={groupSelected}>
+        <ContextMenuItem disabled={!hasMultipleSelection} onClick={groupSelected}>
           <Group />
           Group
           <ContextMenuShortcut>⌘G</ContextMenuShortcut>
@@ -102,7 +97,7 @@ export function CanvasContextMenu({ children }: CanvasContextMenuProps) {
         <ContextMenuSeparator />
         {hasSelection && (
           <ContextMenuSub>
-            <ContextMenuSubTrigger disabled={!hasSelection}>
+            <ContextMenuSubTrigger>
               <ArrowUp />
               Layer
             </ContextMenuSubTrigger>
@@ -128,7 +123,7 @@ export function CanvasContextMenu({ children }: CanvasContextMenuProps) {
         )}
         {hasMultipleSelection && (
           <ContextMenuSub>
-            <ContextMenuSubTrigger disabled={!hasMultipleSelection}>
+            <ContextMenuSubTrigger>
               <AlignCenter />
               Align
             </ContextMenuSubTrigger>
@@ -163,7 +158,7 @@ export function CanvasContextMenu({ children }: CanvasContextMenuProps) {
         )}
         {selectedObjects.length >= 3 && (
           <ContextMenuSub>
-            <ContextMenuSubTrigger disabled={selectedObjects.length < 3}>
+            <ContextMenuSubTrigger>
               <AlignHorizontalDistributeCenter />
               Distribute
             </ContextMenuSubTrigger>

@@ -1,19 +1,17 @@
 import { Decal, Environment, OrbitControls, PerspectiveCamera, useGLTF, useTexture } from "@react-three/drei";
 import { Canvas, createPortal, useFrame, useThree } from "@react-three/fiber";
-import type { ComponentRef, ErrorInfo, ReactNode } from "react";
+import type { ComponentRef, DragEvent, ErrorInfo, ReactNode } from "react";
 import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
-import type { AppliedDesign, PrintAreaConfig } from "#/routes/(tools)/imprinter/-types";
+import { getAssetUrl } from "#/lib/server/asset";
 
+import type { AppliedDesign, PrintAreaConfig } from "../-types";
 import { getFramingDistance } from "../-utils/camera";
-import { useImprinter } from "./hooks/use-imprinter";
+import { getCoverUrl } from "../-utils/print";
+import { type Capture, useImprinter } from "./hooks/use-imprinter";
 
 const MODEL_NAME = "imprinter-model";
-
-// ============================================================================
-// Math & Transform Logic
-// ============================================================================
 
 function calculateDecalTransform(
   targetMesh: THREE.Mesh,
@@ -93,10 +91,6 @@ class AssetErrorBoundary extends Component<{ children: ReactNode; fallback?: Rea
   }
 }
 
-// ============================================================================
-// Components
-// ============================================================================
-
 function DesignDecal({
   design,
   targetMesh,
@@ -111,14 +105,7 @@ function DesignDecal({
   /** Prints on one surface overlap, so later layers must be drawn after earlier ones. */
   order: number;
 }) {
-  if (!design.designData) return null;
-
-  const textureUrl = design.designData.coverId
-    ? design.designData.coverId.startsWith("blob:") || design.designData.coverId.startsWith("data:")
-      ? design.designData.coverId
-      : `/assets/${design.designData.coverId}/view`
-    : null;
-
+  const textureUrl = getCoverUrl(design);
   if (!textureUrl) return null;
 
   return (
@@ -248,7 +235,7 @@ type MeshMap = {
 };
 
 // Dynamic model loader component
-function DynamicModel({ url, color }: { url: string; color: string }) {
+function DynamicModel({ url, color, onLoad }: { url: string; color: string; onLoad: () => void }) {
   const { scene } = useGLTF(url);
   const modelRef = useRef<THREE.Group>(null);
 
@@ -275,14 +262,14 @@ function DynamicModel({ url, color }: { url: string; color: string }) {
       }
       // Add cloned scene
       modelRef.current.add(clonedScene);
+      onLoad();
     }
-  }, [scene, color]);
+  }, [scene, color, onLoad]);
 
   return <group ref={modelRef} />;
 }
 
-// Placeholder when no model is selected
-function NoModelPlaceholder() {
+function LoadingModel() {
   return (
     <mesh>
       <boxGeometry args={[1, 1.5, 0.5]} />
@@ -298,99 +285,79 @@ function CanvasModel() {
   const [meshes, setMeshes] = useState<MeshMap>({ body: null, leftSleeve: null, rightSleeve: null });
   const maxAnisotropy = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
 
-  // Only render visible designs
-  const visibleDesigns = useMemo(() => appliedDesigns.filter((d) => d.visible !== false), [appliedDesigns]);
+  const visibleDesigns = useMemo(() => appliedDesigns.filter((design) => design.visible), [appliedDesigns]);
+  const printAreaConfigMap = useMemo(
+    () => new Map(availablePrintAreas.map((config) => [config.id, config])),
+    [availablePrintAreas],
+  );
 
-  // Create a map of print area ID to config for quick lookup
-  const printAreaConfigMap = useMemo(() => {
-    const map = new Map<string, PrintAreaConfig>();
-    availablePrintAreas.forEach((config) => {
-      map.set(config.id, config);
-    });
-    return map;
-  }, [availablePrintAreas]);
-
-  // Get model URL from selected product - use proxied URL to avoid CORS issues
-  const modelUrl = selectedProduct?.product.modelId ? `/assets/${selectedProduct.product.modelId}/view` : null;
+  const modelUrl = selectedProduct?.product.modelId ? getAssetUrl(selectedProduct.product.modelId) : null;
 
   // Find and categorize meshes by position and material
-  useEffect(() => {
+  const handleLoad = useCallback(() => {
     if (!modelRef.current) return;
 
-    // Small delay to allow the model to load
-    const timer = setTimeout(() => {
-      if (!modelRef.current) return;
+    modelRef.current.position.set(0, 0, 0);
+    modelRef.current.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(modelRef.current);
+    const center = box.getCenter(new THREE.Vector3());
+    modelRef.current.position.sub(center);
+    modelRef.current.updateMatrixWorld(true);
 
-      const box = new THREE.Box3().setFromObject(modelRef.current);
-      const center = box.getCenter(new THREE.Vector3());
-      modelRef.current.position.sub(center);
+    let bodyMesh: THREE.Mesh | null = null;
+    let leftSleeveMesh: THREE.Mesh | null = null;
+    let rightSleeveMesh: THREE.Mesh | null = null;
+    let maxBodyDimension = 0;
 
-      let bodyMesh: THREE.Mesh | null = null;
-      let leftSleeveMesh: THREE.Mesh | null = null;
-      let rightSleeveMesh: THREE.Mesh | null = null;
-      let maxBodyDimension = 0;
+    modelRef.current.traverse((child: THREE.Object3D) => {
+      if (child instanceof THREE.Mesh) {
+        if (child.material) {
+          const material = child.material as THREE.MeshStandardMaterial;
+          material.color = new THREE.Color(productColor);
 
-      modelRef.current.traverse((child: THREE.Object3D) => {
-        if (child instanceof THREE.Mesh) {
-          if (child.material) {
-            const material = child.material as THREE.MeshStandardMaterial;
-            material.color = new THREE.Color(productColor);
+          // Categorize mesh by material name or position
+          const materialName = material.name?.toLowerCase() || "";
+          child.geometry.computeBoundingBox();
+          const bbox = child.geometry.boundingBox;
 
-            // Categorize mesh by material name or position
-            const materialName = material.name?.toLowerCase() || "";
-            child.geometry.computeBoundingBox();
-            const bbox = child.geometry.boundingBox;
+          if (bbox) {
+            const meshCenter = bbox.getCenter(new THREE.Vector3());
+            child.localToWorld(meshCenter);
+            const size = new THREE.Vector3();
+            bbox.getSize(size);
+            const dimension = size.length();
 
-            if (bbox) {
-              const meshCenter = bbox.getCenter(new THREE.Vector3());
-              child.localToWorld(meshCenter);
-              const size = new THREE.Vector3();
-              bbox.getSize(size);
-              const dimension = size.length();
-
-              // Check if it's a sleeve based on material name or position
-              if (materialName.includes("sleeve")) {
-                if (meshCenter.x < -0.1 && !leftSleeveMesh) {
-                  leftSleeveMesh = child;
-                } else if (meshCenter.x > 0.1 && !rightSleeveMesh) {
-                  rightSleeveMesh = child;
-                }
-              } else if (materialName.includes("body") || materialName.includes("main")) {
-                // Body mesh
-                if (dimension > maxBodyDimension) {
-                  maxBodyDimension = dimension;
-                  bodyMesh = child;
-                }
-              } else {
-                // Fallback: largest mesh as body
-                if (dimension > maxBodyDimension) {
-                  maxBodyDimension = dimension;
-                  bodyMesh = child;
-                }
+            // Check if it's a sleeve based on material name or position
+            if (materialName.includes("sleeve")) {
+              if (meshCenter.x < -0.1 && !leftSleeveMesh) {
+                leftSleeveMesh = child;
+              } else if (meshCenter.x > 0.1 && !rightSleeveMesh) {
+                rightSleeveMesh = child;
               }
+            } else if (dimension > maxBodyDimension) {
+              maxBodyDimension = dimension;
+              bodyMesh = child;
             }
           }
         }
-      });
-
-      // Fallback: if no specific meshes found, use the largest as body
-      if (!bodyMesh) {
-        modelRef.current.traverse((child: THREE.Object3D) => {
-          if (!bodyMesh && child instanceof THREE.Mesh) {
-            bodyMesh = child;
-          }
-        });
       }
+    });
 
-      setMeshes({
-        body: bodyMesh,
-        leftSleeve: leftSleeveMesh,
-        rightSleeve: rightSleeveMesh,
+    // Fallback: if no specific meshes found, use the largest as body
+    if (!bodyMesh) {
+      modelRef.current.traverse((child: THREE.Object3D) => {
+        if (!bodyMesh && child instanceof THREE.Mesh) {
+          bodyMesh = child;
+        }
       });
-    }, 100);
+    }
 
-    return () => clearTimeout(timer);
-  }, [productColor, modelUrl]);
+    setMeshes({
+      body: bodyMesh,
+      leftSleeve: leftSleeveMesh,
+      rightSleeve: rightSleeveMesh,
+    });
+  }, [productColor]);
 
   useFrame(() => {
     if (modelRef.current) {
@@ -424,17 +391,9 @@ function CanvasModel() {
         if (hit?.object instanceof THREE.Mesh) return hit.object;
       }
 
-      // Fallback to hardcoded logic
-      switch (printArea) {
-        case "left-sleeve":
-          return meshes.leftSleeve || meshes.body;
-        case "right-sleeve":
-          return meshes.rightSleeve || meshes.body;
-        case "front":
-        case "back":
-        default:
-          return meshes.body;
-      }
+      if (printArea === "left-sleeve") return meshes.leftSleeve ?? meshes.body;
+      if (printArea === "right-sleeve") return meshes.rightSleeve ?? meshes.body;
+      return meshes.body;
     },
     [meshes, printAreaConfigMap],
   );
@@ -444,7 +403,7 @@ function CanvasModel() {
     const grouped = new Map<THREE.Mesh, AppliedDesign[]>();
 
     visibleDesigns.forEach((design) => {
-      if (!design.designData?.coverId) return;
+      if (!design.designData.coverId) return;
 
       const targetMesh = getMeshForPrintArea(design.printArea);
       if (targetMesh && targetMesh.parent) {
@@ -456,19 +415,14 @@ function CanvasModel() {
     return grouped;
   }, [visibleDesigns, getMeshForPrintArea]);
 
-  if (!modelUrl) return <NoModelPlaceholder />;
-
   return (
-    <group name={MODEL_NAME} ref={modelRef}>
-      {modelUrl ? (
-        <Suspense fallback={<NoModelPlaceholder />}>
-          <DynamicModel color={productColor} url={modelUrl} />
+    <group name={meshes.body ? MODEL_NAME : ""} ref={modelRef}>
+      {modelUrl && (
+        <Suspense fallback={<LoadingModel />}>
+          <DynamicModel color={productColor} onLoad={handleLoad} url={modelUrl} />
         </Suspense>
-      ) : (
-        <NoModelPlaceholder />
       )}
 
-      {/* Render decals for each mesh */}
       {Array.from(designsByMesh.entries()).map(([mesh, designs]) => {
         // Double-check mesh is still attached to scene
         if (!mesh.parent) return null;
@@ -499,7 +453,7 @@ function CanvasModel() {
 
 /** Frames the product, which can be any size, when it first shows and when someone resets the camera. */
 function CameraControls() {
-  const { cameraState, selectedProduct } = useImprinter();
+  const { framing, selectedProduct } = useImprinter();
   const { camera, scene, size } = useThree();
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null);
   const needsFramingRef = useRef(true);
@@ -507,7 +461,7 @@ function CameraControls() {
 
   useEffect(() => {
     needsFramingRef.current = true;
-  }, [cameraState, selectedProduct?.product.modelId]);
+  }, [framing, selectedProduct?.product.modelId]);
 
   useFrame(() => {
     if (!needsFramingRef.current || !(camera instanceof THREE.PerspectiveCamera)) return;
@@ -526,90 +480,64 @@ function CameraControls() {
   return <OrbitControls maxDistance={50} minDistance={0.2} ref={controlsRef} />;
 }
 
-// Screenshot capture component that registers the GL context
-function ScreenshotCapture() {
-  const { gl, scene, camera } = useThree();
-  const { registerCaptureFunction, registerHighResCaptureFunction } = useImprinter();
+/** Lets the rest of the imprinter take pictures of the product. */
+function SceneCapture() {
+  const { camera, gl, scene } = useThree();
+  const { captureRef } = useImprinter();
 
   useEffect(() => {
-    const captureFunction = async (): Promise<Blob | null> => {
-      return new Promise((resolve) => {
-        gl.render(scene, camera);
-        gl.domElement.toBlob(
-          (blob) => {
-            resolve(blob);
-          },
-          "image/png",
-          1.0,
-        );
-      });
+    const takePicture = () => {
+      gl.render(scene, camera);
+      return new Promise<Blob | null>((resolve) => gl.domElement.toBlob(resolve, "image/png"));
     };
 
-    registerCaptureFunction(captureFunction);
-  }, [gl, scene, camera, registerCaptureFunction]);
+    const capture: Capture = async (size) => {
+      if (!size) return takePicture();
 
-  useEffect(() => {
-    const highResCapture = async (width: number, height: number): Promise<Blob | null> => {
       const originalSize = gl.getSize(new THREE.Vector2());
       const originalPixelRatio = gl.getPixelRatio();
-
       try {
-        gl.setSize(width, height, false);
         gl.setPixelRatio(1);
-        gl.render(scene, camera);
-
-        return new Promise((resolve) => {
-          gl.domElement.toBlob((blob) => resolve(blob), "image/png", 1.0);
-        });
+        gl.setSize(size.width, size.height, false);
+        return await takePicture();
       } finally {
-        gl.setSize(originalSize.x, originalSize.y, false);
         gl.setPixelRatio(originalPixelRatio);
+        gl.setSize(originalSize.x, originalSize.y, false);
       }
     };
 
-    registerHighResCaptureFunction(highResCapture);
-  }, [gl, scene, camera, registerHighResCaptureFunction]);
+    captureRef.current = capture;
+    return () => {
+      // Another view may have taken over already
+      if (captureRef.current === capture) captureRef.current = null;
+    };
+  }, [camera, captureRef, gl, scene]);
 
   return null;
 }
 
 export function ImprinterScene() {
-  const { addImageToProduct, activePrintArea, activeTool } = useImprinter();
+  const { placeFile } = useImprinter();
   const [isDragging, setIsDragging] = useState(false);
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(true);
-  }, []);
+  function handleDrag(event: DragEvent, isOver: boolean) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDragging(isOver);
+  }
 
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-  }, []);
-
-  const handleDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      setIsDragging(false);
-
-      const files = Array.from(e.dataTransfer.files);
-      const imageFiles = files.filter((f) => f.type.startsWith("image/"));
-
-      for (const file of imageFiles) {
-        addImageToProduct(file, activePrintArea);
-      }
-    },
-    [addImageToProduct, activePrintArea],
-  );
+  function handleDrop(event: DragEvent) {
+    handleDrag(event, false);
+    for (const file of event.dataTransfer.files) {
+      if (file.type.startsWith("image/")) void placeFile(file);
+    }
+  }
 
   return (
     <div
       className="relative size-full bg-muted"
-      onDragLeave={handleDragLeave}
-      onDragOver={handleDragOver}
+      onDragLeave={(event) => handleDrag(event, false)}
+      onDragOver={(event) => handleDrag(event, true)}
       onDrop={handleDrop}
     >
       {isDragging && (
@@ -617,13 +545,8 @@ export function ImprinterScene() {
           <p className="text-lg font-medium text-link">Drop the Image to Place It</p>
         </div>
       )}
-      {activeTool === "place" && (
-        <div className="pointer-events-none absolute top-3 left-1/2 z-40 -translate-x-1/2 rounded-md bg-black/70 px-3 py-1.5 text-sm text-white">
-          Click the product to place it
-        </div>
-      )}
       <Canvas gl={{ antialias: true, preserveDrawingBuffer: true }} shadows>
-        <ScreenshotCapture />
+        <SceneCapture />
         <PerspectiveCamera fov={50} makeDefault position={[0, 0, 5]} />
         <ambientLight intensity={0.6} />
         <spotLight angle={0.3} castShadow intensity={1} penumbra={1} position={[5, 5, 5]} />

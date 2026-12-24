@@ -1,32 +1,26 @@
 import { Canvas } from "fabric";
 import { useEffect, useRef } from "react";
 
-import { cn } from "#/lib/utils";
-
 import { CanvasContextMenu } from "./canvas-context-menu";
-import { useDesigner } from "./hooks";
+import { useDesigner } from "./hooks/use-designer";
 
-type DesignerCanvasProps = {
-  className?: string;
-};
+const SNAP_DISTANCE = 8;
 
-export function DesignerCanvas({ className }: DesignerCanvasProps) {
+/** Finds the smallest move that lines up one of the positions with a guide, if one is close enough. */
+function getSnapOffset(positions: number[], guides: number[]) {
+  const offsets = positions.flatMap((position) => guides.map((guide) => guide - position));
+  const nearest = offsets.reduce((best, offset) => (Math.abs(offset) < Math.abs(best) ? offset : best), Infinity);
+  return Math.abs(nearest) <= SNAP_DISTANCE ? nearest : 0;
+}
+
+const getAnchors = (start: number, length: number) => [start, start + length / 2, start + length];
+
+export function DesignerCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
   const fabricRef = useRef<Canvas | null>(null);
 
-  const {
-    setCanvas,
-    canvasSize,
-    fitToScreen,
-    zoom,
-    gridEnabled,
-    gridSize,
-    snappingEnabled,
-    setSelectedObjects,
-    saveHistory,
-    updateLayers,
-  } = useDesigner();
+  const { setCanvas, canvasSize, fitToScreen, zoom, snappingEnabled, setSelectedObjects, saveHistory, updateLayers } =
+    useDesigner();
 
   // The canvas listeners below are added once, so they reach the current callbacks through this
   const callbacksRef = useRef({ saveHistory, updateLayers });
@@ -34,7 +28,6 @@ export function DesignerCanvas({ className }: DesignerCanvasProps) {
     callbacksRef.current = { saveHistory, updateLayers };
   }, [saveHistory, updateLayers]);
 
-  // Initialize canvas
   useEffect(() => {
     if (!canvasRef.current) return;
 
@@ -49,35 +42,13 @@ export function DesignerCanvas({ className }: DesignerCanvasProps) {
     fabricRef.current = canvas;
     setCanvas(canvas);
 
-    // Selection events
-    canvas.on("selection:created", (e) => {
-      setSelectedObjects(e.selected || []);
-    });
-
-    canvas.on("selection:updated", (e) => {
-      setSelectedObjects(e.selected || []);
-    });
-
-    canvas.on("selection:cleared", () => {
-      setSelectedObjects([]);
-    });
-
-    // Object modification events
-    canvas.on("object:modified", () => {
-      callbacksRef.current.saveHistory();
-    });
-
-    canvas.on("object:added", () => {
-      callbacksRef.current.updateLayers();
-    });
-
-    canvas.on("object:removed", () => {
-      callbacksRef.current.updateLayers();
-    });
-
-    canvas.on("path:created", () => {
-      callbacksRef.current.saveHistory();
-    });
+    canvas.on("selection:created", ({ selected }) => setSelectedObjects(selected));
+    canvas.on("selection:updated", ({ selected }) => setSelectedObjects(selected));
+    canvas.on("selection:cleared", () => setSelectedObjects([]));
+    canvas.on("object:modified", () => callbacksRef.current.saveHistory());
+    canvas.on("path:created", () => callbacksRef.current.saveHistory());
+    canvas.on("object:added", () => callbacksRef.current.updateLayers());
+    canvas.on("object:removed", () => callbacksRef.current.updateLayers());
 
     return () => {
       canvas.dispose();
@@ -90,159 +61,47 @@ export function DesignerCanvas({ className }: DesignerCanvasProps) {
   // Shows the whole design when it opens and when its size changes
   useEffect(() => fitToScreen(), [fitToScreen]);
 
-  // Handle canvas size changes
   useEffect(() => {
-    if (!fabricRef.current) return;
+    const canvas = fabricRef.current;
+    if (!canvas) return;
 
-    fabricRef.current.setDimensions({
-      width: canvasSize.width,
-      height: canvasSize.height,
-    });
-    fabricRef.current.renderAll();
-  }, [canvasSize]);
-
-  // Handle zoom changes
-  useEffect(() => {
-    if (!fabricRef.current) return;
-
-    fabricRef.current.setZoom(zoom);
-    fabricRef.current.setDimensions({
-      width: canvasSize.width * zoom,
-      height: canvasSize.height * zoom,
-    });
-    fabricRef.current.renderAll();
+    canvas.setZoom(zoom);
+    canvas.setDimensions({ width: canvasSize.width * zoom, height: canvasSize.height * zoom });
+    canvas.renderAll();
   }, [zoom, canvasSize]);
 
-  // Snap to grid functionality
   useEffect(() => {
-    if (!fabricRef.current) return;
-
     const canvas = fabricRef.current;
-    const SNAP_THRESHOLD = 8;
+    if (!canvas || !snappingEnabled) return;
 
-    function handleObjectMoving(e: {
-      target?: {
-        left?: number;
-        top?: number;
-        visible?: boolean;
-        set: (opts: { left?: number; top?: number }) => void;
-        setCoords: () => void;
-        getBoundingRect: () => {
-          left: number;
-          top: number;
-          width: number;
-          height: number;
-        };
-      };
-    }) {
-      if (!e.target) return;
+    return canvas.on("object:moving", ({ target }) => {
+      const others = canvas
+        .getObjects()
+        .filter((object) => object !== target && object.visible)
+        .map((object) => object.getBoundingRect());
+      const bounds = target.getBoundingRect();
+      const x = getSnapOffset(getAnchors(bounds.left, bounds.width), [
+        ...getAnchors(0, canvasSize.width),
+        ...others.flatMap(({ left, width }) => getAnchors(left, width)),
+      ]);
+      const y = getSnapOffset(getAnchors(bounds.top, bounds.height), [
+        ...getAnchors(0, canvasSize.height),
+        ...others.flatMap(({ height, top }) => getAnchors(top, height)),
+      ]);
+      if (x === 0 && y === 0) return;
 
-      const obj = e.target;
-      if (gridEnabled) {
-        const left = Math.round((obj.left || 0) / gridSize) * gridSize;
-        const top = Math.round((obj.top || 0) / gridSize) * gridSize;
-
-        obj.set({
-          left,
-          top,
-        });
-      }
-
-      if (!snappingEnabled) return;
-
-      const targetBounds = obj.getBoundingRect();
-      const targetAnchorsX = [
-        targetBounds.left,
-        targetBounds.left + targetBounds.width / 2,
-        targetBounds.left + targetBounds.width,
-      ];
-      const targetAnchorsY = [
-        targetBounds.top,
-        targetBounds.top + targetBounds.height / 2,
-        targetBounds.top + targetBounds.height,
-      ];
-
-      const snapAnchorsX = [0, canvasSize.width / 2, canvasSize.width];
-      const snapAnchorsY = [0, canvasSize.height / 2, canvasSize.height];
-
-      for (const other of canvas.getObjects()) {
-        if (other === obj || other.visible === false) continue;
-
-        const otherBounds = other.getBoundingRect();
-        snapAnchorsX.push(
-          otherBounds.left,
-          otherBounds.left + otherBounds.width / 2,
-          otherBounds.left + otherBounds.width,
-        );
-        snapAnchorsY.push(
-          otherBounds.top,
-          otherBounds.top + otherBounds.height / 2,
-          otherBounds.top + otherBounds.height,
-        );
-      }
-
-      let bestDx: number | null = null;
-      let bestDy: number | null = null;
-
-      for (const targetX of targetAnchorsX) {
-        for (const snapX of snapAnchorsX) {
-          const dx = snapX - targetX;
-          if (Math.abs(dx) <= SNAP_THRESHOLD && (bestDx === null || Math.abs(dx) < Math.abs(bestDx))) {
-            bestDx = dx;
-          }
-        }
-      }
-
-      for (const targetY of targetAnchorsY) {
-        for (const snapY of snapAnchorsY) {
-          const dy = snapY - targetY;
-          if (Math.abs(dy) <= SNAP_THRESHOLD && (bestDy === null || Math.abs(dy) < Math.abs(bestDy))) {
-            bestDy = dy;
-          }
-        }
-      }
-
-      if (bestDx !== null || bestDy !== null) {
-        obj.set({
-          left: (obj.left || 0) + (bestDx ?? 0),
-          top: (obj.top || 0) + (bestDy ?? 0),
-        });
-        obj.setCoords();
-      }
-    }
-
-    canvas.on("object:moving", handleObjectMoving);
-
-    return () => {
-      canvas.off("object:moving", handleObjectMoving);
-    };
-  }, [canvasSize, gridEnabled, gridSize, snappingEnabled]);
-
-  const gridBackground = gridEnabled
-    ? {
-        backgroundImage: `
-          linear-gradient(to right, rgba(0,0,0,0.05) 1px, transparent 1px),
-          linear-gradient(to bottom, rgba(0,0,0,0.05) 1px, transparent 1px)
-        `,
-        backgroundSize: `${gridSize * zoom}px ${gridSize * zoom}px`,
-      }
-    : {};
+      target.set({ left: target.left + x, top: target.top + y });
+      target.setCoords();
+    });
+  }, [canvasSize, snappingEnabled]);
 
   return (
     <CanvasContextMenu>
-      <div
-        className={cn("flex min-w-0 flex-1 overflow-auto bg-muted", className)}
-        data-canvas-container
-        ref={containerRef}
-      >
+      <div className="flex min-w-0 flex-1 overflow-auto bg-muted" data-canvas-container>
         <div className="m-auto shrink-0 p-4 md:p-8">
           <div
             className="relative bg-white shadow-xl ring-1 ring-black/10"
-            style={{
-              width: canvasSize.width * zoom,
-              height: canvasSize.height * zoom,
-              ...gridBackground,
-            }}
+            style={{ width: canvasSize.width * zoom, height: canvasSize.height * zoom }}
           >
             <canvas ref={canvasRef} />
           </div>

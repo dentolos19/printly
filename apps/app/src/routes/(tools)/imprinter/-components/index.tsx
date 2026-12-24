@@ -7,15 +7,15 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { ScrollArea } from "#/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { useIsMobile } from "#/hooks/use-mobile";
+import { useShortcuts } from "#/hooks/use-shortcuts";
 import { cn } from "#/lib/utils";
-import { FallbackImage } from "#/routes/(tools)/-shared/components/fallback-image";
 
 import { useImprinter } from "./hooks/use-imprinter";
-import { useKeyboardShortcuts } from "./hooks/use-keyboard";
 import { IconToolbar } from "./icon-toolbar";
 import { LeftPanel } from "./panels/left-panel";
 import { RightPanel } from "./panels/right-panel";
 import { TextPanel } from "./panels/text-panel";
+import { ProductPicture } from "./product-picture";
 import { ImprinterScene } from "./scene";
 import { ToolbarHeader } from "./toolbar-header";
 import { Imprinter2DView } from "./view-2d";
@@ -25,16 +25,24 @@ export function ImprinterContent() {
   const [splitRatio, setSplitRatio] = useState(0.5);
   const splitContainerRef = useRef<HTMLDivElement>(null);
   const {
-    leftPanelView,
-    rightPanelOpen,
-    showProductDialog,
-    pendingDesignId,
+    activeTool,
     availableProducts,
+    leftPanelView,
+    pendingDesignId,
+    redo,
+    removeDesign,
+    resetCamera,
+    rightPanelOpen,
+    saveImprint,
+    selectDesign,
+    selectedDesignId,
     selectedProduct,
     selectProduct,
-    activeTool,
+    setActivePrintArea,
+    setActiveTool,
     setLeftPanelView,
     setRightPanelOpen,
+    undo,
   } = useImprinter();
   const isMobile = useIsMobile();
 
@@ -65,7 +73,27 @@ export function ImprinterContent() {
     resizeSplit(splitRatio + (event.key === "ArrowRight" ? 0.05 : -0.05));
   };
 
-  useKeyboardShortcuts();
+  const removeSelected = () => selectedDesignId && removeDesign(selectedDesignId);
+
+  useShortcuts({
+    "Alt+V": () => setActiveTool("select"),
+    "Alt+D": () => setLeftPanelView("designs"),
+    "Alt+A": () => setLeftPanelView("assets"),
+    "Alt+P": () => setRightPanelOpen(!rightPanelOpen),
+    "1": () => setActivePrintArea("front"),
+    "2": () => setActivePrintArea("back"),
+    "3": () => setActivePrintArea("left-sleeve"),
+    "4": () => setActivePrintArea("right-sleeve"),
+    "Mod+S": () => saveImprint(),
+    "Mod+Z": undo,
+    "Mod+Shift+Z": redo,
+    "Mod+Y": redo,
+    "Mod+0": resetCamera,
+    "Mod+B": () => setLeftPanelView(leftPanelView ? null : "designs"),
+    Delete: removeSelected,
+    Backspace: removeSelected,
+    Escape: () => selectDesign(null),
+  });
 
   return (
     <>
@@ -155,8 +183,7 @@ export function ImprinterContent() {
         </div>
       </div>
 
-      {/* Product selection dialog */}
-      <Dialog open={showProductDialog && !!pendingDesignId}>
+      <Dialog open={pendingDesignId !== null}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Choose a Product</DialogTitle>
@@ -171,22 +198,9 @@ export function ImprinterContent() {
                     "bg-muted hover:border-ring hover:ring-2 hover:ring-ring/20",
                   )}
                   key={product.id}
-                  onClick={() => {
-                    const firstVariant = product.variants[0] || null;
-                    selectProduct(product, firstVariant);
-                  }}
+                  onClick={() => selectProduct(product)}
                 >
-                  {product.modelPreviewId || product.imageId ? (
-                    <FallbackImage
-                      alt=""
-                      className="h-full w-full object-cover"
-                      src={`/assets/${product.modelPreviewId ?? product.imageId}/view`}
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-                      No image
-                    </div>
-                  )}
+                  <ProductPicture product={product} />
                   <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/70 to-transparent p-2">
                     <p className="truncate text-xs font-medium text-white">{product.name}</p>
                     {product.variants.length > 0 && (

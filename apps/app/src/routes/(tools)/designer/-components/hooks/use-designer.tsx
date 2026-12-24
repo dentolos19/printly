@@ -12,1090 +12,568 @@ import {
   Triangle,
 } from "fabric";
 import type { ReactNode } from "react";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
-import { type SaveNowOptions, useAutoSave } from "#/routes/(tools)/-shared/hooks/use-auto-save";
-import type {
-  AlignmentType,
-  ArtStyle,
-  CanvasSize,
-  DesignerContextValue,
-  DistributionType,
-  ExportFormat,
-  GeneratedImage,
-  HistoryState,
-  LayerItem,
-  ToolType,
-} from "#/routes/(tools)/designer/-types";
-import { DEFAULT_CANVAS_SIZE, DESIGN_DATA_VERSION } from "#/routes/(tools)/designer/-types";
-import { anchorTopLeft, restoreCanvas } from "#/routes/(tools)/designer/-utils/fabric";
+import { useAutoSave } from "#/hooks/use-auto-save";
+import { useServer } from "#/lib/providers/server";
+import type { Design } from "#/lib/server/design";
+import type { GeneratedImageData } from "#/lib/server/generate";
 
-const DesignerContext = createContext<DesignerContextValue | null>(null);
+import {
+  type AlignmentType,
+  type ArtStyle,
+  type CanvasSize,
+  DEFAULT_CANVAS_SIZE,
+  DESIGN_DATA_VERSION,
+  type DistributionType,
+  type ExportFormat,
+  type LayerItem,
+  type ToolType,
+} from "../../-types";
+import { anchorTopLeft, restoreCanvas } from "../../-utils/fabric";
 
 const MAX_HISTORY_SIZE = 50;
+const COVER_INTERVAL_MS = 15_000;
 
-type DesignerProviderProps = {
-  children: ReactNode;
-  initialDesignId?: string | null;
-  initialDesignName?: string;
-  initialGeneratedImages?: GeneratedImage[];
-  onSave?: (data: { name: string; data: string; cover?: string; currentId: string | null }) => Promise<{ id: string }>;
-  onLoad?: (id: string) => Promise<{ name: string; data: string }>;
-  onGenerateImage?: (
-    prompt: string,
-    style?: ArtStyle,
-  ) => Promise<{
-    url: string;
-    assetId: string;
-    promptRewritten?: boolean;
-    rewrittenPrompt?: string;
-    rewriteExplanation?: string;
-  }>;
-};
+const getWidth = (object: FabricObject) => object.width * object.scaleX;
+const getHeight = (object: FabricObject) => object.height * object.scaleY;
 
-export function DesignerProvider({
-  children,
-  initialDesignId = null,
-  initialDesignName = "Untitled Design",
-  initialGeneratedImages = [],
-  onSave,
-  onLoad,
-  onGenerateImage,
-}: DesignerProviderProps) {
-  // Canvas state
+function download(url: string, filename: string) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+}
+
+function useDesignerState(initialDesign: Design | null) {
+  const { api } = useServer();
+
   const [canvas, setCanvas] = useState<Canvas | null>(null);
   const [selectedObjects, setSelectedObjects] = useState<FabricObject[]>([]);
   const [layers, setLayers] = useState<LayerItem[]>([]);
   const [activeTool, setActiveTool] = useState<ToolType>("select");
   const [canvasSize, setCanvasSize] = useState<CanvasSize>(DEFAULT_CANVAS_SIZE);
   const [zoom, setZoom] = useState(0.25);
-  const [gridEnabled, setGridEnabled] = useState(false);
-  const [gridSize, setGridSize] = useState(20);
   const [snappingEnabled, setSnappingEnabled] = useState(true);
-
-  // History state
-  const [history, setHistory] = useState<HistoryState[]>([]);
-  const [historyIndex, setHistoryIndex] = useState(-1);
-  const isHistoryAction = useRef(false);
-
-  // Design persistence state
-  const [designName, setDesignName] = useState(initialDesignName);
-
-  // AI Generator state
-  const [generatedImages, setGeneratedImages] = useState<GeneratedImage[]>(initialGeneratedImages);
+  const [designName, setDesignName] = useState(initialDesign?.name ?? "Untitled Design");
+  const [clipboard, setClipboard] = useState<FabricObject[]>([]);
+  const [history, setHistory] = useState<{ entries: string[]; index: number }>({ entries: [], index: -1 });
+  const isRestoringRef = useRef(false);
+  const [generatedImages, setGeneratedImages] = useState<GeneratedImageData[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
 
-  // Clipboard state
-  const [clipboard, setClipboard] = useState<FabricObject[]>([]);
+  const canUndo = history.index > 0;
+  const canRedo = history.index < history.entries.length - 1;
 
-  const canUndo = historyIndex > 0;
-  const canRedo = historyIndex < history.length - 1;
-
-  // Throttle cover generation to reduce autosave payload size.
-  // Cover is only regenerated every 15 seconds at most, or on explicit save. The imprinter prints it,
-  // so an edit that misses its turn saves again once the time is up.
+  // A cover is large, so most saves go without one. The imprinter prints it, so an edit that misses its turn
+  // saves again once the time is up.
   const lastCoverTimeRef = useRef(0);
-  const coverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const triggerAutoSaveRef = useRef<() => void>(() => {});
-  const COVER_THROTTLE_MS = 15_000;
+  const coverTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(coverTimeoutRef.current), []);
 
-  // Serialize function for auto-save
-  const serializeDesign = useCallback(() => {
-    if (!canvas) return {};
-
-    const now = Date.now();
-    let cover: string | undefined;
-    const wait = lastCoverTimeRef.current + COVER_THROTTLE_MS - now;
-    if (coverTimeoutRef.current) clearTimeout(coverTimeoutRef.current);
-    if (wait <= 0) {
-      // Half the design's size, whatever the zoom
-      cover = canvas.toDataURL({ format: "png", multiplier: 0.5 / canvas.getZoom() });
-      lastCoverTimeRef.current = now;
-    } else {
-      coverTimeoutRef.current = setTimeout(() => triggerAutoSaveRef.current(), wait);
-    }
-
-    return {
-      cover,
-      version: DESIGN_DATA_VERSION,
-      canvasSize,
-      backgroundColor: canvas.backgroundColor,
-      objects: canvas.toJSON().objects,
-    };
-  }, [canvas, canvasSize]);
-
-  // Use shared auto-save hook
   const {
-    saveStatus,
-    lastSavedAt,
+    id: designId,
     isDirty,
-    triggerAutoSave,
+    lastSavedAt,
     saveNow,
-    setId: _setDesignIdInternal,
+    saveStatus,
+    triggerAutoSave,
   } = useAutoSave({
-    id: initialDesignId,
+    initialId: initialDesign?.id ?? null,
     name: designName,
-    serialize: serializeDesign,
-    onSave,
-    onIdChange: (id) => setDesignId(id),
+    serialize: () => {
+      if (!canvas) return null;
+
+      clearTimeout(coverTimeoutRef.current);
+      const wait = lastCoverTimeRef.current + COVER_INTERVAL_MS - Date.now();
+      if (wait > 0) coverTimeoutRef.current = setTimeout(triggerAutoSave, wait);
+      else lastCoverTimeRef.current = Date.now();
+
+      return {
+        // Half the design's size, whatever the zoom
+        cover: wait > 0 ? undefined : canvas.toDataURL({ format: "png", multiplier: 0.5 / canvas.getZoom() }),
+        data: JSON.stringify({
+          version: DESIGN_DATA_VERSION,
+          canvasSize,
+          backgroundColor: canvas.backgroundColor,
+          objects: canvas.toJSON().objects,
+        }),
+      };
+    },
+    onSave: async ({ cover, data, id, name }) => {
+      if (id) {
+        await api.design.updateDesign(id, { cover, data, name });
+        return id;
+      }
+
+      const design = await api.design.createDesign({ cover, data, name });
+      window.history.replaceState(null, "", `/designer/${design.id}`);
+      return design.id;
+    },
   });
 
-  // Track designId from auto-save hook
-  const [designId, setDesignId] = useState<string | null>(initialDesignId);
-
-  // ============================================================================
-  // History management
-  // ============================================================================
+  function saveDesign(options?: Parameters<typeof saveNow>[0]) {
+    lastCoverTimeRef.current = 0;
+    return saveNow(options);
+  }
 
   const updateLayers = useCallback(() => {
     if (!canvas) return;
 
-    const objects = canvas.getObjects();
-    const newLayers: LayerItem[] = objects.map((obj, index) => ({
-      id: obj.id || `layer-${index}`,
-      name: obj.name || `${obj.type} ${index + 1}`,
-      type: obj.type || "object",
-      visible: obj.visible !== false,
-      locked: !obj.selectable,
-      object: obj,
+    const layers = canvas.getObjects().map((object, index) => ({
+      id: object.id || `layer-${index}`,
+      name: object.name || `${object.type} ${index + 1}`,
+      type: object.type,
+      visible: object.visible,
+      locked: !object.selectable,
+      object,
     }));
-
-    setLayers(newLayers.reverse());
+    setLayers(layers.reverse());
   }, [canvas]);
 
   const recordHistory = useCallback(() => {
     if (!canvas) return;
 
-    const json = JSON.stringify(canvas);
-    const newState: HistoryState = {
-      json,
-      timestamp: Date.now(),
-    };
-
-    setHistory((prev) => {
-      const newHistory = prev.slice(0, historyIndex + 1);
-      newHistory.push(newState);
-      // Limit history size
-      return newHistory.length > MAX_HISTORY_SIZE ? newHistory.slice(1) : newHistory;
+    const entry = JSON.stringify(canvas);
+    setHistory(({ entries, index }) => {
+      const next = [...entries.slice(0, index + 1), entry].slice(-MAX_HISTORY_SIZE);
+      return { entries: next, index: next.length - 1 };
     });
+  }, [canvas]);
 
-    setHistoryIndex((prev) => Math.min(prev + 1, MAX_HISTORY_SIZE - 1));
-  }, [canvas, historyIndex]);
-
+  /** Records a finished change, so it can be undone and is saved. */
   const saveHistory = useCallback(() => {
-    if (isHistoryAction.current) return;
+    if (isRestoringRef.current) return;
 
     updateLayers();
     recordHistory();
     triggerAutoSave();
   }, [recordHistory, triggerAutoSave, updateLayers]);
 
-  const undo = useCallback(() => {
-    if (!canvas || !canUndo) return;
+  async function moveInHistory(offset: 1 | -1) {
+    const entry = history.entries[history.index + offset];
+    if (!canvas || !entry) return;
 
-    isHistoryAction.current = true;
-    const prevState = history[historyIndex - 1];
+    isRestoringRef.current = true;
+    await restoreCanvas(canvas, entry);
+    isRestoringRef.current = false;
+    setHistory((prev) => ({ ...prev, index: prev.index + offset }));
+    triggerAutoSave();
+  }
 
-    restoreCanvas(canvas, prevState.json).then(() => {
-      setHistoryIndex((prev) => prev - 1);
-      isHistoryAction.current = false;
-      triggerAutoSave();
+  function renameLayer(layerId: string, name: string) {
+    const layer = layers.find(({ id }) => id === layerId);
+    if (!layer) return;
+
+    layer.object.name = name;
+    saveHistory();
+  }
+
+  /** Changes the canvas, draws it again, and records the change. */
+  function change(update: (canvas: Canvas) => void) {
+    if (!canvas) return;
+
+    update(canvas);
+    canvas.renderAll();
+    saveHistory();
+  }
+
+  function select(canvas: Canvas, objects: FabricObject[]) {
+    canvas.setActiveObject(objects.length === 1 ? objects[0] : new ActiveSelection(objects, { canvas }));
+  }
+
+  function addObject(object: FabricObject, type: string, name: string) {
+    object.id = `${type}-${Date.now()}`;
+    object.name = name;
+    change((canvas) => {
+      canvas.add(object);
+      canvas.setActiveObject(object);
     });
-  }, [canvas, canUndo, history, historyIndex, triggerAutoSave]);
+  }
 
-  const redo = useCallback(() => {
-    if (!canvas || !canRedo) return;
+  const center = { x: canvasSize.width / 2, y: canvasSize.height / 2 };
+  const shapePosition = { left: center.x - 100, top: center.y - 100 };
 
-    isHistoryAction.current = true;
-    const nextState = history[historyIndex + 1];
-
-    restoreCanvas(canvas, nextState.json).then(() => {
-      setHistoryIndex((prev) => prev + 1);
-      isHistoryAction.current = false;
-      triggerAutoSave();
-    });
-  }, [canvas, canRedo, history, historyIndex, triggerAutoSave]);
-
-  // ============================================================================
-  // Design persistence
-  // ============================================================================
-
-  const saveDesign = useCallback(
-    (options?: SaveNowOptions) => {
-      lastCoverTimeRef.current = 0;
-      return saveNow(options);
-    },
-    [saveNow],
-  );
-
-  useEffect(() => {
-    triggerAutoSaveRef.current = triggerAutoSave;
-  }, [triggerAutoSave]);
-
-  useEffect(() => {
-    return () => {
-      if (coverTimeoutRef.current) clearTimeout(coverTimeoutRef.current);
-    };
-  }, []);
-
-  // ============================================================================
-  // Layer management
-  // ============================================================================
-
-  const renameLayer = useCallback(
-    (layerId: string, name: string) => {
-      if (!canvas) return;
-
-      const trimmedName = name.trim();
-      if (!trimmedName) return;
-
-      const targetLayer = layers.find((layer) => layer.id === layerId);
-      if (!targetLayer) return;
-
-      targetLayer.object.name = trimmedName;
-
-      setLayers((prev) => prev.map((layer) => (layer.id === layerId ? { ...layer, name: trimmedName } : layer)));
-      canvas.renderAll();
-      saveHistory();
-    },
-    [canvas, layers, saveHistory],
-  );
-
-  // ============================================================================
-  // Object creation
-  // ============================================================================
-
-  const addText = useCallback(
-    (text = "Double-click to edit") => {
-      if (!canvas) return;
-
-      const textbox = new Textbox(text, {
-        left: canvasSize.width / 2 - 100,
-        top: canvasSize.height / 2 - 20,
+  const addText = (text = "Double-click to edit") =>
+    addObject(
+      new Textbox(text, {
+        left: center.x - 100,
+        top: center.y - 20,
         width: 200,
         fontSize: 48,
         fontFamily: "Inter, sans-serif",
         fill: "#000000",
         textAlign: "center",
-      });
-
-      textbox.id = `text-${Date.now()}`;
-      textbox.name = "Text Layer";
-
-      canvas.add(textbox);
-      canvas.setActiveObject(textbox);
-      canvas.renderAll();
-      saveHistory();
-    },
-    [canvas, canvasSize, saveHistory],
-  );
-
-  const addRectangle = useCallback(() => {
-    if (!canvas) return;
-
-    const rect = new Rect({
-      left: canvasSize.width / 2 - 100,
-      top: canvasSize.height / 2 - 100,
-      width: 200,
-      height: 200,
-      fill: "#3b82f6",
-      stroke: "#1d4ed8",
-      strokeWidth: 2,
-      rx: 8,
-      ry: 8,
-    });
-
-    rect.id = `rect-${Date.now()}`;
-    rect.name = "Rectangle";
-
-    canvas.add(rect);
-    canvas.setActiveObject(rect);
-    canvas.renderAll();
-    saveHistory();
-  }, [canvas, canvasSize, saveHistory]);
-
-  const addCircle = useCallback(() => {
-    if (!canvas) return;
-
-    const circle = new Circle({
-      left: canvasSize.width / 2 - 100,
-      top: canvasSize.height / 2 - 100,
-      radius: 100,
-      fill: "#10b981",
-      stroke: "#059669",
-      strokeWidth: 2,
-    });
-
-    circle.id = `circle-${Date.now()}`;
-    circle.name = "Circle";
-
-    canvas.add(circle);
-    canvas.setActiveObject(circle);
-    canvas.renderAll();
-    saveHistory();
-  }, [canvas, canvasSize, saveHistory]);
-
-  const addTriangle = useCallback(() => {
-    if (!canvas) return;
-
-    const triangle = new Triangle({
-      left: canvasSize.width / 2 - 100,
-      top: canvasSize.height / 2 - 100,
-      width: 200,
-      height: 200,
-      fill: "#f59e0b",
-      stroke: "#d97706",
-      strokeWidth: 2,
-    });
-
-    triangle.id = `triangle-${Date.now()}`;
-    triangle.name = "Triangle";
-
-    canvas.add(triangle);
-    canvas.setActiveObject(triangle);
-    canvas.renderAll();
-    saveHistory();
-  }, [canvas, canvasSize, saveHistory]);
-
-  const addLine = useCallback(() => {
-    if (!canvas) return;
-
-    const line = new Line(
-      [canvasSize.width / 2 - 100, canvasSize.height / 2, canvasSize.width / 2 + 100, canvasSize.height / 2],
-      {
-        stroke: "#000000",
-        strokeWidth: 4,
-      },
+      }),
+      "text",
+      "Text Layer",
     );
 
-    line.id = `line-${Date.now()}`;
-    line.name = "Line";
+  const addRectangle = () =>
+    addObject(
+      new Rect({
+        ...shapePosition,
+        width: 200,
+        height: 200,
+        fill: "#3b82f6",
+        stroke: "#1d4ed8",
+        strokeWidth: 2,
+        rx: 8,
+        ry: 8,
+      }),
+      "rect",
+      "Rectangle",
+    );
 
-    canvas.add(line);
-    canvas.setActiveObject(line);
-    canvas.renderAll();
-    saveHistory();
-  }, [canvas, canvasSize, saveHistory]);
+  const addCircle = () =>
+    addObject(
+      new Circle({ ...shapePosition, radius: 100, fill: "#10b981", stroke: "#059669", strokeWidth: 2 }),
+      "circle",
+      "Circle",
+    );
 
-  const addImage = useCallback(
-    (url: string) => {
-      if (!canvas) return;
+  const addTriangle = () =>
+    addObject(
+      new Triangle({ ...shapePosition, width: 200, height: 200, fill: "#f59e0b", stroke: "#d97706", strokeWidth: 2 }),
+      "triangle",
+      "Triangle",
+    );
 
-      FabricImage.fromURL(url, { crossOrigin: "anonymous" })
-        .then((img) => {
-          const maxWidth = canvasSize.width * 0.8;
-          const maxHeight = canvasSize.height * 0.8;
-          const scale = Math.min(maxWidth / (img.width || 1), maxHeight / (img.height || 1), 1);
+  const addLine = () =>
+    addObject(
+      new Line([center.x - 100, center.y, center.x + 100, center.y], { stroke: "#000000", strokeWidth: 4 }),
+      "line",
+      "Line",
+    );
 
-          img.set({
-            left: canvasSize.width / 2 - ((img.width || 0) * scale) / 2,
-            top: canvasSize.height / 2 - ((img.height || 0) * scale) / 2,
-            scaleX: scale,
-            scaleY: scale,
-          });
-
-          img.id = `image-${Date.now()}`;
-          img.name = "Image";
-
-          canvas.add(img);
-          canvas.setActiveObject(img);
-          canvas.renderAll();
-          saveHistory();
-        })
-        .catch((error) => {
-          console.error("Failed to load image into canvas:", error);
-        });
-    },
-    [canvas, canvasSize, saveHistory],
-  );
-
-  const setDrawingMode = useCallback(
-    (enabled: boolean, color = "#000000", width = 5) => {
-      if (!canvas) return;
-
-      canvas.isDrawingMode = enabled;
-      if (enabled) {
-        const brush = new PencilBrush(canvas);
-        brush.color = color;
-        brush.width = width;
-        canvas.freeDrawingBrush = brush;
-      }
-      canvas.renderAll();
-    },
-    [canvas],
-  );
-
-  // ============================================================================
-  // Object manipulation
-  // ============================================================================
-
-  const deleteSelected = useCallback(() => {
-    if (!canvas) return;
-
-    const activeObjects = canvas.getActiveObjects();
-    if (activeObjects.length === 0) return;
-
-    canvas.discardActiveObject();
-    for (const obj of activeObjects) {
-      canvas.remove(obj);
-    }
-    canvas.renderAll();
-    saveHistory();
-  }, [canvas, saveHistory]);
-
-  const duplicateSelected = useCallback(() => {
-    if (!canvas) return;
-
-    const activeObjects = canvas.getActiveObjects();
-    if (activeObjects.length === 0) return;
-
-    canvas.discardActiveObject();
-
-    const clonePromises = activeObjects.map((obj) => obj.clone());
-
-    Promise.all(clonePromises).then((clones) => {
-      for (const [index, clone] of clones.entries()) {
-        clone.set({
-          left: (clone.left || 0) + 20,
-          top: (clone.top || 0) + 20,
-        });
-        clone.id = `clone-${Date.now()}-${index}`;
-        canvas.add(clone);
-      }
-
-      if (clones.length === 1) {
-        canvas.setActiveObject(clones[0]);
-      } else {
-        const selection = new ActiveSelection(clones, { canvas });
-        canvas.setActiveObject(selection);
-      }
-
-      canvas.renderAll();
-      saveHistory();
-    });
-  }, [canvas, saveHistory]);
-
-  const groupSelected = useCallback(() => {
-    if (!canvas) return;
-
-    const activeObject = canvas.getActiveObject();
-    if (!(activeObject instanceof ActiveSelection)) return;
-
-    const objects = activeObject.removeAll();
-    canvas.discardActiveObject();
-    canvas.remove(...objects);
-    const group = new Group(objects);
-
-    group.id = `group-${Date.now()}`;
-    group.name = "Group";
-
-    canvas.add(group);
-    canvas.setActiveObject(group);
-    canvas.renderAll();
-    saveHistory();
-  }, [canvas, saveHistory]);
-
-  const ungroupSelected = useCallback(() => {
-    if (!canvas) return;
-
-    const activeObject = canvas.getActiveObject();
-    if (!(activeObject instanceof Group) || activeObject instanceof ActiveSelection) return;
-
-    const objects = activeObject.removeAll();
-    canvas.discardActiveObject();
-    canvas.remove(activeObject);
-
-    for (const obj of objects) {
-      anchorTopLeft(obj);
-      canvas.add(obj);
-    }
-
-    const selection = new ActiveSelection(objects, { canvas });
-    canvas.setActiveObject(selection);
-    canvas.renderAll();
-    saveHistory();
-  }, [canvas, saveHistory]);
-
-  // ============================================================================
-  // Clipboard operations
-  // ============================================================================
-
-  const copySelected = useCallback(() => {
-    if (!canvas) return;
-
-    const activeObjects = canvas.getActiveObjects();
-    if (activeObjects.length === 0) return;
-
-    const clonePromises = activeObjects.map((obj) => obj.clone());
-    Promise.all(clonePromises).then((clones) => {
-      setClipboard(clones);
-    });
-  }, [canvas]);
-
-  const cutSelected = useCallback(() => {
-    if (!canvas) return;
-
-    const activeObjects = canvas.getActiveObjects();
-    if (activeObjects.length === 0) return;
-
-    const clonePromises = activeObjects.map((obj) => obj.clone());
-    Promise.all(clonePromises).then((clones) => {
-      setClipboard(clones);
-      canvas.discardActiveObject();
-      for (const obj of activeObjects) {
-        canvas.remove(obj);
-      }
-      canvas.renderAll();
-      saveHistory();
-    });
-  }, [canvas, saveHistory]);
-
-  const paste = useCallback(() => {
-    if (!canvas || clipboard.length === 0) return;
-
-    canvas.discardActiveObject();
-
-    const clonePromises = clipboard.map((obj) => obj.clone());
-    Promise.all(clonePromises).then((clones) => {
-      for (const clone of clones) {
-        clone.set({
-          left: (clone.left || 0) + 20,
-          top: (clone.top || 0) + 20,
-        });
-        clone.id = `paste-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-        canvas.add(clone);
-      }
-
-      if (clones.length === 1) {
-        canvas.setActiveObject(clones[0]);
-      } else {
-        const selection = new ActiveSelection(clones, { canvas });
-        canvas.setActiveObject(selection);
-      }
-
-      // Update clipboard with offset for next paste
-      const newClipboardPromises = clones.map((obj) => obj.clone());
-      Promise.all(newClipboardPromises).then((newClones) => {
-        setClipboard(newClones);
+  async function addImage(url: string) {
+    try {
+      const image = await FabricImage.fromURL(url, { crossOrigin: "anonymous" });
+      const { height, width } = image;
+      const scale = Math.min((canvasSize.width * 0.8) / width, (canvasSize.height * 0.8) / height, 1);
+      image.set({
+        left: center.x - (width * scale) / 2,
+        top: center.y - (height * scale) / 2,
+        scaleX: scale,
+        scaleY: scale,
       });
+      addObject(image, "image", "Image");
+    } catch (error) {
+      console.error("Failed to load the image into the canvas:", error);
+    }
+  }
 
-      canvas.renderAll();
-      saveHistory();
-    });
-  }, [canvas, clipboard, saveHistory]);
-
-  // ============================================================================
-  // Selection helpers
-  // ============================================================================
-
-  const selectAll = useCallback(() => {
+  function setDrawingMode(isEnabled: boolean) {
     if (!canvas) return;
 
-    const objects = canvas.getObjects();
+    canvas.isDrawingMode = isEnabled;
+    if (isEnabled) {
+      const brush = new PencilBrush(canvas);
+      brush.color = "#000000";
+      brush.width = 5;
+      canvas.freeDrawingBrush = brush;
+    }
+    canvas.renderAll();
+  }
+
+  function deleteSelected() {
+    const objects = canvas?.getActiveObjects() ?? [];
     if (objects.length === 0) return;
 
+    change((canvas) => {
+      canvas.discardActiveObject();
+      canvas.remove(...objects);
+    });
+  }
+
+  /** Adds copies a little below and beside the originals, and selects them. */
+  async function addCopies(objects: FabricObject[]) {
+    canvas?.discardActiveObject();
+    const copies = await Promise.all(objects.map((object) => object.clone()));
+
+    change((canvas) => {
+      for (const copy of copies) {
+        copy.set({ left: copy.left + 20, top: copy.top + 20 });
+        copy.id = `copy-${crypto.randomUUID()}`;
+        canvas.add(copy);
+      }
+      select(canvas, copies);
+    });
+    return copies;
+  }
+
+  async function duplicateSelected() {
+    const objects = canvas?.getActiveObjects() ?? [];
+    if (objects.length > 0) await addCopies(objects);
+  }
+
+  async function copySelected() {
+    const objects = canvas?.getActiveObjects() ?? [];
+    if (objects.length > 0) setClipboard(await Promise.all(objects.map((object) => object.clone())));
+  }
+
+  async function cutSelected() {
+    await copySelected();
+    deleteSelected();
+  }
+
+  async function paste() {
+    if (clipboard.length === 0) return;
+
+    // The next paste lands beside this one
+    const copies = await addCopies(clipboard);
+    setClipboard(await Promise.all(copies.map((copy) => copy.clone())));
+  }
+
+  function groupSelected() {
+    const selection = canvas?.getActiveObject();
+    if (!(selection instanceof ActiveSelection)) return;
+
+    const objects = selection.removeAll();
+    canvas?.discardActiveObject();
+    canvas?.remove(...objects);
+    addObject(new Group(objects), "group", "Group");
+  }
+
+  function ungroupSelected() {
+    const group = canvas?.getActiveObject();
+    if (!(group instanceof Group) || group instanceof ActiveSelection) return;
+
+    change((canvas) => {
+      const objects = group.removeAll();
+      canvas.discardActiveObject();
+      canvas.remove(group);
+      for (const object of objects) {
+        anchorTopLeft(object);
+        canvas.add(object);
+      }
+      select(canvas, objects);
+    });
+  }
+
+  function selectAll() {
+    const objects = canvas?.getObjects() ?? [];
+    if (!canvas || objects.length === 0) return;
+
     canvas.discardActiveObject();
-    const selection = new ActiveSelection(objects, { canvas });
-    canvas.setActiveObject(selection);
+    canvas.setActiveObject(new ActiveSelection(objects, { canvas }));
     canvas.renderAll();
-  }, [canvas]);
+  }
 
-  const deselectAll = useCallback(() => {
-    if (!canvas) return;
+  function deselectAll() {
+    canvas?.discardActiveObject();
+    canvas?.renderAll();
+  }
 
-    canvas.discardActiveObject();
-    canvas.renderAll();
-  }, [canvas]);
+  function alignObjects(alignment: AlignmentType) {
+    const objects = canvas?.getActiveObjects() ?? [];
+    if (objects.length < 2) return;
 
-  // ============================================================================
-  // Alignment & Distribution
-  // ============================================================================
+    const left = Math.min(...objects.map((object) => object.left));
+    const top = Math.min(...objects.map((object) => object.top));
+    const right = Math.max(...objects.map((object) => object.left + getWidth(object)));
+    const bottom = Math.max(...objects.map((object) => object.top + getHeight(object)));
 
-  const alignObjects = useCallback(
-    (alignment: AlignmentType) => {
-      if (!canvas) return;
-
-      const activeObjects = canvas.getActiveObjects();
-      if (activeObjects.length < 2) return;
-
-      const bounds = {
-        left: Math.min(...activeObjects.map((obj) => obj.left || 0)),
-        top: Math.min(...activeObjects.map((obj) => obj.top || 0)),
-        right: Math.max(...activeObjects.map((obj) => (obj.left || 0) + (obj.width || 0) * (obj.scaleX || 1))),
-        bottom: Math.max(...activeObjects.map((obj) => (obj.top || 0) + (obj.height || 0) * (obj.scaleY || 1))),
-      };
-
-      const centerX = (bounds.left + bounds.right) / 2;
-      const centerY = (bounds.top + bounds.bottom) / 2;
-
-      for (const obj of activeObjects) {
-        const objWidth = (obj.width || 0) * (obj.scaleX || 1);
-        const objHeight = (obj.height || 0) * (obj.scaleY || 1);
-
-        switch (alignment) {
-          case "left":
-            obj.set({ left: bounds.left });
-            break;
-          case "center":
-            obj.set({ left: centerX - objWidth / 2 });
-            break;
-          case "right":
-            obj.set({ left: bounds.right - objWidth });
-            break;
-          case "top":
-            obj.set({ top: bounds.top });
-            break;
-          case "middle":
-            obj.set({ top: centerY - objHeight / 2 });
-            break;
-          case "bottom":
-            obj.set({ top: bounds.bottom - objHeight });
-            break;
-        }
+    change(() => {
+      for (const object of objects) {
+        if (alignment === "left") object.set({ left });
+        else if (alignment === "center") object.set({ left: (left + right - getWidth(object)) / 2 });
+        else if (alignment === "right") object.set({ left: right - getWidth(object) });
+        else if (alignment === "top") object.set({ top });
+        else if (alignment === "middle") object.set({ top: (top + bottom - getHeight(object)) / 2 });
+        else object.set({ top: bottom - getHeight(object) });
       }
+    });
+  }
 
-      canvas.renderAll();
-      saveHistory();
-    },
-    [canvas, saveHistory],
-  );
+  /** Leaves the first and last object in place, and puts equal gaps between the rest. */
+  function distributeObjects(distribution: DistributionType) {
+    const edge = distribution === "horizontal" ? "left" : "top";
+    const getLength = distribution === "horizontal" ? getWidth : getHeight;
+    const objects = [...(canvas?.getActiveObjects() ?? [])].sort((a, b) => a[edge] - b[edge]);
+    if (objects.length < 3) return;
 
-  const distributeObjects = useCallback(
-    (distribution: DistributionType) => {
-      if (!canvas) return;
+    const last = objects[objects.length - 1];
+    const total = last[edge] + getLength(last) - objects[0][edge];
+    const filled = objects.reduce((sum, object) => sum + getLength(object), 0);
+    const gap = (total - filled) / (objects.length - 1);
 
-      const activeObjects = canvas.getActiveObjects();
-      if (activeObjects.length < 3) return;
-
-      const sorted = [...activeObjects].sort((a, b) => {
-        if (distribution === "horizontal") {
-          return (a.left || 0) - (b.left || 0);
-        }
-        return (a.top || 0) - (b.top || 0);
-      });
-
-      const first = sorted[0];
-      const last = sorted[sorted.length - 1];
-
-      if (distribution === "horizontal") {
-        const totalWidth = (last.left || 0) + (last.width || 0) * (last.scaleX || 1) - (first.left || 0);
-        const objectsWidth = sorted.reduce((sum, obj) => sum + (obj.width || 0) * (obj.scaleX || 1), 0);
-        const spacing = (totalWidth - objectsWidth) / (sorted.length - 1);
-
-        let currentX = first.left || 0;
-        for (const obj of sorted) {
-          obj.set({ left: currentX });
-          currentX += (obj.width || 0) * (obj.scaleX || 1) + spacing;
-        }
-      } else {
-        const totalHeight = (last.top || 0) + (last.height || 0) * (last.scaleY || 1) - (first.top || 0);
-        const objectsHeight = sorted.reduce((sum, obj) => sum + (obj.height || 0) * (obj.scaleY || 1), 0);
-        const spacing = (totalHeight - objectsHeight) / (sorted.length - 1);
-
-        let currentY = first.top || 0;
-        for (const obj of sorted) {
-          obj.set({ top: currentY });
-          currentY += (obj.height || 0) * (obj.scaleY || 1) + spacing;
-        }
+    change(() => {
+      let position = objects[0][edge];
+      for (const object of objects) {
+        object.set({ [edge]: position });
+        position += getLength(object) + gap;
       }
+    });
+  }
 
-      canvas.renderAll();
-      saveHistory();
-    },
-    [canvas, saveHistory],
-  );
+  function reorderSelected(move: (canvas: Canvas, object: FabricObject) => void) {
+    const object = canvas?.getActiveObject();
+    if (object) change((canvas) => move(canvas, object));
+  }
 
-  // ============================================================================
-  // Layer ordering
-  // ============================================================================
-
-  const bringForward = useCallback(() => {
+  function exportCanvas(format: ExportFormat) {
     if (!canvas) return;
 
-    const activeObject = canvas.getActiveObject();
-    if (!activeObject) return;
+    const multiplier = 1 / canvas.getZoom();
+    const getUrl = {
+      png: () => canvas.toDataURL({ format: "png", multiplier }),
+      jpg: () => canvas.toDataURL({ format: "jpeg", multiplier, quality: 0.9 }),
+      svg: () => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(canvas.toSVG())}`,
+      json: () => `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(canvas, null, 2))}`,
+    }[format];
+    download(getUrl(), `${designName}-${Date.now()}.${format}`);
+  }
 
-    canvas.bringObjectForward(activeObject);
-    canvas.renderAll();
-    saveHistory();
-  }, [canvas, saveHistory]);
-
-  const sendBackward = useCallback(() => {
-    if (!canvas) return;
-
-    const activeObject = canvas.getActiveObject();
-    if (!activeObject) return;
-
-    canvas.sendObjectBackwards(activeObject);
-    canvas.renderAll();
-    saveHistory();
-  }, [canvas, saveHistory]);
-
-  const bringToFront = useCallback(() => {
-    if (!canvas) return;
-
-    const activeObject = canvas.getActiveObject();
-    if (!activeObject) return;
-
-    canvas.bringObjectToFront(activeObject);
-    canvas.renderAll();
-    saveHistory();
-  }, [canvas, saveHistory]);
-
-  const sendToBack = useCallback(() => {
-    if (!canvas) return;
-
-    const activeObject = canvas.getActiveObject();
-    if (!activeObject) return;
-
-    canvas.sendObjectToBack(activeObject);
-    canvas.renderAll();
-    saveHistory();
-  }, [canvas, saveHistory]);
-
-  // ============================================================================
-  // Export
-  // ============================================================================
-
-  const exportCanvas = useCallback(
-    (format: ExportFormat) => {
-      if (!canvas) return;
-
-      let data: string;
-      let filename: string;
-
-      switch (format) {
-        case "png":
-          data = canvas.toDataURL({ format: "png", multiplier: 1 / canvas.getZoom() });
-          filename = `${designName}-${Date.now()}.png`;
-          break;
-        case "jpg":
-          data = canvas.toDataURL({
-            format: "jpeg",
-            quality: 0.9,
-            multiplier: 1 / canvas.getZoom(),
-          });
-          filename = `${designName}-${Date.now()}.jpg`;
-          break;
-        case "svg":
-          data = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(canvas.toSVG())}`;
-          filename = `${designName}-${Date.now()}.svg`;
-          break;
-        case "json":
-          data = `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(canvas, null, 2))}`;
-          filename = `${designName}-${Date.now()}.json`;
-          break;
-      }
-
-      const link = document.createElement("a");
-      link.href = data;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    },
-    [canvas, designName],
-  );
-
-  const clearCanvas = useCallback(() => {
-    if (!canvas) return;
-
-    canvas.clear();
-    canvas.backgroundColor = "#ffffff";
-    canvas.renderAll();
-    saveHistory();
-  }, [canvas, saveHistory]);
-
-  // ============================================================================
-  // Zoom controls
-  // ============================================================================
-
-  const zoomIn = useCallback(() => {
-    setZoom((prev) => Math.min(prev * 1.25, 5));
-  }, []);
-
-  const zoomOut = useCallback(() => {
-    setZoom((prev) => Math.max(prev / 1.25, 0.1));
-  }, []);
-
-  const resetZoom = useCallback(() => {
-    setZoom(1);
-  }, []);
+  const clearCanvas = () =>
+    change((canvas) => {
+      canvas.clear();
+      canvas.backgroundColor = "#ffffff";
+    });
 
   const fitToScreen = useCallback(() => {
     const container = document.querySelector("[data-canvas-container]");
-    if (!container) {
-      setZoom(0.25);
-      return;
-    }
+    if (!container) return;
 
-    const containerRect = container.getBoundingClientRect();
-    const padding = containerRect.width < 640 ? 20 : 40;
-    const availableWidth = containerRect.width - padding * 2;
-    const availableHeight = containerRect.height - padding * 2;
-
-    const scaleX = availableWidth / canvasSize.width;
-    const scaleY = availableHeight / canvasSize.height;
-    const newZoom = Math.min(scaleX, scaleY, 1);
-
-    setZoom(Math.max(newZoom, 0.05));
+    const { height, width } = container.getBoundingClientRect();
+    const padding = width < 640 ? 40 : 80;
+    const fit = Math.min((width - padding) / canvasSize.width, (height - padding) / canvasSize.height, 1);
+    setZoom(Math.max(fit, 0.05));
   }, [canvasSize]);
 
-  // ============================================================================
-  // Resize design
-  // ============================================================================
+  function resizeDesign(size: CanvasSize, scaleContent: boolean) {
+    const scaleX = size.width / canvasSize.width;
+    const scaleY = size.height / canvasSize.height;
 
-  const resizeDesign = useCallback(
-    (newSize: CanvasSize, scaleContent = false) => {
-      if (!canvas) return;
-
+    setCanvasSize(size);
+    change((canvas) => {
       if (scaleContent) {
-        const scaleX = newSize.width / canvasSize.width;
-        const scaleY = newSize.height / canvasSize.height;
-
-        const objects = canvas.getObjects();
-        for (const obj of objects) {
-          obj.set({
-            left: (obj.left || 0) * scaleX,
-            top: (obj.top || 0) * scaleY,
-            scaleX: (obj.scaleX || 1) * scaleX,
-            scaleY: (obj.scaleY || 1) * scaleY,
+        for (const object of canvas.getObjects()) {
+          object.set({
+            left: object.left * scaleX,
+            top: object.top * scaleY,
+            scaleX: object.scaleX * scaleX,
+            scaleY: object.scaleY * scaleY,
           });
-          obj.setCoords();
+          object.setCoords();
         }
       }
+      canvas.setDimensions(size);
+    });
+  }
 
-      setCanvasSize(newSize);
-      canvas.setDimensions(newSize);
-      canvas.renderAll();
-      saveHistory();
-    },
-    [canvas, canvasSize, saveHistory],
-  );
-
-  // ============================================================================
-  // AI Generator
-  // ============================================================================
-
-  const generateImage = useCallback(
-    (prompt: string, style?: ArtStyle) => {
-      return new Promise<{ promptRewritten?: boolean; rewrittenPrompt?: string; rewriteExplanation?: string } | void>(
-        (resolve, reject) => {
-          if (!onGenerateImage) {
-            reject(new Error("Image generation not configured"));
-            return;
-          }
-
-          setIsGenerating(true);
-
-          onGenerateImage(prompt, style)
-            .then(({ url, assetId, promptRewritten, rewrittenPrompt, rewriteExplanation }) => {
-              const newImage: GeneratedImage = {
-                id: assetId,
-                url,
-                prompt,
-                style,
-                createdAt: new Date(),
-              };
-              setGeneratedImages((prev) => [newImage, ...prev]);
-              setIsGenerating(false);
-              resolve({ promptRewritten, rewrittenPrompt, rewriteExplanation });
-            })
-            .catch((error) => {
-              setIsGenerating(false);
-              reject(error);
-            });
-        },
-      );
-    },
-    [onGenerateImage],
-  );
-
-  // ============================================================================
-  // Initial design loading
-  // ============================================================================
-
-  // A new design gets its ID from the first save, and must not be loaded over later edits
-  const startedEmpty = useRef(!initialDesignId);
-  const hasLoadedInitialDesign = useRef(startedEmpty.current);
-
-  // The first undo returns to the empty canvas
-  useEffect(() => {
-    if (canvas && startedEmpty.current && historyIndex === -1) recordHistory();
-  }, [canvas, historyIndex, recordHistory]);
-
-  useEffect(() => {
-    // Load the design when canvas is ready and we have an initial design ID
-    if (canvas && initialDesignId && onLoad && !hasLoadedInitialDesign.current) {
-      hasLoadedInitialDesign.current = true;
-
-      onLoad(initialDesignId)
-        .then((result) => {
-          setDesignName(result.name);
-
-          const data = JSON.parse(result.data);
-          if (data.canvasSize) {
-            setCanvasSize(data.canvasSize);
-            // Update canvas dimensions
-            canvas.setDimensions({
-              width: data.canvasSize.width,
-              height: data.canvasSize.height,
-            });
-          }
-
-          return restoreCanvas(canvas, {
-            objects: data.objects || [],
-            background: data.backgroundColor || "#ffffff",
-          });
-        })
-        .then(recordHistory)
-        .catch((error) => {
-          console.error("Failed to load design:", error);
-        });
+  async function generateImage(prompt: string, style?: ArtStyle) {
+    setIsGenerating(true);
+    try {
+      const { assetId, promptRewritten, rewriteExplanation } = await api.generate.generateImage(prompt, style);
+      const image = { id: assetId, prompt, style, type: "image/png", createdAt: new Date().toISOString() };
+      setGeneratedImages((prev) => [image, ...prev]);
+      return { promptRewritten, rewriteExplanation };
+    } finally {
+      setIsGenerating(false);
     }
-  }, [canvas, initialDesignId, onLoad, recordHistory]);
+  }
 
-  // ============================================================================
-  // Context value
-  // ============================================================================
+  useEffect(() => {
+    api.generate
+      .getGeneratedImages()
+      .then(setGeneratedImages)
+      .catch((error) => console.error("Failed to load generated images:", error));
+  }, [api.generate]);
 
-  const value = useMemo<DesignerContextValue>(
-    () => ({
-      canvas,
-      setCanvas,
-      selectedObjects,
-      setSelectedObjects,
-      layers,
-      updateLayers,
-      renameLayer,
-      activeTool,
-      setActiveTool,
-      canvasSize,
-      setCanvasSize,
-      zoom,
-      setZoom,
-      gridEnabled,
-      setGridEnabled,
-      gridSize,
-      setGridSize,
-      snappingEnabled,
-      setSnappingEnabled,
-      history,
-      historyIndex,
-      canUndo,
-      canRedo,
-      saveHistory,
-      undo,
-      redo,
-      designId,
-      designName,
-      setDesignName,
-      saveStatus,
-      lastSavedAt,
-      isDirty,
-      saveDesign,
-      triggerAutoSave,
-      addText,
-      addRectangle,
-      addCircle,
-      addTriangle,
-      addLine,
-      addImage,
-      setDrawingMode,
-      deleteSelected,
-      duplicateSelected,
-      groupSelected,
-      ungroupSelected,
-      copySelected,
-      cutSelected,
-      paste,
-      selectAll,
-      deselectAll,
-      alignObjects,
-      distributeObjects,
-      bringForward,
-      sendBackward,
-      bringToFront,
-      sendToBack,
-      exportCanvas,
-      clearCanvas,
-      zoomIn,
-      zoomOut,
-      resetZoom,
-      fitToScreen,
-      resizeDesign,
-      generatedImages,
-      isGenerating,
-      generateImage,
-    }),
-    [
-      canvas,
-      selectedObjects,
-      layers,
-      updateLayers,
-      renameLayer,
-      activeTool,
-      canvasSize,
-      zoom,
-      gridEnabled,
-      gridSize,
-      snappingEnabled,
-      history,
-      historyIndex,
-      canUndo,
-      canRedo,
-      saveHistory,
-      undo,
-      redo,
-      designId,
-      designName,
-      saveStatus,
-      lastSavedAt,
-      isDirty,
-      saveDesign,
-      triggerAutoSave,
-      addText,
-      addRectangle,
-      addCircle,
-      addTriangle,
-      addLine,
-      addImage,
-      setDrawingMode,
-      deleteSelected,
-      duplicateSelected,
-      groupSelected,
-      ungroupSelected,
-      copySelected,
-      cutSelected,
-      paste,
-      selectAll,
-      deselectAll,
-      alignObjects,
-      distributeObjects,
-      bringForward,
-      sendBackward,
-      bringToFront,
-      sendToBack,
-      exportCanvas,
-      clearCanvas,
-      zoomIn,
-      zoomOut,
-      resetZoom,
-      fitToScreen,
-      resizeDesign,
-      generatedImages,
-      isGenerating,
-      generateImage,
-    ],
-  );
+  const hasOpenedRef = useRef(false);
 
-  return <DesignerContext.Provider value={value}>{children}</DesignerContext.Provider>;
+  useEffect(() => {
+    if (!canvas || hasOpenedRef.current) return;
+    hasOpenedRef.current = true;
+
+    async function open(canvas: Canvas) {
+      if (initialDesign) {
+        const { backgroundColor, canvasSize, objects } = JSON.parse(initialDesign.data);
+        if (canvasSize) {
+          setCanvasSize(canvasSize);
+          canvas.setDimensions(canvasSize);
+        }
+        await restoreCanvas(canvas, { background: backgroundColor || "#ffffff", objects: objects || [] });
+      }
+      // The first undo returns to how the design opened
+      recordHistory();
+    }
+
+    open(canvas).catch((error) => console.error("Failed to open the design:", error));
+  }, [canvas, initialDesign, recordHistory]);
+
+  return {
+    activeTool,
+    canRedo,
+    canUndo,
+    canvas,
+    canvasSize,
+    designId,
+    designName,
+    generatedImages,
+    isDirty,
+    isGenerating,
+    lastSavedAt,
+    layers,
+    saveStatus,
+    selectedObjects,
+    snappingEnabled,
+    zoom,
+    addCircle,
+    addImage,
+    addLine,
+    addRectangle,
+    addText,
+    addTriangle,
+    alignObjects,
+    bringForward: () => reorderSelected((canvas, object) => canvas.bringObjectForward(object)),
+    bringToFront: () => reorderSelected((canvas, object) => canvas.bringObjectToFront(object)),
+    clearCanvas,
+    copySelected,
+    cutSelected,
+    deleteSelected,
+    deselectAll,
+    distributeObjects,
+    duplicateSelected,
+    exportCanvas,
+    fitToScreen,
+    generateImage,
+    groupSelected,
+    paste,
+    redo: () => moveInHistory(1),
+    renameLayer,
+    resetZoom: () => setZoom(1),
+    resizeDesign,
+    saveDesign,
+    saveHistory,
+    selectAll,
+    sendBackward: () => reorderSelected((canvas, object) => canvas.sendObjectBackwards(object)),
+    sendToBack: () => reorderSelected((canvas, object) => canvas.sendObjectToBack(object)),
+    setActiveTool,
+    setCanvas,
+    setDesignName,
+    setDrawingMode,
+    setSelectedObjects,
+    setSnappingEnabled,
+    setZoom,
+    triggerAutoSave,
+    undo: () => moveInHistory(-1),
+    ungroupSelected,
+    updateLayers,
+    zoomIn: () => setZoom((prev) => Math.min(prev * 1.25, 5)),
+    zoomOut: () => setZoom((prev) => Math.max(prev / 1.25, 0.1)),
+  };
 }
 
-export function useDesigner(): DesignerContextValue {
+const DesignerContext = createContext<ReturnType<typeof useDesignerState> | null>(null);
+
+export function DesignerProvider({ children, initialDesign }: { children: ReactNode; initialDesign: Design | null }) {
+  return <DesignerContext.Provider value={useDesignerState(initialDesign)}>{children}</DesignerContext.Provider>;
+}
+
+export function useDesigner() {
   const context = useContext(DesignerContext);
-  if (!context) {
-    throw new Error("useDesigner must be used within a DesignerProvider");
-  }
+  if (!context) throw new Error("useDesigner must be used within a DesignerProvider");
   return context;
 }

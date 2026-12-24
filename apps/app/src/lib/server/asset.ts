@@ -31,3 +31,6 @@ export default function initAssetController(fetch: ServerFetch) {
     },
   };
 }
+
+/** Links to an asset. Anyone who knows its ID can open it, so images and models can load without a token. */
+export const getAssetUrl = (id: string) => `/assets/${id}/view`;

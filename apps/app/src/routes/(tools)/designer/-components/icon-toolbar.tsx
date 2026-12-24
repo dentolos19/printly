@@ -17,14 +17,14 @@ import { Button } from "#/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { cn } from "#/lib/utils";
-import { useDesigner } from "#/routes/(tools)/designer/-components/hooks";
+import { useDesigner } from "#/routes/(tools)/designer/-components/hooks/use-designer";
 import type { ToolType } from "#/routes/(tools)/designer/-types";
 
 type ToolItem = {
   id: ToolType;
   icon: React.ComponentType<{ className?: string }>;
   label: string;
-  shortcut?: string;
+  shortcut: string;
 };
 
 const TOOLS: ToolItem[] = [
@@ -43,15 +43,14 @@ const SECONDARY_TOOLS: ToolItem[] = [
   { id: "ai-generator", icon: Sparkles, label: "AI Generator", shortcut: "Alt+A" },
 ];
 
-const UTILITY_TOOLS: ToolItem[] = [{ id: "draw", icon: PenTool, label: "Draw", shortcut: "Alt+P" }];
+const DRAW_TOOL: ToolItem = { id: "draw", icon: PenTool, label: "Draw", shortcut: "Alt+P" };
 
 type IconToolbarProps = {
-  className?: string;
   propertiesOpen: boolean;
   onPropertiesOpenChange: (open: boolean) => void;
 };
 
-export function IconToolbar({ className, onPropertiesOpenChange, propertiesOpen }: IconToolbarProps) {
+export function IconToolbar({ onPropertiesOpenChange, propertiesOpen }: IconToolbarProps) {
   const isMobile = useIsMobile();
   const { activeTool, setActiveTool, addRectangle, addCircle, addTriangle, addLine, addText, setDrawingMode } =
     useDesigner();
@@ -65,40 +64,23 @@ export function IconToolbar({ className, onPropertiesOpenChange, propertiesOpen 
     // A phone has room for one panel at a time
     if (isMobile) onPropertiesOpenChange(false);
 
-    if (tool === "draw") {
+    if (tool === "draw") setDrawingMode(true);
+    else if (activeTool === "draw") setDrawingMode(false);
+
+    const addObject = {
+      circle: addCircle,
+      line: addLine,
+      rectangle: addRectangle,
+      text: addText,
+      triangle: addTriangle,
+    };
+    if (!(tool in addObject)) {
       setActiveTool(tool);
-      setDrawingMode(true);
       return;
     }
 
-    if (activeTool === "draw") {
-      setDrawingMode(false);
-    }
-
-    setActiveTool(tool);
-
-    switch (tool) {
-      case "rectangle":
-        addRectangle();
-        setActiveTool("select");
-        break;
-      case "circle":
-        addCircle();
-        setActiveTool("select");
-        break;
-      case "triangle":
-        addTriangle();
-        setActiveTool("select");
-        break;
-      case "line":
-        addLine();
-        setActiveTool("select");
-        break;
-      case "text":
-        addText();
-        setActiveTool("select");
-        break;
-    }
+    addObject[tool as keyof typeof addObject]();
+    setActiveTool("select");
   }
 
   function renderToolButton(tool: ToolItem) {
@@ -123,7 +105,7 @@ export function IconToolbar({ className, onPropertiesOpenChange, propertiesOpen 
         <TooltipContent side={isMobile ? "top" : "right"}>
           <p>
             {tool.label}
-            {tool.shortcut && <span className={"ml-2 text-muted-foreground"}>({tool.shortcut})</span>}
+            <span className="ml-2 text-muted-foreground">({tool.shortcut})</span>
           </p>
         </TooltipContent>
       </Tooltip>
@@ -133,17 +115,14 @@ export function IconToolbar({ className, onPropertiesOpenChange, propertiesOpen 
   return (
     <div
       aria-label="Tools"
-      className={cn(
-        "flex shrink-0 items-center gap-1 overflow-auto bg-background p-1 max-md:border-t md:w-13 md:flex-col md:border-r md:py-2",
-        className,
-      )}
+      className="flex shrink-0 items-center gap-1 overflow-auto bg-background p-1 max-md:border-t md:w-13 md:flex-col md:border-r md:py-2"
       role="toolbar"
     >
       {TOOLS.map(renderToolButton)}
       <Divider />
       {SECONDARY_TOOLS.map(renderToolButton)}
       <Divider />
-      {UTILITY_TOOLS.map(renderToolButton)}
+      {renderToolButton(DRAW_TOOL)}
       <Divider />
       <Tooltip>
         <TooltipTrigger asChild>
