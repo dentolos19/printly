@@ -33,7 +33,7 @@ The edge sends `/api/*`, WebSockets included, to `server`, rewrites `/assets/{id
 
 In production, Alchemy attaches `printly.dennise.me` to the edge and publishes Railway's `CNAME` and `TXT` records in the `dennise.me` Cloudflare zone as DNS-only, so Railway issues the certificate.
 
-Deployed stages keep their state in Cloudflare, in the `printly-state` Worker, so CI and every machine with the credentials share it. Secrets in state are encrypted with `ALCHEMY_PASSWORD`; keep it in a password manager. Supply `ALCHEMY_PASSWORD`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `RAILWAY_API_TOKEN` through the process environment. The Cloudflare token needs Workers Scripts for the state store, Realtime edit for the calls app, and DNS edit on `dennise.me`; the Railway token is a workspace token.
+Deployed stages keep their state in Cloudflare, in the `denizen-state` Worker at `state.dennise.me` that every project shares, so CI and every machine with the credentials share it. Secrets in state are encrypted with `ALCHEMY_PASSWORD`; keep it in a password manager. Supply `ALCHEMY_PASSWORD`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `RAILWAY_API_TOKEN` through the process environment. The Cloudflare token needs Workers Scripts for the state store, Realtime edit for the calls app, and DNS edit on `dennise.me`; the Railway token is a workspace token.
 
 ## Secrets
 
