@@ -35,8 +35,8 @@ A TanStack Start app and an ASP.NET Core server run on Railway behind a Caddy pr
 
 ### Prerequisites
 
-- [Bun](https://bun.sh) 1.4 or newer
-- [Node.js](https://nodejs.org) 22.18 or newer
+- [Bun](https://bun.sh) 1.5 or newer
+- [Node.js](https://nodejs.org) 22.23 or newer
 - [.NET SDK](https://dotnet.microsoft.com/download) 10 or newer
 - [Just](https://just.systems)
 - [Docker](https://www.docker.com) with Docker Compose
