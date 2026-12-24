@@ -92,9 +92,18 @@ export type OrderSummaryResponse = {
   status: OrderStatus;
   totalAmount: number;
   itemCount: number;
+  productNames: string[];
+  productImageUrl: string | null;
   createdAt: string;
   updatedAt: string;
 };
+
+/** Names what an order holds in a few words, such as "Mug and 2 more". */
+export function describeOrder({ productNames }: Pick<OrderSummaryResponse, "productNames">) {
+  const [first = "Order", ...others] = new Set(productNames);
+  if (others.length === 0) return first;
+  return `${first} and ${others.length === 1 ? others[0] : `${others.length} more`}`;
+}
 
 export type CreateOrderItemDto = {
   variantId: string;

@@ -59,6 +59,19 @@ public class OrderTests(ServerFixture server)
     }
 
     [Fact]
+    public async Task OrderListsNameAndCountWhatWasOrdered()
+    {
+        var user = await server.SignUp();
+        await PlaceOrder(user, await CreateVariant(5), 3);
+
+        var orders = await user.Client.GetFromJsonAsync<JsonElement>("orders/my", Cancellation);
+
+        var order = Assert.Single(orders.EnumerateArray());
+        Assert.Equal(3, order.GetProperty("itemCount").GetInt32());
+        Assert.Equal("T-Shirt", Assert.Single(order.GetProperty("productNames").EnumerateArray()).GetString());
+    }
+
+    [Fact]
     public async Task ThePriceComesFromTheServer()
     {
         var user = await server.SignUp();

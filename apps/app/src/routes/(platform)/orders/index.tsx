@@ -7,6 +7,7 @@ import { OrderItemRow } from "#/components/order-item-row";
 import { OrderProgressTracker } from "#/components/order-progress-tracker";
 import { OrderTotals, RefundSummary } from "#/components/order-summary";
 import { Page, PageHeader } from "#/components/page";
+import { ProductImage } from "#/components/product-image";
 import { RefundRequestDialog } from "#/components/refund-request-dialog";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -33,6 +34,7 @@ import { Spinner } from "#/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { useServer } from "#/lib/providers/server";
 import {
+  describeOrder,
   type OrderResponse,
   OrderStatus,
   OrderStatusColors,
@@ -100,9 +102,17 @@ function OrderCard({
           <Badge className={OrderStatusColors[order.status]}>{OrderStatusLabels[order.status]}</Badge>
         </CardAction>
       </CardHeader>
-      <CardContent className="flex items-baseline justify-between gap-4">
-        <span className="text-sm text-muted-foreground">
-          {order.itemCount} {order.itemCount === 1 ? "item" : "items"}
+      <CardContent className="flex items-center gap-4">
+        <ProductImage
+          className="size-14 rounded-lg"
+          name={order.productNames[0] ?? "Order"}
+          src={order.productImageUrl}
+        />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-medium">{describeOrder(order)}</span>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {order.itemCount} {order.itemCount === 1 ? "item" : "items"}
+          </span>
         </span>
         <span className="text-xl font-semibold tracking-tight tabular-nums">${order.totalAmount.toFixed(2)}</span>
       </CardContent>

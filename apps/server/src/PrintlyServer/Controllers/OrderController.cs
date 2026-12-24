@@ -70,7 +70,13 @@ public class OrderController(DatabaseContext context) : BaseController(context)
                 o.User.Email ?? "",
                 o.Status,
                 o.TotalAmount,
-                o.Items.Count,
+                o.Items.Sum(i => i.Quantity),
+                o.Items.OrderBy(i => i.CreatedAt).ThenBy(i => i.Id).Select(i => i.Variant.Product.Name).ToList(),
+                o.Items.OrderBy(i => i.CreatedAt)
+                    .ThenBy(i => i.Id)
+                    .Where(i => i.Variant.Product.ImageId != null)
+                    .Select(i => $"/assets/{i.Variant.Product.ImageId}/view")
+                    .FirstOrDefault(),
                 o.CreatedAt,
                 o.UpdatedAt
             ))
@@ -420,7 +426,13 @@ public class OrderController(DatabaseContext context) : BaseController(context)
                 o.User.Email ?? "",
                 o.Status,
                 o.TotalAmount,
-                o.Items.Count,
+                o.Items.Sum(i => i.Quantity),
+                o.Items.OrderBy(i => i.CreatedAt).ThenBy(i => i.Id).Select(i => i.Variant.Product.Name).ToList(),
+                o.Items.OrderBy(i => i.CreatedAt)
+                    .ThenBy(i => i.Id)
+                    .Where(i => i.Variant.Product.ImageId != null)
+                    .Select(i => $"/assets/{i.Variant.Product.ImageId}/view")
+                    .FirstOrDefault(),
                 o.CreatedAt,
                 o.UpdatedAt
             ))

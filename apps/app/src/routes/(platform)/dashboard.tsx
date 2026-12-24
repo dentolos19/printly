@@ -27,7 +27,7 @@ import { formatCurrency } from "#/lib/currency";
 import { useServer } from "#/lib/providers/server";
 import type { Design } from "#/lib/server/design";
 import type { OrderSummaryResponse, UserOrderStatsResponse } from "#/lib/server/order";
-import { OrderStatusColors, OrderStatusLabels } from "#/lib/server/order";
+import { describeOrder, OrderStatusColors, OrderStatusLabels } from "#/lib/server/order";
 
 type DesignWithPreview = Design & {
   preview?: string;
@@ -272,7 +272,8 @@ function DashboardPage() {
                           <Badge className={OrderStatusColors[order.status]}>{OrderStatusLabels[order.status]}</Badge>
                         </span>
                         <span className="text-muted-foreground">
-                          {order.itemCount} {order.itemCount === 1 ? "item" : "items"}, {formatDate(order.createdAt)}
+                          {describeOrder(order)}, {order.itemCount} {order.itemCount === 1 ? "item" : "items"},{" "}
+                          {formatDate(order.createdAt).toLowerCase()}
                         </span>
                       </span>
                       <span className="font-medium tabular-nums">{formatCurrency(order.totalAmount)}</span>

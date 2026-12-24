@@ -21,6 +21,8 @@ public record OrderSummaryResponse(
     OrderStatus Status,
     decimal TotalAmount,
     int ItemCount,
+    List<string> ProductNames,
+    string? ProductImageUrl,
     DateTime CreatedAt,
     DateTime UpdatedAt
 );
