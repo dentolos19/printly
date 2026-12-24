@@ -4,19 +4,21 @@ import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "#/components/ui/dialog";
 import { Spinner } from "#/components/ui/spinner";
+import { useServer } from "#/lib/providers/server";
 import type { ConversationSummaryResponse } from "#/lib/server/conversation";
-import { API_URL } from "#/lib/server/request";
-
-export interface ConversationSummaryProps {
-  conversationId: string;
-  isOpen: boolean;
-  onClose: () => void;
-  authorizedFetch: (endpoint: string, init?: RequestInit) => Promise<Response>;
-}
 
 const sentimentLabels = { negative: "Negative", neutral: "Neutral", positive: "Positive" };
 
-export function ConversationSummary({ conversationId, isOpen, onClose, authorizedFetch }: ConversationSummaryProps) {
+export function ConversationSummaryDialog({
+  conversationId,
+  isOpen,
+  onClose,
+}: {
+  conversationId: string;
+  isOpen: boolean;
+  onClose: () => void;
+}) {
+  const { api } = useServer();
   const [summary, setSummary] = useState<ConversationSummaryResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,20 +28,13 @@ export function ConversationSummary({ conversationId, isOpen, onClose, authorize
     setError(null);
     setSummary(null);
     try {
-      const response = await authorizedFetch(`${API_URL}/conversation/${conversationId}/summary`, {
-        method: "POST",
-      });
-      if (!response.ok) {
-        throw new Error("The summary could not be made.");
-      }
-      const data: ConversationSummaryResponse = await response.json();
-      setSummary(data);
+      setSummary(await api.conversation.summarize(conversationId));
     } catch (err) {
       setError(err instanceof Error ? err.message : "The summary could not be made.");
     } finally {
       setIsLoading(false);
     }
-  }, [conversationId, authorizedFetch]);
+  }, [api.conversation, conversationId]);
 
   useEffect(() => {
     if (isOpen) {

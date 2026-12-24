@@ -7,9 +7,8 @@ import { Button } from "#/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "#/components/ui/dialog";
 import { Spinner } from "#/components/ui/spinner";
 import { formatMessageTime } from "#/lib/message";
-import { useAuth } from "#/lib/providers/auth";
+import { useServer } from "#/lib/providers/server";
 import { CallStatus, CallType } from "#/lib/server/conversation";
-import { API_URL } from "#/lib/server/request";
 import { cn } from "#/lib/utils";
 
 const statusLabels: Record<CallStatus, string> = {
@@ -45,31 +44,20 @@ export function formatCallDuration(seconds: number | null | undefined): string |
 }
 
 function CallNotes({ callLogId }: { callLogId: string }) {
-  const { tokens } = useAuth();
+  const { api } = useServer();
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ notes: string; transcript: string } | null>(null);
-  const accessToken = tokens?.accessToken;
 
   useEffect(() => {
-    if (!accessToken || result) return;
-
     let isCurrent = true;
-    fetch(`${API_URL}/conversation/call/${callLogId}/notes`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${accessToken}` },
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error((await response.text()) || "The notes could not be made.");
-        const data = await response.json();
-        if (isCurrent) setResult(data);
-      })
-      .catch((reason) => {
-        if (isCurrent) setError(reason instanceof Error ? reason.message : "The notes could not be made.");
-      });
+    api.conversation
+      .getCallNotes(callLogId)
+      .then((notes) => isCurrent && setResult(notes))
+      .catch((reason: Error) => isCurrent && setError(reason.message));
     return () => {
       isCurrent = false;
     };
-  }, [accessToken, callLogId, result]);
+  }, [api.conversation, callLogId]);
 
   if (error)
     return (

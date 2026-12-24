@@ -11,7 +11,8 @@ async function buildError(response: Response, fallback: string): Promise<Error> 
   if (typeof body === "string") return new Error(body || fallback);
   if (typeof body !== "object" || body === null) return new Error(fallback);
 
-  const message = "message" in body && typeof body.message === "string" ? body.message : fallback;
+  const reason = "message" in body ? body.message : "error" in body ? body.error : null;
+  const message = typeof reason === "string" ? reason : fallback;
   return "isCopyrightViolation" in body && body.isCopyrightViolation ? new CopyrightError(message) : new Error(message);
 }
 

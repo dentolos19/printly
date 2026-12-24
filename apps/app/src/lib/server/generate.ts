@@ -29,6 +29,11 @@ export default function initGenerateController(fetch: ServerFetch) {
       return { assetId, promptRewritten, rewrittenPrompt, rewriteExplanation };
     },
 
+    generateText: async (prompt: string): Promise<string> => {
+      const response = await send(fetch(`/generate/text${toQuery({ prompt })}`), "The draft could not be written.");
+      return response.text();
+    },
+
     getGeneratedImages: (): Promise<GeneratedImageData[]> =>
       sendForJson(fetch("/generate/images"), "Failed to fetch generated images"),
   };

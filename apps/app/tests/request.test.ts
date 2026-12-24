@@ -10,7 +10,7 @@ test("query strings hold only the values that are set", () => {
 test("a refused image is told apart from other failures", async () => {
   const refuse = (body: object) => send(Response.json(body, { status: 400 }), "Failed");
 
-  expect(refuse({ isCopyrightViolation: true, message: "Shows a logo." })).rejects.toBeInstanceOf(CopyrightError);
-  expect(refuse({ message: "Too large." })).rejects.toThrow("Too large.");
-  expect(refuse({})).rejects.toThrow("Failed");
+  await expect(refuse({ isCopyrightViolation: true, message: "Shows a logo." })).rejects.toBeInstanceOf(CopyrightError);
+  await expect(refuse({ message: "Too large." })).rejects.toThrow("Too large.");
+  await expect(refuse({})).rejects.toThrow("Failed");
 });

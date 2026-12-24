@@ -7,147 +7,122 @@ import {
   RefreshCwIcon,
   VideoIcon,
 } from "lucide-react";
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { CallInterface, IncomingCallNotification } from "#/components/call-interface";
 import { CallMessage } from "#/components/chat/call-message";
 import { ChatDateSeparator, ChatMessage } from "#/components/chat/chat-message";
 import { ConversationPriorityBadge, ConversationStatusBadge } from "#/components/chat/conversation-badges";
 import { ConversationList } from "#/components/chat/conversation-list";
-import { MessageInput, type MessageInputProps, type ReplyInfo } from "#/components/chat/message-input";
-import { TypingIndicator, type TypingIndicatorProps } from "#/components/chat/typing-indicator";
+import { ConversationSummaryDialog } from "#/components/chat/conversation-summary";
+import { MessageInput } from "#/components/chat/message-input";
+import { TypingIndicator } from "#/components/chat/typing-indicator";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { Spinner } from "#/components/ui/spinner";
-import type { ConversationMessage, ConversationSummary } from "#/lib/server/conversation";
-import { CallType } from "#/lib/server/conversation";
+import type { Chat } from "#/hooks/use-chat";
+import { CallType, type ConversationMessage, type ConversationSummary } from "#/lib/server/conversation";
 import { cn } from "#/lib/utils";
 
-type ConversationWorkspaceProps = Omit<MessageInputProps, "disabled"> & {
+type ConversationWorkspaceProps = {
   /** Sits beside the title of the list, such as the button that starts a conversation. */
   actions?: ReactNode;
-  activeCallId: string | null;
-  connectionState: "connected" | "connecting" | "disconnected" | "error";
+  chat: Chat;
   /** Replaces the status and priority with controls that change them. */
   controls?: ReactNode;
-  conversations: ConversationSummary[];
-  currentCallId: string | null;
-  currentUserId: string | null;
   emptyMessage: string;
-  isInCall: boolean;
-  isStaff?: boolean;
-  isUploading: boolean;
-  listOpen: boolean;
-  loadingConversations: boolean;
-  loadingMessages: boolean;
-  messages: ConversationMessage[];
-  selectedId: string | null;
   title: string;
-  typingUsers: TypingIndicatorProps["users"];
-  onDeclineCall: (callId: string) => void;
-  onDelete: (messageId: string) => void;
-  onEdit: (messageId: string, content: string) => void;
-  onInitiateCall: (type: CallType) => void;
-  onJoinCall: (callId: string) => void;
-  onListOpenChange: (open: boolean) => void;
-  onReconnect: () => void;
-  onRefresh: () => void;
-  onReply: (message: ReplyInfo) => void;
-  onSelect: (id: string) => void;
-  onSummarize: () => void;
 };
 
 /** Shows the list of conversations beside the open one. Phones have room for only one of the two. */
-export function ConversationWorkspace(props: ConversationWorkspaceProps) {
-  const { actions, conversations, isStaff = false, listOpen, loadingConversations, onRefresh, title } = props;
-  const conversation = conversations.find(({ id }) => id === props.selectedId);
+export function ConversationWorkspace({ actions, chat, controls, emptyMessage, title }: ConversationWorkspaceProps) {
+  const { conversations, currentCall, incomingCall, listOpen, loadingConversations, selectedConversation } = chat;
 
   return (
-    <div className="flex h-full min-h-0" data-full-bleed>
-      <h1 className="sr-only">{title}</h1>
-      <section
-        aria-label="Conversations"
-        className={cn(
-          "min-h-0 w-full shrink-0 flex-col border-r md:w-80 lg:w-88",
-          listOpen || !conversation ? "flex" : "hidden",
-        )}
-      >
-        <header className="flex h-16 shrink-0 items-center gap-1 border-b pr-3 pl-4">
-          <h2 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight">{title}</h2>
-          <Button
-            aria-label="Refresh"
-            disabled={loadingConversations}
-            onClick={onRefresh}
-            size="icon"
-            title="Refresh"
-            variant="ghost"
-          >
-            <RefreshCwIcon className={cn(loadingConversations && "animate-spin")} />
-          </Button>
-          {actions}
-        </header>
-        <ConversationList
-          conversations={conversations}
-          emptyMessage={props.emptyMessage}
-          loading={loadingConversations}
-          onSelect={props.onSelect}
-          selectedId={props.selectedId}
-          showCustomer={isStaff}
-        />
-      </section>
+    <>
+      <div className="flex h-full min-h-0" data-full-bleed>
+        <h1 className="sr-only">{title}</h1>
+        <section
+          aria-label="Conversations"
+          className={cn(
+            "min-h-0 w-full shrink-0 flex-col border-r md:w-80 lg:w-88",
+            listOpen || !selectedConversation ? "flex" : "hidden",
+          )}
+        >
+          <header className="flex h-16 shrink-0 items-center gap-1 border-b pr-3 pl-4">
+            <h2 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight">{title}</h2>
+            <Button
+              aria-label="Refresh"
+              disabled={loadingConversations}
+              onClick={chat.fetchConversations}
+              size="icon"
+              title="Refresh"
+              variant="ghost"
+            >
+              <RefreshCwIcon className={cn(loadingConversations && "animate-spin")} />
+            </Button>
+            {actions}
+          </header>
+          <ConversationList
+            conversations={conversations}
+            emptyMessage={emptyMessage}
+            loading={loadingConversations}
+            onSelect={chat.openConversation}
+            selectedId={chat.selectedId}
+            showCustomer={chat.isStaff}
+          />
+        </section>
 
-      <section
-        aria-label={conversation?.subject || "Conversation"}
-        className={cn("min-h-0 min-w-0 flex-1 flex-col", listOpen || !conversation ? "hidden md:flex" : "flex")}
-      >
-        {conversation ? (
-          <OpenConversation {...props} conversation={conversation} />
-        ) : (
-          !loadingConversations && (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <MessageSquareIcon />
-                </EmptyMedia>
-                <EmptyTitle>No Conversation Open</EmptyTitle>
-                <EmptyDescription>
-                  {conversations.length > 0 ? "Choose one from the list to read it." : props.emptyMessage}
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )
-        )}
-      </section>
-    </div>
+        <section
+          aria-label={selectedConversation?.subject || "Conversation"}
+          className={cn(
+            "min-h-0 min-w-0 flex-1 flex-col",
+            listOpen || !selectedConversation ? "hidden md:flex" : "flex",
+          )}
+        >
+          {selectedConversation ? (
+            <OpenConversation chat={chat} controls={controls} conversation={selectedConversation} />
+          ) : (
+            !loadingConversations && (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <MessageSquareIcon />
+                  </EmptyMedia>
+                  <EmptyTitle>No Conversation Open</EmptyTitle>
+                  <EmptyDescription>
+                    {conversations.length > 0 ? "Choose one from the list to read it." : emptyMessage}
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            )
+          )}
+        </section>
+      </div>
+
+      {currentCall && <CallInterface {...currentCall} onLeave={chat.leaveCall} />}
+      {incomingCall && !currentCall && (
+        <IncomingCallNotification
+          callerName={incomingCall.initiatorName}
+          callType={incomingCall.callType}
+          onAnswer={() => chat.answerCall(incomingCall.callId, incomingCall.callType)}
+          onDecline={() => chat.declineCall(incomingCall.callId)}
+        />
+      )}
+    </>
   );
 }
 
 function OpenConversation({
-  activeCallId,
-  connectionState,
+  chat,
   controls,
   conversation,
-  currentCallId,
-  currentUserId,
-  isInCall,
-  isStaff,
-  isUploading,
-  listOpen,
-  loadingMessages,
-  messages,
-  onDeclineCall,
-  onDelete,
-  onEdit,
-  onInitiateCall,
-  onJoinCall,
-  onListOpenChange,
-  onReconnect,
-  onReply,
-  onSummarize,
-  typingUsers,
-  ...input
-}: ConversationWorkspaceProps & { conversation: ConversationSummary }) {
+}: Pick<ConversationWorkspaceProps, "chat" | "controls"> & { conversation: ConversationSummary }) {
   const isClosed = conversation.status === 3;
+  const { activeCallId, connectionState, currentCall, currentUserId, isStaff, listOpen, messages } = chat;
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const isInCall = currentCall !== null;
   const isConnected = connectionState === "connected";
   const canCall = isConnected && !isInCall && !isClosed;
   const contact = isStaff ? conversation.customerName : "Printly Customer Support";
@@ -159,7 +134,7 @@ function OpenConversation({
           <Button
             aria-label={listOpen ? "Hide Conversations" : "Show Conversations"}
             className="-ml-1 shrink-0"
-            onClick={() => onListOpenChange(!listOpen)}
+            onClick={() => chat.setListOpen(!listOpen)}
             size="icon"
             variant="ghost"
           >
@@ -185,7 +160,7 @@ function OpenConversation({
           <Button
             aria-label="AI Summary"
             disabled={messages.length === 0}
-            onClick={onSummarize}
+            onClick={() => setSummaryOpen(true)}
             size="icon"
             title="AI Summary"
             variant="ghost"
@@ -195,7 +170,7 @@ function OpenConversation({
           <Button
             aria-label="Start Voice Call"
             disabled={!canCall}
-            onClick={() => onInitiateCall(CallType.Audio)}
+            onClick={() => chat.startCall(CallType.Audio)}
             size="icon"
             title="Start Voice Call"
             variant="ghost"
@@ -205,7 +180,7 @@ function OpenConversation({
           <Button
             aria-label="Start Video Call"
             disabled={!canCall}
-            onClick={() => onInitiateCall(CallType.Video)}
+            onClick={() => chat.startCall(CallType.Video)}
             size="icon"
             title="Start Video Call"
             variant="ghost"
@@ -219,7 +194,7 @@ function OpenConversation({
         conversationId={conversation.id}
         currentUserId={currentUserId}
         emptyMessage={isStaff ? "The customer has not written anything yet." : "Write the first message below."}
-        loading={loadingMessages}
+        loading={chat.loadingMessages}
         messages={messages}
         renderMessage={(message, startsRun) =>
           message.isCallMessage && message.callLogId ? (
@@ -232,11 +207,11 @@ function OpenConversation({
               canJoinCall={!isInCall && activeCallId === message.callLogId}
               createdAt={message.createdAt}
               isCurrentUser={message.senderId === currentUserId}
-              isInCall={isInCall && currentCallId === message.callLogId}
+              isInCall={currentCall?.callId === message.callLogId}
               isRinging={!isInCall && activeCallId === message.callLogId && message.senderId !== currentUserId}
               key={message.id}
-              onDeclineCall={() => onDeclineCall(message.callLogId!)}
-              onJoinCall={() => onJoinCall(message.callLogId!)}
+              onDeclineCall={() => chat.declineCall(message.callLogId!)}
+              onJoinCall={() => chat.joinCall(message.callLogId!)}
               senderName={message.senderName}
             />
           ) : (
@@ -244,10 +219,10 @@ function OpenConversation({
               isCurrentUser={message.senderId === currentUserId}
               key={message.id}
               message={message}
-              onDelete={() => onDelete(message.id)}
-              onEdit={(content) => onEdit(message.id, content)}
+              onDelete={() => chat.deleteMessage(message.id)}
+              onEdit={(content) => chat.editMessage(message.id, content)}
               onReply={() =>
-                onReply({ content: message.content, messageId: message.id, senderName: message.senderName })
+                chat.setReplyTo({ content: message.content, messageId: message.id, senderName: message.senderName })
               }
               startsRun={startsRun}
             />
@@ -256,12 +231,12 @@ function OpenConversation({
       />
 
       <div className="mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-1 px-3 pb-3 md:px-6 md:pb-4">
-        <TypingIndicator users={typingUsers} />
+        <TypingIndicator users={chat.typingUsers} />
         {(connectionState === "disconnected" || connectionState === "error") && (
           <Alert className="mb-1">
             <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
               You are not connected, so messages cannot be sent.
-              <Button onClick={onReconnect} size="sm" variant="outline">
+              <Button onClick={chat.startConnection} size="sm" variant="outline">
                 Reconnect
               </Button>
             </AlertDescription>
@@ -274,9 +249,25 @@ function OpenConversation({
               : "Support closed this conversation. Start a new one if you need more help."}
           </p>
         ) : (
-          <MessageInput {...input} disabled={!isConnected || isUploading} key={conversation.id} />
+          <MessageInput
+            disabled={!isConnected || chat.isUploading}
+            key={conversation.id}
+            onCancelReply={() => chat.setReplyTo(null)}
+            onSend={chat.sendMessage}
+            onSendFile={chat.sendFile}
+            onSendVoice={chat.sendVoice}
+            onTypingStart={chat.startTyping}
+            onTypingStop={chat.stopTyping}
+            replyTo={chat.replyTo}
+          />
         )}
       </div>
+
+      <ConversationSummaryDialog
+        conversationId={conversation.id}
+        isOpen={summaryOpen}
+        onClose={() => setSummaryOpen(false)}
+      />
     </>
   );
 }

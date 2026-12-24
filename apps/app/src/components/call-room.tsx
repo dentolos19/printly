@@ -5,8 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CallStatusScreen } from "#/components/call-status-screen";
 import { Button } from "#/components/ui/button";
+import { useServer } from "#/lib/providers/server";
 import { CallType } from "#/lib/server/conversation";
-import { API_URL } from "#/lib/server/request";
 
 export interface CallRoomProps {
   token: string;
@@ -14,7 +14,6 @@ export interface CallRoomProps {
   callType: CallType;
   onLeave: () => void;
   callId: string;
-  accessToken: string;
 }
 
 // RealtimeKit can lose someone's audio and video when two people join in the same instant, which happens when a call is
@@ -27,11 +26,12 @@ type Meeting = NonNullable<ReturnType<typeof useRealtimeKitClient>[0]>;
  * Records this person's microphone for the call notes and uploads it when the call ends. Muting replaces the
  * microphone track, so the tracks feed one continuous stream, which stays silent while muted.
  */
-function useMicrophoneRecording(meeting: Meeting | undefined, callId: string, accessToken: string) {
-  const accessTokenRef = useRef(accessToken);
+function useMicrophoneRecording(meeting: Meeting | undefined, callId: string) {
+  const { api } = useServer();
+  const apiRef = useRef(api);
   useEffect(() => {
-    accessTokenRef.current = accessToken;
-  }, [accessToken]);
+    apiRef.current = api;
+  }, [api]);
 
   useEffect(() => {
     const mimeType = "audio/webm;codecs=opus";
@@ -60,15 +60,8 @@ function useMicrophoneRecording(meeting: Meeting | undefined, callId: string, ac
       const blob = new Blob(chunks, { type: recorder.mimeType });
       if (blob.size < 5000) return;
 
-      const body = new FormData();
-      body.append("audioFile", blob, "call-recording.webm");
       try {
-        const response = await fetch(`${API_URL}/conversation/call/${callId}/upload-recording`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${accessTokenRef.current}` },
-          body,
-        });
-        if (!response.ok) console.error("[CallRoom] Failed to upload the recording:", response.status);
+        await apiRef.current.conversation.uploadCallRecording(callId, blob);
       } catch (error) {
         console.error("[CallRoom] Failed to upload the recording:", error);
       }
@@ -86,7 +79,7 @@ function useMicrophoneRecording(meeting: Meeting | undefined, callId: string, ac
   }, [meeting, callId]);
 }
 
-export default function CallRoom({ token, isCaller, callType, onLeave, callId, accessToken }: CallRoomProps) {
+export default function CallRoom({ token, isCaller, callType, onLeave, callId }: CallRoomProps) {
   const [meeting, initMeeting] = useRealtimeKitClient();
   const [status, setStatus] = useState<"connecting" | "joined" | "failed">("connecting");
   const [isDisconnected, setIsDisconnected] = useState(false);
@@ -134,7 +127,7 @@ export default function CallRoom({ token, isCaller, callType, onLeave, callId, a
     };
   }, [callType, initMeeting, isCaller, meeting, token]);
 
-  useMicrophoneRecording(status === "joined" ? meeting : undefined, callId, accessToken);
+  useMicrophoneRecording(status === "joined" ? meeting : undefined, callId);
 
   const applyTheme = useCallback((element: HTMLDivElement | null) => {
     if (!element) return;

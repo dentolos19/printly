@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "#/components/ui/button";
-import { NotificationType } from "#/lib/server/notification";
+import { type Notification, NotificationType } from "#/lib/server/notification";
 import { cn } from "#/lib/utils";
 
 const icons: Record<NotificationType, LucideIcon> = {
@@ -42,10 +42,8 @@ const icons: Record<NotificationType, LucideIcon> = {
   [NotificationType.PostShared]: Share2Icon,
 };
 
-/** The API sends a type as a number, and the real-time hub sends it as a name. */
-function getIcon(type: number | string) {
-  const value = typeof type === "number" ? type : NotificationType[type as keyof typeof NotificationType];
-  return icons[value as NotificationType] ?? BellIcon;
+function getIcon(type: Notification["type"]) {
+  return icons[typeof type === "number" ? type : NotificationType[type]] ?? BellIcon;
 }
 
 function formatTime(value: string) {
@@ -65,7 +63,7 @@ export function NotificationItem({
   onDelete,
   onOpen,
 }: {
-  notification: { createdAt: string; isRead: boolean; message: string; title: string; type: number | string };
+  notification: Notification;
   onArchive?: () => void;
   onDelete: () => void;
   onOpen: () => void;

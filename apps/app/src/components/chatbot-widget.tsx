@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { BotIcon, MessageCircleIcon, MinusIcon, SendIcon, TicketCheckIcon, XIcon } from "lucide-react";
-import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { MessageContent } from "#/components/chat/message-content";
 import { Button } from "#/components/ui/button";
@@ -9,118 +9,62 @@ import { Spinner } from "#/components/ui/spinner";
 import { Textarea } from "#/components/ui/textarea";
 import { formatMessageTime } from "#/lib/message";
 import { useAuth } from "#/lib/providers/auth";
-import { API_URL } from "#/lib/server/request";
+import { useServer } from "#/lib/providers/server";
+import type { ChatbotAction, ChatbotMessage, ChatbotModel } from "#/lib/server/chatbot";
 import { cn } from "#/lib/utils";
 
-interface ToolAction {
-  type: string;
-  conversationId?: string;
-  subject?: string;
-}
+const MODEL_KEY = "printly-chatbot-model";
 
-interface AIModel {
-  id: string;
-  displayName: string;
-  description: string;
-  isDefault: boolean;
-}
-
-interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
+type ChatMessage = ChatbotMessage & {
   timestamp: Date;
   error?: boolean;
-  actions?: ToolAction[];
-}
+  actions?: ChatbotAction[];
+};
 
 export function ChatbotWidget() {
   const { tokens } = useAuth();
+  const { api } = useServer();
+  const isSignedIn = tokens !== null;
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [models, setModels] = useState<AIModel[]>([]);
+  const [models, setModels] = useState<ChatbotModel[]>([]);
   const [selectedModel, setSelectedModel] = useState<string>("openrouter/auto");
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Load chat history from database on mount
   useEffect(() => {
-    if (!tokens?.accessToken) return;
+    if (!isSignedIn) return;
 
-    const loadHistory = async () => {
-      try {
-        const response = await fetch(`${API_URL}/chatbot/history?limit=50`, {
-          headers: {
-            Authorization: `Bearer ${tokens.accessToken}`,
-          },
-        });
+    api.chatbot
+      .getHistory()
+      .then((data) =>
+        setMessages(data.messages.map((message) => ({ ...message, timestamp: new Date(message.timestamp) }))),
+      )
+      .catch((error) => console.error("Failed to load the chat history:", error));
+  }, [api.chatbot, isSignedIn]);
 
-        if (response.ok) {
-          const data = (await response.json()) as {
-            messages: Array<{ role: "user" | "assistant"; content: string; timestamp: string }>;
-          };
-
-          setMessages(data.messages.map((message) => ({ ...message, timestamp: new Date(message.timestamp) })));
-        }
-      } catch (err) {
-        console.error("Failed to load chat history:", err);
-      }
-    };
-
-    loadHistory();
-  }, [tokens?.accessToken]);
-
-  // Load available models on mount
   useEffect(() => {
-    if (!tokens?.accessToken) return;
+    if (!isSignedIn) return;
 
-    const loadModels = async () => {
-      try {
-        const response = await fetch(`${API_URL}/chatbot/models`, {
-          headers: {
-            Authorization: `Bearer ${tokens.accessToken}`,
-          },
-        });
+    api.chatbot
+      .getModels()
+      .then(({ models }) => {
+        setModels(models);
+        // The server may no longer offer the model someone chose before
+        const saved = models.find(({ id }) => id === localStorage.getItem(MODEL_KEY));
+        const model = saved ?? models.find(({ isDefault }) => isDefault);
+        if (model) setSelectedModel(model.id);
+      })
+      .catch((error) => console.error("Failed to load the models:", error));
+  }, [api.chatbot, isSignedIn]);
 
-        if (response.ok) {
-          const data = (await response.json()) as { models: AIModel[] };
-          setModels(data.models);
-
-          // Load saved model preference from localStorage
-          const savedModel = localStorage.getItem("printly-chatbot-model");
-          if (savedModel) {
-            if (data.models.some((m) => m.id === savedModel)) {
-              setSelectedModel(savedModel);
-            } else {
-              // Saved model is no longer available on the server; remove it and fall back to default
-              localStorage.removeItem("printly-chatbot-model");
-              const defaultModel = data.models.find((m) => m.isDefault);
-              if (defaultModel) setSelectedModel(defaultModel.id);
-            }
-          } else {
-            // Use default model
-            const defaultModel = data.models.find((m) => m.isDefault);
-            if (defaultModel) {
-              setSelectedModel(defaultModel.id);
-            }
-          }
-        }
-      } catch (err) {
-        console.error("Failed to load models:", err);
-      }
-    };
-
-    loadModels();
-  }, [tokens?.accessToken]);
-
-  // Save model preference to localStorage when changed
-  useEffect(() => {
-    if (selectedModel) {
-      localStorage.setItem("printly-chatbot-model", selectedModel);
-    }
-  }, [selectedModel]);
+  const selectModel = (model: string) => {
+    setSelectedModel(model);
+    localStorage.setItem(MODEL_KEY, model);
+  };
 
   // Keep the latest message in view
   useEffect(() => {
@@ -134,79 +78,33 @@ export function ChatbotWidget() {
     }
   }, [isOpen, isMinimized]);
 
-  const sendMessage = useCallback(async () => {
-    if (!inputValue.trim() || isLoading || !tokens?.accessToken) return;
+  const sendMessage = async () => {
+    const content = inputValue.trim();
+    if (!content || isLoading) return;
 
-    const userMessage = inputValue.trim();
     setInputValue("");
-
-    // Add user message
-    const newUserMessage: ChatMessage = {
-      role: "user",
-      content: userMessage,
-      timestamp: new Date(),
-    };
-    setMessages((prev) => [...prev, newUserMessage]);
+    setMessages((prev) => [...prev, { role: "user", content, timestamp: new Date() }]);
     setIsLoading(true);
 
     try {
-      const history = messages
-        .filter((m) => !m.error)
-        .map((m) => ({
-          role: m.role,
-          content: m.content,
-        }));
-
-      const response = await fetch(`${API_URL}/chatbot/message`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${tokens.accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          message: userMessage,
-          history: history.slice(-10), // Keep last 10 messages for context
-          model: selectedModel,
-        }),
+      const history = messages.filter(({ error }) => !error).map(({ role, content }) => ({ role, content }));
+      const answer = await api.chatbot.sendMessage({
+        message: content,
+        history: history.slice(-10),
+        model: selectedModel,
       });
-
-      if (!response.ok) {
-        const errorData = (await response.json().catch(() => ({}))) as { error?: string };
-        throw new Error(errorData.error || "The assistant could not answer. Try again in a moment.");
-      }
-
-      const data = (await response.json()) as { message: string; actions?: ToolAction[] };
-
-      // Add assistant response
       setMessages((prev) => [
         ...prev,
-        {
-          role: "assistant",
-          content: data.message,
-          timestamp: new Date(),
-          actions: data.actions,
-        },
+        { role: "assistant", content: answer.message, timestamp: new Date(), actions: answer.actions },
       ]);
-    } catch (err) {
-      const errorMessage =
-        err instanceof Error ? err.message : "The assistant could not answer. Try again in a moment.";
-
-      // Add error message to chat
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: errorMessage,
-          timestamp: new Date(),
-          error: true,
-        },
-      ]);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "The assistant could not answer. Try again in a moment.";
+      setMessages((prev) => [...prev, { role: "assistant", content: reason, timestamp: new Date(), error: true }]);
     } finally {
       setIsLoading(false);
     }
-  }, [inputValue, isLoading, tokens?.accessToken, messages, selectedModel]);
+  };
 
-  // Handle key press
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -337,7 +235,7 @@ export function ChatbotWidget() {
               />
               <div className="flex items-center justify-between gap-2">
                 {models.length > 0 ? (
-                  <Select onValueChange={setSelectedModel} value={selectedModel}>
+                  <Select onValueChange={selectModel} value={selectedModel}>
                     <SelectTrigger
                       aria-label="AI Model"
                       className="max-w-56 min-w-0 border-0 bg-transparent text-muted-foreground shadow-none dark:bg-transparent"

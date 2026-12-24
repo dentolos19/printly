@@ -1,5 +1,5 @@
 import { SparklesIcon } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "#/components/ui/button";
 import {
@@ -14,28 +14,45 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "#/components/ui/field
 import { Input } from "#/components/ui/input";
 import { Spinner } from "#/components/ui/spinner";
 import { Textarea } from "#/components/ui/textarea";
-import { API_URL } from "#/lib/server/request";
+import { useServer } from "#/lib/providers/server";
 
-export interface AiMessageAssistantProps {
+export function AiMessageAssistant({
+  isOpen,
+  onClose,
+  onInsert,
+  subject,
+}: {
   isOpen: boolean;
   onClose: () => void;
   onInsert: (text: string) => void;
   subject: string;
-  authorizedFetch: (url: string, init?: RequestInit) => Promise<Response>;
-}
-
-export function AiMessageAssistant({ isOpen, onClose, onInsert, subject, authorizedFetch }: AiMessageAssistantProps) {
+}) {
+  const { api } = useServer();
   const [draft, setDraft] = useState("");
   const [refinement, setRefinement] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [hasGenerated, setHasGenerated] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleGenerate = useCallback(async () => {
+  async function writeDraft(prompt: string[], failure: string) {
     setIsGenerating(true);
     setError(null);
     try {
-      const prompt = [
+      setDraft(await api.generate.generateText(prompt.join("\n")));
+      setHasGenerated(true);
+      return true;
+    } catch (error) {
+      console.error("Failed to write the draft:", error);
+      setError(failure);
+      return false;
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  const handleGenerate = () =>
+    writeDraft(
+      [
         "You are a helpful writing assistant for a customer support platform called Printly (a print-on-demand service).",
         "Help the user write a clear, polite support message.",
         "",
@@ -45,28 +62,13 @@ export function AiMessageAssistant({ isOpen, onClose, onInsert, subject, authori
         "Write a professional but friendly support message based on the above. Keep it concise (3-5 sentences).",
         "Write in first person as the customer. Do not use markdown formatting.",
         "Return ONLY the message text, nothing else.",
-      ].join("\n");
+      ],
+      "The draft could not be written.",
+    );
 
-      const response = await authorizedFetch(`${API_URL}/generate/text?prompt=${encodeURIComponent(prompt)}`);
-      if (!response.ok) {
-        throw new Error("The draft could not be written.");
-      }
-      const generatedText = await response.text();
-      setDraft(generatedText);
-      setHasGenerated(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "The draft could not be written.");
-    } finally {
-      setIsGenerating(false);
-    }
-  }, [authorizedFetch, draft, subject]);
-
-  const handleRefine = useCallback(async () => {
-    if (!refinement.trim()) return;
-    setIsGenerating(true);
-    setError(null);
-    try {
-      const prompt = [
+  const handleRefine = async () => {
+    const isRefined = await writeDraft(
+      [
         "You are a helpful writing assistant. Refine the following support message based on the user's instructions.",
         "",
         "Current message:",
@@ -75,37 +77,24 @@ export function AiMessageAssistant({ isOpen, onClose, onInsert, subject, authori
         `Refinement instructions: ${refinement.trim()}`,
         "",
         "Return ONLY the refined message text, nothing else. Do not use markdown formatting.",
-      ].join("\n");
+      ],
+      "The draft could not be changed.",
+    );
+    if (isRefined) setRefinement("");
+  };
 
-      const response = await authorizedFetch(`${API_URL}/generate/text?prompt=${encodeURIComponent(prompt)}`);
-      if (!response.ok) {
-        throw new Error("The draft could not be changed.");
-      }
-      const refinedText = await response.text();
-      setDraft(refinedText);
-      setRefinement("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "The draft could not be written.");
-    } finally {
-      setIsGenerating(false);
-    }
-  }, [authorizedFetch, draft, refinement]);
-
-  const handleClose = useCallback(() => {
+  const handleClose = () => {
     setDraft("");
     setRefinement("");
     setHasGenerated(false);
     setError(null);
     onClose();
-  }, [onClose]);
+  };
 
-  const handleInsert = useCallback(() => {
+  const handleInsert = () => {
     onInsert(draft);
-    setDraft("");
-    setRefinement("");
-    setHasGenerated(false);
-    setError(null);
-  }, [draft, onInsert]);
+    handleClose();
+  };
 
   return (
     <Dialog onOpenChange={(open) => !open && handleClose()} open={isOpen}>

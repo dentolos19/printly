@@ -1,4 +1,3 @@
-import * as signalR from "@microsoft/signalr";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArchiveIcon, Bell, CheckCheck, Inbox, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -11,66 +10,44 @@ import { Button } from "#/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { Skeleton } from "#/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
-import { useAuth } from "#/lib/providers/auth";
-import type { RealTimeNotification } from "#/lib/server/notification";
-import { API_URL } from "#/lib/server/request";
+import { useLiveNotifications } from "#/hooks/use-live-notifications";
+import { useServer } from "#/lib/providers/server";
+import type { Notification } from "#/lib/server/notification";
 
-interface Notification {
-  id: string;
-  type: number | string;
-  title: string;
-  message: string;
-  conversationId?: string;
-  isRead: boolean;
-  readAt?: string;
-  isArchived: boolean;
-  priority: string;
-  actionUrl?: string;
-  createdAt: string;
-}
+export const Route = createFileRoute("/(platform)/notifications")({
+  component: NotificationsPage,
+});
 
 function NotificationsPage() {
-  const { tokens, isInitialized } = useAuth();
+  const { api } = useServer();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [archivedNotifications, setArchivedNotifications] = useState<Notification[]>([]);
   const [activeTab, setActiveTab] = useState("all");
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isConfirmingDelete, setConfirmingDelete] = useState(false);
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
 
-  const fetchNotifications = useCallback(
-    async (includeArchived = false) => {
-      if (!tokens?.accessToken) return;
+  const fetchNotifications = useCallback(async () => {
+    try {
+      setNotifications(await api.notification.getNotifications({ limit: 100 }));
+    } catch (error) {
+      console.error("Failed to fetch notifications:", error);
+    }
+  }, [api.notification]);
 
-      try {
-        const response = await fetch(`${API_URL}/notification?includeArchived=${includeArchived}&limit=100`, {
-          headers: { Authorization: `Bearer ${tokens.accessToken}` },
-        });
-
-        if (response.ok) {
-          const data: Notification[] = await response.json();
-          if (includeArchived) {
-            setArchivedNotifications(data.filter((n: Notification) => n.isArchived));
-          } else {
-            setNotifications(data.filter((n: Notification) => !n.isArchived));
-          }
-        } else {
-          console.error("[Notifications] API error response:", await response.text());
-        }
-      } catch (error) {
-        console.error("Failed to fetch notifications:", error);
-      }
-    },
-    [tokens?.accessToken],
-  );
+  const fetchArchived = useCallback(async () => {
+    try {
+      const data = await api.notification.getNotifications({ includeArchived: true, limit: 100 });
+      setArchivedNotifications(data.filter((n) => n.isArchived));
+    } catch (error) {
+      console.error("Failed to fetch archived notifications:", error);
+    }
+  }, [api.notification]);
 
   const markAsRead = async (id: string) => {
-    if (!tokens?.accessToken) return;
-
     try {
-      await fetch(`${API_URL}/notification/${id}/mark-read`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${tokens.accessToken}` },
-      });
-
+      await api.notification.markRead(id);
       setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
     } catch (error) {
       console.error("Failed to mark as read:", error);
@@ -78,14 +55,8 @@ function NotificationsPage() {
   };
 
   const markAllAsRead = async () => {
-    if (!tokens?.accessToken) return;
-
     try {
-      await fetch(`${API_URL}/notification/mark-all-read`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${tokens.accessToken}` },
-      });
-
+      await api.notification.markAllRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     } catch (error) {
       console.error("Failed to mark all as read:", error);
@@ -93,30 +64,18 @@ function NotificationsPage() {
   };
 
   const archiveNotification = async (id: string) => {
-    if (!tokens?.accessToken) return;
-
     try {
-      await fetch(`${API_URL}/notification/${id}/archive`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${tokens.accessToken}` },
-      });
-
+      await api.notification.archive(id);
       setNotifications((prev) => prev.filter((n) => n.id !== id));
-      await fetchNotifications(true);
+      await fetchArchived();
     } catch (error) {
       console.error("Failed to archive:", error);
     }
   };
 
   const deleteNotification = async (id: string) => {
-    if (!tokens?.accessToken) return;
-
     try {
-      await fetch(`${API_URL}/notification/${id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${tokens.accessToken}` },
-      });
-
+      await api.notification.delete(id);
       setNotifications((prev) => prev.filter((n) => n.id !== id));
       setArchivedNotifications((prev) => prev.filter((n) => n.id !== id));
     } catch (error) {
@@ -125,14 +84,8 @@ function NotificationsPage() {
   };
 
   const deleteAll = async () => {
-    if (!tokens?.accessToken) return;
-
     try {
-      await fetch(`${API_URL}/notification/all`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${tokens.accessToken}` },
-      });
-
+      await api.notification.deleteAll();
       setNotifications([]);
       setArchivedNotifications([]);
     } catch (error) {
@@ -140,72 +93,23 @@ function NotificationsPage() {
     }
   };
 
-  const handleNotificationClick = async (notification: Notification) => {
-    if (!notification.isRead) {
-      await markAsRead(notification.id);
-    }
-
-    if (notification.actionUrl) {
-      window.location.href = notification.actionUrl;
-    }
+  const openNotification = async (notification: Notification) => {
+    if (!notification.isRead) await markAsRead(notification.id);
+    if (notification.actionUrl) window.location.href = notification.actionUrl;
   };
 
-  // Initial load and polling for new notifications (every 30 seconds as backup)
+  // Loads the lists, then catches what the live connection missed
   useEffect(() => {
-    void Promise.all([fetchNotifications(false), fetchNotifications(true)]).finally(() => setIsLoading(false));
-
-    const pollInterval = setInterval(() => {
-      fetchNotifications(false);
-    }, 30000);
-
+    void Promise.all([fetchNotifications(), fetchArchived()]).finally(() => setIsLoading(false));
+    const pollInterval = setInterval(fetchNotifications, 30000);
     return () => clearInterval(pollInterval);
-  }, [fetchNotifications]);
+  }, [fetchArchived, fetchNotifications]);
 
-  // Real-time notifications via SignalR
-  useEffect(() => {
-    if (!isInitialized || !tokens?.accessToken) return;
-
-    const connection = new signalR.HubConnectionBuilder()
-      .withUrl(`${API_URL}/hubs/conversation`, {
-        accessTokenFactory: () => tokens.accessToken,
-      })
-      .withAutomaticReconnect()
-      .configureLogging(signalR.LogLevel.Warning)
-      .build();
-
-    connection.on("ReceiveNotification", (notification: RealTimeNotification) => {
-      const formattedNotification: Notification = {
-        id: notification.id,
-        type: notification.type,
-        title: notification.title,
-        message: notification.message,
-        conversationId: notification.conversationId ?? undefined,
-        isRead: false,
-        isArchived: false,
-        priority: notification.priority || "Normal",
-        actionUrl: notification.actionUrl ?? undefined,
-        createdAt: notification.createdAt,
-      };
-
-      setNotifications((prev) => [formattedNotification, ...prev]);
-    });
-
-    const started = connection.start().catch((err) => {
-      console.error("[Notifications] SignalR connection error:", err);
-    });
-
-    return () => {
-      void started.then(() => connection.stop());
-    };
-  }, [isInitialized, tokens?.accessToken]);
-
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isConfirmingDelete, setConfirmingDelete] = useState(false);
+  useLiveNotifications((notification) => setNotifications((prev) => [notification, ...prev]));
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    await Promise.all([fetchNotifications(false), fetchNotifications(true)]);
+    await Promise.all([fetchNotifications(), fetchArchived()]);
     setIsRefreshing(false);
   };
 
@@ -244,7 +148,7 @@ function NotificationsPage() {
             notification={notification}
             onArchive={isArchive ? undefined : () => archiveNotification(notification.id)}
             onDelete={() => deleteNotification(notification.id)}
-            onOpen={() => handleNotificationClick(notification)}
+            onOpen={() => openNotification(notification)}
           />
         ))}
       </ul>
@@ -312,7 +216,3 @@ function NotificationsPage() {
     </Page>
   );
 }
-
-export const Route = createFileRoute("/(platform)/notifications")({
-  component: NotificationsPage,
-});

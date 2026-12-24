@@ -1,4 +1,7 @@
-// Notification types matching backend enum
+import type { ServerFetch } from "#/lib/types";
+
+import { send, sendForJson, toQuery } from "./request";
+
 export enum NotificationType {
   ConversationCreated = 0,
   ConversationAssigned = 1,
@@ -26,16 +29,44 @@ export enum NotificationType {
   PostShared = 28,
 }
 
-// Real-time notification from SignalR (may have slightly different format)
-export type RealTimeNotification = {
+export type Notification = {
   id: string;
-  type: string;
+  /** The API sends a type as a number, and the real-time hub sends it as a name. */
+  type: NotificationType | keyof typeof NotificationType;
   title: string;
   message: string;
-  conversationId?: string | null;
-  priority: string;
+  isRead: boolean;
+  isArchived: boolean;
   actionUrl?: string | null;
   createdAt: string;
-  isRead?: boolean;
-  isArchived?: boolean;
 };
+
+export default function initNotificationController(fetch: ServerFetch) {
+  return {
+    getNotifications: (query: { includeArchived?: boolean; limit: number }): Promise<Notification[]> =>
+      sendForJson(fetch(`/notification${toQuery(query)}`), "Failed to fetch notifications"),
+
+    getUnreadCount: (): Promise<number> =>
+      sendForJson(fetch("/notification/unread-count"), "Failed to fetch the unread count"),
+
+    markRead: async (id: string): Promise<void> => {
+      await send(fetch(`/notification/${id}/mark-read`, { method: "POST" }), "Failed to mark as read");
+    },
+
+    markAllRead: async (): Promise<void> => {
+      await send(fetch("/notification/mark-all-read", { method: "POST" }), "Failed to mark all as read");
+    },
+
+    archive: async (id: string): Promise<void> => {
+      await send(fetch(`/notification/${id}/archive`, { method: "POST" }), "Failed to archive");
+    },
+
+    delete: async (id: string): Promise<void> => {
+      await send(fetch(`/notification/${id}`, { method: "DELETE" }), "Failed to delete");
+    },
+
+    deleteAll: async (): Promise<void> => {
+      await send(fetch("/notification/all", { method: "DELETE" }), "Failed to delete all");
+    },
+  };
+}
