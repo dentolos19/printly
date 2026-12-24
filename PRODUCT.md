@@ -54,4 +54,4 @@ Printly is a custom merchandise printing platform. Customers create artwork, pla
 
 ## Out of Scope
 
-- Third-party payment processing. Stripe was removed, and checkout completes through a local payment flow.
+- Real payments. Checkout completes through a local payment flow that charges nothing.
