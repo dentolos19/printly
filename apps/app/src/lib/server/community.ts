@@ -339,6 +339,9 @@ export type AdminReportResponse = {
   commentId: string | null;
   reportedUserId: string | null;
   reportedUserName: string | null;
+  reportedUserEmail: string | null;
+  reportedContent: string | null;
+  isDeleted: boolean;
   reason: ReportReason;
   description: string | null;
   status: ReportStatus;

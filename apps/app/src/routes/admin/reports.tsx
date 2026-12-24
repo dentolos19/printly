@@ -89,6 +89,7 @@ function ReportedLink({ report }: { report: AdminReportResponse }) {
     );
 
   return (
+    report.reportType === ReportType.User &&
     report.reportedUserId && (
       <Button asChild size="sm" variant="outline">
         <Link params={{ userId: report.reportedUserId }} to="/user/$userId">
@@ -97,6 +98,37 @@ function ReportedLink({ report }: { report: AdminReportResponse }) {
         </Link>
       </Button>
     )
+  );
+}
+
+/** Shows what was reported as plain text, or says that it is gone. */
+function ReportedItem({ report }: { report: AdminReportResponse }) {
+  const kind = ReportTypeLabels[report.reportType].toLowerCase();
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg bg-muted p-4">
+      {report.reportedUserId && (
+        <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+          <Link
+            className="rounded-sm font-medium wrap-anywhere underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            params={{ userId: report.reportedUserId }}
+            to="/user/$userId"
+          >
+            {report.reportedUserName}
+          </Link>
+          <span className="wrap-anywhere text-muted-foreground">{report.reportedUserEmail}</span>
+        </p>
+      )}
+      {report.reportedContent && (
+        <blockquote className="text-base leading-relaxed wrap-anywhere whitespace-pre-wrap">
+          {report.reportedContent}
+        </blockquote>
+      )}
+      {report.isDeleted && <p className="text-sm text-muted-foreground">This {kind} was deleted.</p>}
+      {report.commentId && !report.postId && (
+        <p className="text-sm text-muted-foreground">The post it is on was deleted.</p>
+      )}
+    </div>
   );
 }
 
@@ -243,10 +275,10 @@ function AdminReportsPage() {
                     </h2>
                     <Badge className={statusColors[report.status]}>{ReportStatusLabels[report.status]}</Badge>
                   </div>
+                  <ReportedItem report={report} />
                   <dl className="grid gap-4 sm:grid-cols-2">
                     <Detail label="Reported By">{report.reporterName}</Detail>
                     <Detail label="Reported">{new Date(report.createdAt).toLocaleString()}</Detail>
-                    {report.reportedUserName && <Detail label="User">{report.reportedUserName}</Detail>}
                     {report.reviewedAt && (
                       <Detail label="Reviewed">{new Date(report.reviewedAt).toLocaleString()}</Detail>
                     )}

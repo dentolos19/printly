@@ -1644,7 +1644,7 @@ public class CommunityController(
     [Authorize(Roles = Roles.Admin)]
     public async Task<ActionResult<ReportListResponse>> GetAllReports([FromQuery] ReportListQuery query)
     {
-        var reportsQuery = Context.Reports.Include(r => r.Reporter).Include(r => r.ReportedUser).AsQueryable();
+        var reportsQuery = Context.Reports.AsNoTracking();
 
         if (query.Status.HasValue)
             reportsQuery = reportsQuery.Where(r => r.Status == query.Status.Value);
@@ -1656,29 +1656,63 @@ public class CommunityController(
         var totalPages = Paging.Pages(totalCount, query.PageSize);
 
         var reports = await reportsQuery
+            .Include(r => r.Reporter)
+            .Include(r => r.ReportedUser)
+            .Include(r => r.Post!.Author)
+            .Include(r => r.ReportedComment!.Author)
+            .Include(r => r.ReportedComment!.Post)
             .OrderByDescending(r => r.CreatedAt)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
-            .Select(r => new AdminReportResponse(
-                r.Id,
-                r.ReporterId,
-                r.Reporter.UserName ?? "Unknown",
-                r.ReportType,
-                r.PostId ?? (r.ReportedComment != null ? r.ReportedComment.PostId : null),
-                r.CommentId,
-                r.ReportedUserId,
-                r.ReportedUser != null ? r.ReportedUser.UserName : null,
-                r.Reason,
-                r.Description,
-                r.Status,
-                r.AdminNotes,
-                r.ReviewedById,
-                r.CreatedAt,
-                r.ReviewedAt
-            ))
             .ToListAsync();
 
-        return Ok(new ReportListResponse(reports, totalCount, query.Page, query.PageSize, totalPages));
+        return Ok(
+            new ReportListResponse(
+                [.. reports.Select(MapToAdminReport)],
+                totalCount,
+                query.Page,
+                query.PageSize,
+                totalPages
+            )
+        );
+    }
+
+    /// <summary>
+    /// Describes a report from the item it is about. Deleting a comment or a member clears its ID on the report, while a
+    /// deleted post is only hidden, so its text can still be shown but not opened.
+    /// </summary>
+    private static AdminReportResponse MapToAdminReport(Report report)
+    {
+        var comment = report.ReportType == ReportType.Comment ? report.ReportedComment : null;
+        var post = report.ReportType == ReportType.Post ? report.Post : comment?.Post;
+        var isPostVisible = post?.Visibility == PostVisibility.Visible;
+        var (person, content, isDeleted) = report.ReportType switch
+        {
+            ReportType.Post => (post?.Author, post?.Caption, !isPostVisible),
+            ReportType.Comment => (comment?.Author, comment?.Content, comment is null),
+            _ => (report.ReportedUser, null, report.ReportedUser is null),
+        };
+
+        return new AdminReportResponse(
+            report.Id,
+            report.ReporterId,
+            report.Reporter.UserName ?? "Unknown",
+            report.ReportType,
+            isPostVisible ? post?.Id : null,
+            comment?.Id,
+            person?.Id,
+            person?.PublicName,
+            person?.Email,
+            content,
+            isDeleted,
+            report.Reason,
+            report.Description,
+            report.Status,
+            report.AdminNotes,
+            report.ReviewedById,
+            report.CreatedAt,
+            report.ReviewedAt
+        );
     }
 
     /// <summary>

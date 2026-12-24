@@ -333,6 +333,57 @@ public class CommunityTests(ServerFixture server)
     }
 
     [Fact]
+    public async Task StaffSeeWhatWasReportedAndWhetherItIsGone()
+    {
+        var staff = await server.SignUpAdmin();
+        var author = await server.SignUp(name: "Ada Lovelace");
+        var commenter = await server.SignUp(name: "Grace Hopper");
+        var reporter = await server.SignUp();
+        var post = await Post(author, caption: "A reported post");
+        var hiddenPost = await Post(author, caption: "A deleted post");
+        PostComment Comment(Post on, string text) => new() { PostId = on.Id, AuthorId = commenter.Id, Content = text };
+        var kept = await server.Save(Comment(post, "<b>Rude</b>"));
+        var gone = await server.Save(Comment(post, "Gone"));
+        var orphan = await server.Save(Comment(hiddenPost, "Left behind"));
+
+        async Task<Guid> Report(object body)
+        {
+            var response = await reporter.Client.PostAsJsonAsync("community/reports", body, Cancel);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<JsonElement>(Cancel)).GetProperty("id").GetGuid();
+        }
+        var onKept = await Report(new { reportType = 1, commentId = kept.Id, reason = 0 });
+        var onGone = await Report(new { reportType = 1, commentId = gone.Id, reason = 0 });
+        var onOrphan = await Report(new { reportType = 1, commentId = orphan.Id, reason = 0 });
+        var onPost = await Report(new { reportType = 0, postId = post.Id, reason = 0 });
+        var onHiddenPost = await Report(new { reportType = 0, postId = hiddenPost.Id, reason = 0 });
+        var onMember = await Report(new { reportType = 2, reportedUserId = author.Id, reason = 0 });
+        Assert.True((await staff.Client.DeleteAsync($"community/admin/comments/{gone.Id}", Cancel)).IsSuccessStatusCode);
+        Assert.True((await staff.Client.DeleteAsync($"community/posts/{hiddenPost.Id}", Cancel)).IsSuccessStatusCode);
+
+        var body = await staff.Client.GetFromJsonAsync<JsonElement>("community/admin/reports?pageSize=50", Cancel);
+        var reports = body.GetProperty("reports").EnumerateArray().ToDictionary(r => r.GetProperty("id").GetGuid());
+        void Check(Guid id, string? content, string? name, Guid? postId, bool isDeleted)
+        {
+            var report = reports[id];
+            Assert.Equal(content, report.GetProperty("reportedContent").GetString());
+            Assert.Equal(name, report.GetProperty("reportedUserName").GetString());
+            Assert.Equal(postId?.ToString(), report.GetProperty("postId").GetString());
+            Assert.Equal(isDeleted, report.GetProperty("isDeleted").GetBoolean());
+        }
+        Check(onKept, "<b>Rude</b>", "Grace Hopper", post.Id, false);
+        Check(onGone, null, null, null, true);
+        Check(onOrphan, "Left behind", "Grace Hopper", null, false);
+        Check(onPost, "A reported post", "Ada Lovelace", post.Id, false);
+        Check(onHiddenPost, "A deleted post", "Ada Lovelace", null, true);
+        Check(onMember, null, "Ada Lovelace", null, false);
+        Assert.Equal(commenter.Email, reports[onKept].GetProperty("reportedUserEmail").GetString());
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await reporter.Client.GetAsync("community/admin/reports", Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await server.Anonymous().GetAsync("community/admin/reports", Cancel)).StatusCode);
+    }
+
+    [Fact]
     public async Task BlockingWithdrawsFollowRequests()
     {
         var author = await server.SignUp();
