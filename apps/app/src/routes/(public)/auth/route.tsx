@@ -15,7 +15,7 @@ export const Route = createFileRoute("/(public)/auth")({
 
 function AuthLayout() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-8">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-8 [view-transition-name:content]">
       <Link
         className="flex items-center gap-2 rounded-md px-2 py-1.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         to="/"

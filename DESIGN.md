@@ -33,6 +33,7 @@ Printly looks bright and friendly. Its colors come from the logo: a marigold shi
 - Every page ends with a slim notice that the app is a concept, not for use in real situations. [`apps/app/src/components/concept-notice.tsx`](apps/app/src/components/concept-notice.tsx) stays fixed at the bottom of the screen, so anything pinned there or sized to the screen subtracts `--concept-notice-height`.
 - Every page works from 320px wide without scrolling sideways. Use the `max-[22rem]` variant for the few things that only fit on wider phones.
 - Touch devices get controls at least `2.75rem` tall through the `pointer: coarse` rules in `styles.css`. Do not set a smaller height for them in a component.
+- Pages fade into each other through view transitions, while the header and sidebar stay still. Give the element that changes `[view-transition-name:content]`.
 - Animations and transitions end at once when the visitor prefers reduced motion.
 
 ## Component Rules

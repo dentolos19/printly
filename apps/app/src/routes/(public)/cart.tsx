@@ -175,7 +175,7 @@ function CartPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pt-6 pb-16 sm:px-6 md:pt-10 lg:px-8">
+      <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pt-6 pb-16 [view-transition-name:content] sm:px-6 md:pt-10 lg:px-8">
         <div className="flex flex-col items-start gap-1">
           <Button asChild className="mb-2 -ml-2" size="sm" variant="ghost">
             <Link hash="products" to="/">

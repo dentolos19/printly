@@ -46,7 +46,13 @@ export const Route = createRootRoute({
     </html>
   ),
   component: () => (
-    <ThemeProvider attribute="class" defaultTheme="light" disableTransitionOnChange enableSystem>
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="light"
+      disableTransitionOnChange
+      enableSystem
+      storageKey="printly-theme"
+    >
       <AuthProvider>
         <ServerProvider>
           <CartProvider>

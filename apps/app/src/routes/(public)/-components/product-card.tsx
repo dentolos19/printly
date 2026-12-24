@@ -11,7 +11,7 @@ export function ProductCard({ product, onClick }: { product: ProductResponse; on
   const image = product.variants.find((variant) => variant.imageUrl)?.imageUrl ?? product.imageUrl;
 
   return (
-    <article className="group relative flex flex-col gap-3">
+    <article className="group relative flex animate-in flex-col gap-3 duration-300 fade-in slide-in-from-bottom-2">
       <ProductImage
         className="rounded-xl transition-colors group-hover:bg-foreground/10"
         name={product.name}

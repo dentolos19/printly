@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BookOpenIcon, MailIcon, MessageCircleIcon } from "lucide-react";
+import { BookOpenIcon, MessageCircleIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "#/components/ui/button";
@@ -15,13 +15,6 @@ export function ContactSection() {
         <p className="text-lg leading-relaxed text-pretty text-muted-foreground">
           Stuck on a design, or have a question about an order? Message the support team.
         </p>
-        <a
-          className="flex w-fit items-center gap-2 py-1 font-medium underline-offset-4 hover:underline"
-          href="mailto:dennise@dennise.me"
-        >
-          <MailIcon aria-hidden className="size-4" />
-          dennise@dennise.me
-        </a>
       </div>
       <div className="flex flex-wrap gap-3">
         <Button asChild className="h-11 px-5 has-data-[icon=inline-start]:pl-4">

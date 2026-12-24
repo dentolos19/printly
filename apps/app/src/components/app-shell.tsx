@@ -241,7 +241,7 @@ function ShellLayout({ children, items, label, switchTo }: ShellProps) {
           <span className="truncate text-sm font-medium md:hidden">{active?.label}</span>
           <NotificationBell className="ml-auto" />
         </header>
-        <div className="min-h-0 flex-1 overflow-auto p-4 has-data-full-bleed:overflow-hidden has-data-full-bleed:p-0! md:p-6 lg:p-8">
+        <div className="min-h-0 flex-1 overflow-auto p-4 [view-transition-name:content] has-data-full-bleed:overflow-hidden has-data-full-bleed:p-0! md:p-6 lg:p-8">
           {children}
         </div>
       </SidebarInset>

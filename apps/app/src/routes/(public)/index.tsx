@@ -18,7 +18,7 @@ function HomePage() {
   return (
     <>
       <SiteHeader />
-      <main>
+      <main className="[view-transition-name:content]">
         <HeroSection />
         <FeaturesSection />
         <ProductsListSection />

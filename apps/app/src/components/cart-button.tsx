@@ -18,7 +18,10 @@ export function CartButton() {
       <Link to="/cart">
         <ShoppingCart className="h-5 w-5" />
         {itemCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+          <span
+            key={itemCount}
+            className="absolute -top-1 -right-1 flex h-5 w-5 animate-in items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground duration-200 zoom-in-50"
+          >
             {itemCount > 99 ? "99+" : itemCount}
           </span>
         )}

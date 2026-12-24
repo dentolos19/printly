@@ -10,7 +10,7 @@ export function HeroSection() {
   return (
     <section className="relative bg-secondary">
       <div className="mx-auto flex max-w-7xl flex-col justify-center gap-6 px-4 py-14 sm:px-6 md:py-20 lg:min-h-[min(42rem,calc(100dvh-4rem-var(--concept-notice-height)))] lg:px-8">
-        <div className="flex max-w-xl flex-col gap-6 lg:max-w-[calc(50%-3rem)]">
+        <div className="flex max-w-xl animate-in flex-col gap-6 duration-500 ease-out fade-in slide-in-from-bottom-3 lg:max-w-[calc(50%-3rem)]">
           <h1 className="text-5xl font-extrabold tracking-tight text-balance sm:text-6xl xl:text-7xl">
             Your Brand, <em>Perfectly</em> Printed.
           </h1>

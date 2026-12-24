@@ -6,7 +6,7 @@ export const Route = createFileRoute("/(tools)")({
 
 function ToolsLayout() {
   return (
-    <main>
+    <main className="[view-transition-name:content]">
       <Outlet />
     </main>
   );
