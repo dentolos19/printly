@@ -15,7 +15,7 @@ public class OpenRouterClient(HttpClient http, IConfiguration configuration)
 
     public string Model { get; } = configuration["OPENROUTER_MODEL"] ?? "openrouter/auto";
 
-    public string ImageModel { get; } = configuration["OPENROUTER_IMAGE_MODEL"] ?? "google/gemini-2.5-flash-image";
+    public string ImageModel { get; } = configuration["OPENROUTER_IMAGE_MODEL"] ?? "google/gemini-nano-banana-3";
 
     public static void Configure(IServiceProvider services, HttpClient http)
     {
