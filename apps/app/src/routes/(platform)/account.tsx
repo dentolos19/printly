@@ -93,7 +93,7 @@ function ProfileSkeleton() {
 function Page() {
   const navigate = useNavigate();
   const { api } = useServer();
-  const { loginWithToken, logout } = useAuth();
+  const { syncSession } = useAuth();
   const [profile, setProfile] = useState<UserProfileResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -177,11 +177,11 @@ function Page() {
   const handleEmailSubmit = emailForm.handleSubmit(async (data) => {
     setIsChangingEmail(true);
     try {
-      const session = await api.user.updateEmail({
+      await api.user.updateEmail({
         newEmail: data.newEmail,
         password: data.password,
       });
-      loginWithToken(session.accessToken, session.refreshToken);
+      syncSession();
       toast.success("Email updated");
       emailForm.reset();
       await fetchProfile();
@@ -195,12 +195,12 @@ function Page() {
   const handlePasswordSubmit = passwordForm.handleSubmit(async (data) => {
     setIsChangingPassword(true);
     try {
-      const session = await api.user.updatePassword({
+      await api.user.updatePassword({
         currentPassword: data.currentPassword,
         newPassword: data.newPassword,
       });
       // Changing the password signs every other device out.
-      loginWithToken(session.accessToken, session.refreshToken);
+      syncSession();
       toast.success("Password updated");
       passwordForm.reset();
     } catch {
@@ -215,7 +215,7 @@ function Page() {
     try {
       await api.user.deleteAccount();
       toast.success("Account deleted");
-      logout();
+      syncSession();
       navigate({ to: "/" });
     } catch {
       toast.error("Failed to delete account");

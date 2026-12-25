@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useRef } from "react";
 import { useAuth } from "#/lib/providers/auth";
 import generateServerFunctions from "#/lib/server";
 import { API_URL } from "#/lib/server/request";
+import { readSession } from "#/lib/session";
 import type { ServerFetch, ServerFunctions } from "#/lib/types";
 
 const RETRYABLE_BACKEND_STATUS = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526]);
@@ -20,68 +21,47 @@ export function useServer() {
 }
 
 export default function ServerProvider({ children }: { children: React.ReactNode }) {
-  const { tokens, refreshAccess } = useAuth();
+  const { claims, refreshAccess } = useAuth();
+  const isSignedIn = claims !== null;
   const refreshPromise = useRef<Promise<void> | null>(null);
-
-  const normalizeHeaders = (headers?: HeadersInit): [string, string][] => {
-    if (!headers) {
-      return [];
-    }
-
-    if (headers instanceof Headers) {
-      return Array.from(headers.entries());
-    }
-
-    if (Array.isArray(headers)) {
-      return headers;
-    }
-
-    return Object.entries(headers);
-  };
 
   const requestWithAuth = useCallback(
     async (
       endpoint: string,
       init?: RequestInit,
       retryAuth = true,
-      accessTokenOverride?: string,
       // Only reads are repeated: the server may have handled a write whose response was lost
       retryWhenBackendReady = ["GET", "HEAD"].includes(init?.method?.toUpperCase() ?? "GET"),
     ): Promise<Response> => {
-      const headers = normalizeHeaders(init?.headers);
-      const accessToken = accessTokenOverride ?? tokens?.accessToken;
-      const authHeaders = accessToken ? [["Authorization", `Bearer ${accessToken}`] as [string, string]] : [];
+      const version = readSession()?.version;
       let response: Response;
 
       try {
-        response = await globalThis.fetch(`${API_URL}${endpoint}`, {
-          ...init,
-          headers: [...headers, ...authHeaders],
-        });
+        // The browser adds the session's cookies
+        response = await globalThis.fetch(`${API_URL}${endpoint}`, init);
       } catch (error) {
         if (retryWhenBackendReady) {
-          return requestWithAuth(endpoint, init, retryAuth, accessTokenOverride, false);
+          return requestWithAuth(endpoint, init, retryAuth, false);
         }
 
         throw error;
       }
 
       if (RETRYABLE_BACKEND_STATUS.has(response.status) && retryWhenBackendReady) {
-        return requestWithAuth(endpoint, init, retryAuth, accessTokenOverride, false);
+        return requestWithAuth(endpoint, init, retryAuth, false);
       }
 
       // Handle 401 Unauthorized - attempt token refresh and retry
-      if (response.status === 401 && retryAuth && tokens?.refreshToken) {
+      if (response.status === 401 && retryAuth && isSignedIn) {
         try {
           // Requests that fail together share one refresh
-          refreshPromise.current ??= refreshAccess().finally(() => {
+          refreshPromise.current ??= refreshAccess(version).finally(() => {
             refreshPromise.current = null;
           });
           await refreshPromise.current;
 
-          // Retry the original request with new token (retry=false to prevent infinite loop)
-          const refreshedAccessToken = localStorage.getItem("accessToken") || undefined;
-          return requestWithAuth(endpoint, init, false, refreshedAccessToken, retryWhenBackendReady);
+          // Retry the original request with the new session (retryAuth=false to prevent an infinite loop)
+          return requestWithAuth(endpoint, init, false, retryWhenBackendReady);
         } catch (error) {
           throw new Error("Session expired", { cause: error });
         }
@@ -89,7 +69,7 @@ export default function ServerProvider({ children }: { children: React.ReactNode
 
       return response;
     },
-    [refreshAccess, tokens?.accessToken, tokens?.refreshToken],
+    [refreshAccess, isSignedIn],
   );
 
   const fetch = useCallback<ServerFetch>(

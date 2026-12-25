@@ -1,9 +1,16 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using PrintlyServer.Controllers;
 using PrintlyServer.Services;
+using System.Security.Claims;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Net.Http.Headers;
 using PrintlyServer.Data.Auth;
 
 namespace PrintlyServer.Tests;
@@ -71,14 +78,91 @@ public class AuthTests(ServerFixture server)
     }
 
     [Fact]
+    public async Task ScriptsCannotReadTheTokens()
+    {
+        var user = await server.SignUp();
+
+        var response = await user.Client.PostAsync("auth/refresh", null, TestContext.Current.CancellationToken);
+
+        Assert.Empty(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var cookies = SetCookieHeaderValue.ParseList(response.Headers.GetValues("Set-Cookie").ToList());
+        Assert.Equal(
+            [
+                ("printly.accessToken", "/api", true),
+                ("printly.refreshToken", "/api/auth", true),
+                ("printly.session", "/", false),
+            ],
+            cookies.Select(cookie => (cookie.Name.ToString(), cookie.Path.ToString(), cookie.HttpOnly))
+        );
+        Assert.All(cookies, cookie => Assert.True(cookie.Secure && cookie.SameSite == SameSiteMode.Strict));
+        var session = Uri.UnescapeDataString(cookies[2].Value.ToString());
+        Assert.Contains(user.Email, session, StringComparison.Ordinal);
+        Assert.DoesNotContain(Tokens.From(response).AccessToken, session, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GoogleSignInStartsASession()
+    {
+        var email = $"{Guid.NewGuid():N}@example.com";
+        var client = server.Anonymous();
+        var options = server
+            .Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(IdentityConstants.ExternalScheme);
+        var identity = new ClaimsIdentity(
+            [new Claim(ClaimTypes.Email, email), new Claim(AuthController.GoogleEmailVerifiedClaim, "true")],
+            IdentityConstants.ExternalScheme
+        );
+        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), IdentityConstants.ExternalScheme);
+        var returnUrl = $"{ServerFixture.AppUrl}/auth/callback";
+        var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"auth/google/success?returnUrl={Uri.EscapeDataString(returnUrl)}"
+        );
+        request.Headers.Add("Cookie", $"{options.Cookie.Name}={options.TicketDataFormat.Protect(ticket)}");
+
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(returnUrl, response.Headers.Location!.OriginalString);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("auth/verify", TestContext.Current.CancellationToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SigningOutEndsTheSession()
+    {
+        var user = await server.SignUp();
+
+        var response = await user.Client.PostAsync("auth/revoke", null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await user.Client.GetAsync("auth/verify", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await server.Refresh(user.Tokens.RefreshToken)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(ServerFixture.AppUrl, HttpStatusCode.OK)]
+    [InlineData("https://other.printly.test", HttpStatusCode.Forbidden)]
+    [InlineData("https://evil.test", HttpStatusCode.Forbidden)]
+    [InlineData("null", HttpStatusCode.Forbidden)]
+    public async Task OtherSitesCannotUseTheSession(string origin, HttpStatusCode expected)
+    {
+        var user = await server.SignUp();
+        user.Client.DefaultRequestHeaders.Add("Origin", origin);
+
+        var connect = await user.Client.PostAsync("hubs/conversation/negotiate?negotiateVersion=1", null, TestContext.Current.CancellationToken);
+        var open = await user.Client.GetAsync("hubs/conversation", TestContext.Current.CancellationToken);
+        var change = await user.Client.PutAsJsonAsync("user/profile", new { bio = "Changed" }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, connect.StatusCode);
+        Assert.Equal(expected, change.StatusCode);
+        Assert.Equal(expected == HttpStatusCode.Forbidden, open.StatusCode == HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task RefreshTokensWorkOnce()
     {
         var user = await server.SignUp();
-        var body = new { user.Tokens.RefreshToken };
 
-        var responses = await Task.WhenAll(
-            Enumerable.Range(0, 5).Select(_ => user.Client.PostAsJsonAsync("auth/refresh", body))
-        );
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => server.Refresh(user.Tokens.RefreshToken)));
 
         Assert.Single(responses, response => response.StatusCode == HttpStatusCode.OK);
     }
@@ -87,15 +171,14 @@ public class AuthTests(ServerFixture server)
     public async Task ReusingAnOldRefreshTokenEndsEverySession()
     {
         var user = await server.SignUp();
-        var response = await user.Client.PostAsJsonAsync("auth/refresh", new { user.Tokens.RefreshToken }, TestContext.Current.CancellationToken);
-        var next = await response.Content.ReadFromJsonAsync<Tokens>(TestContext.Current.CancellationToken);
+        var next = Tokens.From(await user.Client.PostAsync("auth/refresh", null, TestContext.Current.CancellationToken));
         await server.Database(db =>
             db.RefreshTokens!.Where(rt => rt.UserId == user.Id && rt.RevokedAt != null)
                 .ExecuteUpdateAsync(set => set.SetProperty(rt => rt.RevokedAt, DateTime.UtcNow.AddMinutes(-5)))
         );
 
-        await user.Client.PostAsJsonAsync("auth/refresh", new { user.Tokens.RefreshToken }, TestContext.Current.CancellationToken);
-        var stolen = await user.Client.PostAsJsonAsync("auth/refresh", new { next!.RefreshToken }, TestContext.Current.CancellationToken);
+        await server.Refresh(user.Tokens.RefreshToken);
+        var stolen = await server.Refresh(next.RefreshToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, stolen.StatusCode);
     }
@@ -106,7 +189,7 @@ public class AuthTests(ServerFixture server)
         var user = await server.SignUp();
         var stored = await server.Database(db => db.RefreshTokens!.Where(rt => rt.UserId == user.Id).Select(rt => rt.Token).SingleAsync());
 
-        var response = await user.Client.PostAsJsonAsync("auth/refresh", new { refreshToken = stored }, TestContext.Current.CancellationToken);
+        var response = await server.Refresh(stored);
 
         Assert.NotEqual(user.Tokens.RefreshToken, stored);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -119,7 +202,7 @@ public class AuthTests(ServerFixture server)
         await server.Database(db => db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(set => set.SetProperty(u => u.IsBanned, true)));
 
         var request = await user.Client.GetAsync("user/profile", TestContext.Current.CancellationToken);
-        var refresh = await user.Client.PostAsJsonAsync("auth/refresh", new { user.Tokens.RefreshToken }, TestContext.Current.CancellationToken);
+        var refresh = await server.Refresh(user.Tokens.RefreshToken);
         var login = await user.Client.PostAsJsonAsync("auth/login", new { user.Email, ServerFixture.Password }, TestContext.Current.CancellationToken);
 
         Assert.All([request, refresh, login], response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
@@ -147,10 +230,10 @@ public class AuthTests(ServerFixture server)
             new { currentPassword = ServerFixture.Password, newPassword = password },
             TestContext.Current.CancellationToken
         );
-        var tokens = await response.Content.ReadFromJsonAsync<Tokens>(TestContext.Current.CancellationToken);
-        var oldAccess = await user.Client.GetAsync("user/profile", TestContext.Current.CancellationToken);
-        var oldRefresh = await user.Client.PostAsJsonAsync("auth/refresh", new { user.Tokens.RefreshToken }, TestContext.Current.CancellationToken);
-        user.Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens!.AccessToken);
+        var other = server.Anonymous();
+        other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", user.Tokens.AccessToken);
+        var oldAccess = await other.GetAsync("user/profile", TestContext.Current.CancellationToken);
+        var oldRefresh = await server.Refresh(user.Tokens.RefreshToken);
         var current = await user.Client.GetAsync("user/profile", TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, oldAccess.StatusCode);
@@ -225,7 +308,7 @@ public class AuthTests(ServerFixture server)
         await identity.ConfirmEmail((await identity.GetUser(squatter.Email))!);
 
         var access = await squatter.Client.GetAsync("user/profile", TestContext.Current.CancellationToken);
-        var refresh = await squatter.Client.PostAsJsonAsync("auth/refresh", new { squatter.Tokens.RefreshToken }, TestContext.Current.CancellationToken);
+        var refresh = await server.Refresh(squatter.Tokens.RefreshToken);
         var login = await squatter.Client.PostAsJsonAsync("auth/login", new { squatter.Email, ServerFixture.Password }, TestContext.Current.CancellationToken);
         Assert.All([access, refresh, login], response => Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode));
     }

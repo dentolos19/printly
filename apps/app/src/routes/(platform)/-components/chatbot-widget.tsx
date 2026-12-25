@@ -19,9 +19,9 @@ type ChatMessage = ChatbotMessage & {
 };
 
 export function ChatbotWidget() {
-  const { tokens } = useAuth();
+  const { claims } = useAuth();
   const { api } = useServer();
-  const isSignedIn = tokens !== null;
+  const isSignedIn = claims !== null;
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -85,8 +85,6 @@ export function ChatbotWidget() {
       sendMessage();
     }
   };
-
-  if (!tokens?.accessToken) return null;
 
   if (!isOpen)
     return (

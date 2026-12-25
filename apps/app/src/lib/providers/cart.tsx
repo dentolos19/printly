@@ -48,7 +48,7 @@ export function useCart() {
 const isSameItem = (item: CartItem, variantId: string, imprintId?: string | null) =>
   item.variantId === variantId && (item.imprintId ?? null) === (imprintId ?? null);
 
-const CART_STORAGE_KEY = "printly-cart";
+const CART_STORAGE_KEY = "printly.cart";
 
 export default function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);

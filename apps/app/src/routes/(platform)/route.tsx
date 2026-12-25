@@ -13,6 +13,7 @@ import AccessDenied from "#/components/access-denied";
 import { AppShell, type NavigationItem } from "#/components/app-shell";
 import Loading from "#/components/loading";
 import { useAuth } from "#/lib/providers/auth";
+import { readSession } from "#/lib/session";
 import { ChatbotWidget } from "#/routes/(platform)/-components/chatbot-widget";
 
 const items: NavigationItem[] = [
@@ -28,8 +29,7 @@ export const Route = createFileRoute("/(platform)")({
   ssr: false,
   beforeLoad: () => {
     if (typeof window !== "undefined") {
-      const accessToken = localStorage.getItem("accessToken");
-      if (!accessToken) {
+      if (!readSession()) {
         throw redirect({ to: "/auth" });
       }
     }

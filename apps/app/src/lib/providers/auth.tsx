@@ -1,70 +1,42 @@
-import { jwtDecode } from "jwt-decode";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { API_URL } from "#/lib/server/request";
+import { isFresh, readSession, type Session, shouldRefresh } from "#/lib/session";
 import type { UserClaims } from "#/lib/types";
-
-type Tokens = {
-  accessToken: string;
-  refreshToken: string;
-};
 
 type AuthContextValue = {
   claims: UserClaims | null;
-  tokens: Tokens | null;
   isInitialized: boolean;
   login: (email: string, password: string) => Promise<void>;
-  loginWithToken: (accessToken: string, refreshToken: string) => void;
   logout: () => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
-  refreshAccess: () => Promise<void>;
+  refreshAccess: (version?: string) => Promise<void>;
+  syncSession: () => void;
 };
 
 const AuthContext = createContext<AuthContextValue>({
   claims: null,
-  tokens: null,
   isInitialized: false,
   login: async () => {},
-  loginWithToken: () => {},
   logout: async () => {},
   register: async () => {},
   refreshAccess: async () => {},
+  syncSession: () => {},
 });
 
-const ROLE_CLAIM = "http://schemas.microsoft.com/ws/2008/06/identity/claims/role";
 const VALIDATION_INTERVAL = 5 * 60 * 1000;
-const REFRESH_AGE = 3.5 * 24 * 60 * 60; // Half of an access token's lifetime
 
-function decodeAccess(token: string): UserClaims & { exp: number; iat?: number } {
-  const data = jwtDecode<{ sub: string; email: string; exp: number; iat?: number; [ROLE_CLAIM]?: string }>(token);
-  return { id: data.sub, email: data.email, role: data[ROLE_CLAIM] ?? "User", exp: data.exp, iat: data.iat };
-}
-
-function isValid(token: string) {
-  try {
-    return decodeAccess(token).exp > Date.now() / 1000 + 10 * 60;
-  } catch {
-    return false;
-  }
-}
-
-function shouldRefresh(token: string) {
-  const { iat } = decodeAccess(token);
-  return iat !== undefined && Date.now() / 1000 - iat >= REFRESH_AGE;
-}
-
-function readStoredTokens(): Tokens | null {
-  const accessToken = localStorage.getItem("accessToken");
-  const refreshToken = localStorage.getItem("refreshToken");
-  return accessToken && refreshToken ? { accessToken, refreshToken } : null;
-}
-
-function post(endpoint: string, body: object) {
+function post(endpoint: string, body?: object) {
   return fetch(`${API_URL}${endpoint}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    headers: body && { "Content-Type": "application/json" },
+    body: body && JSON.stringify(body),
   });
+}
+
+/** Lets one tab at a time change the session, because a refresh token works once. */
+function withSessionLock(action: () => Promise<void>) {
+  return navigator.locks.request("printly-refresh", action);
 }
 
 export function useAuth() {
@@ -72,35 +44,29 @@ export function useAuth() {
 }
 
 export function LoggedIn({ children }: { children: React.ReactNode }) {
-  const { tokens } = useAuth();
-  return tokens ? children : null;
+  const { claims } = useAuth();
+  return claims ? children : null;
 }
 
 export function LoggedOut({ children }: { children: React.ReactNode }) {
-  const { tokens } = useAuth();
-  return !tokens ? children : null;
+  const { claims } = useAuth();
+  return !claims ? children : null;
 }
 
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [tokens, setTokens] = useState<Tokens | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
 
-  const claims = useMemo<UserClaims | null>(() => {
-    if (!tokens) return null;
-    const { id, email, role } = decodeAccess(tokens.accessToken);
-    return { id, email, role };
-  }, [tokens]);
+  const { email, id, role } = session ?? {};
+  const claims = useMemo<UserClaims | null>(
+    () => (id && email && role ? { email, id, role } : null),
+    [email, id, role],
+  );
 
-  const startSession = useCallback(({ accessToken, refreshToken }: Tokens) => {
-    localStorage.setItem("accessToken", accessToken);
-    localStorage.setItem("refreshToken", refreshToken);
-    setTokens({ accessToken, refreshToken });
-  }, []);
-
-  const endSession = useCallback(() => {
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("refreshToken");
-    setTokens(null);
+  /** Takes over the session that the server last gave this browser, in this tab or another one. */
+  const syncSession = useCallback(() => {
+    const latest = readSession();
+    setSession((current) => (current?.version === latest?.version ? current : latest));
   }, []);
 
   const login = useCallback(
@@ -112,25 +78,24 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       if (!response.ok) {
         throw new Error("Invalid email or password. Please try again.");
       }
-      startSession(await response.json());
+      if (!readSession()) {
+        throw new Error("Your browser blocked the sign-in. Allow cookies for this site and try again.");
+      }
+      syncSession();
     },
-    [startSession],
+    [syncSession],
   );
 
-  const loginWithToken = useCallback(
-    (accessToken: string, refreshToken: string) => startSession({ accessToken, refreshToken }),
-    [startSession],
+  // Only the server can remove the tokens, so the session stays until it has.
+  const logout = useCallback(
+    () =>
+      withSessionLock(async () => {
+        const response = await post("/auth/revoke");
+        if (!response.ok) throw new Error("Failed to sign out.");
+        syncSession();
+      }),
+    [syncSession],
   );
-
-  const logout = useCallback(async () => {
-    const stored = readStoredTokens();
-    endSession();
-    if (stored) {
-      await post("/auth/revoke", { refreshToken: stored.refreshToken }).catch((error) => {
-        console.error("Failed to revoke the refresh token:", error);
-      });
-    }
-  }, [endSession]);
 
   const register = useCallback(async (name: string, email: string, password: string) => {
     const response = await post("/auth/register", { name, email, password });
@@ -140,59 +105,53 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     }
   }, []);
 
-  // A refresh token works once, so only one tab may use it. The others take the tokens that tab stored.
-  const refreshAccess = useCallback(async () => {
-    await navigator.locks.request("printly-refresh", async () => {
-      const stored = readStoredTokens();
-      if (!stored) {
-        setTokens(null);
-        throw new Error("No refresh token available.");
-      }
+  /** Renews the session, unless another tab already replaced the one with this version. */
+  const refreshAccess = useCallback(
+    (version = readSession()?.version) =>
+      withSessionLock(async () => {
+        const latest = readSession();
+        if (latest && latest.version !== version && isFresh(latest)) {
+          setSession(latest);
+          return;
+        }
 
-      if (tokens && stored.accessToken !== tokens.accessToken && isValid(stored.accessToken)) {
-        setTokens(stored);
-        return;
-      }
-
-      const response = await post("/auth/refresh", { refreshToken: stored.refreshToken });
-      if (response.status === 401) {
-        endSession();
-      }
-      if (!response.ok) {
-        throw new Error("Failed to refresh the session.");
-      }
-      startSession(await response.json());
-    });
-  }, [tokens, startSession, endSession]);
+        const response = latest && (await post("/auth/refresh"));
+        syncSession();
+        if (!response?.ok) {
+          throw new Error("Failed to refresh the session.");
+        }
+      }),
+    [syncSession],
+  );
 
   useEffect(() => {
-    const stored = readStoredTokens();
-    if (stored && isValid(stored.accessToken)) {
-      setTokens(stored);
-      setIsInitialized(true);
-    } else if (stored) {
+    const stored = readSession();
+    if (stored && !isFresh(stored)) {
       refreshAccess()
         .catch((error) => console.error("Failed to restore the session:", error))
         .finally(() => setIsInitialized(true));
     } else {
+      setSession(stored);
       setIsInitialized(true);
     }
-    // Restores the session once; later refreshes have their own triggers.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [refreshAccess]);
+
+  // Every tab sends the same cookies, so each one has to show whoever signed in last.
+  useEffect(() => {
+    window.addEventListener("focus", syncSession);
+    return () => window.removeEventListener("focus", syncSession);
+  }, [syncSession]);
 
   // Ends the session soon after the account is deleted or banned, and renews the tokens before they expire.
   useEffect(() => {
-    if (!tokens) return;
+    if (!session) return;
 
     const validate = async () => {
       try {
-        const response = await fetch(`${API_URL}/auth/verify`, {
-          headers: { Authorization: `Bearer ${tokens.accessToken}` },
-        });
+        const response = await fetch(`${API_URL}/auth/verify`);
         // Other failures mean the server is unreachable, so the next interval tries again.
-        if (response.status === 401 || (response.ok && shouldRefresh(tokens.accessToken))) {
-          await refreshAccess();
+        if (response.status === 401 || (response.ok && shouldRefresh(session))) {
+          await refreshAccess(session.version);
         }
       } catch (error) {
         console.error("Failed to validate the session:", error);
@@ -205,12 +164,10 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       clearTimeout(timeout);
       clearInterval(interval);
     };
-  }, [tokens, refreshAccess]);
+  }, [session, refreshAccess]);
 
   return (
-    <AuthContext.Provider
-      value={{ claims, tokens, isInitialized, login, loginWithToken, logout, register, refreshAccess }}
-    >
+    <AuthContext.Provider value={{ claims, isInitialized, login, logout, register, refreshAccess, syncSession }}>
       {children}
     </AuthContext.Provider>
   );

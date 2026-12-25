@@ -141,7 +141,8 @@ public class UserController(
         if (!result.Succeeded)
             return BadRequest(result.Errors.First().Description);
 
-        return Ok(await RestartSessions(user));
+        await RestartSessions(user);
+        return Ok();
     }
 
     [HttpPut]
@@ -163,17 +164,17 @@ public class UserController(
         if (!result.Succeeded)
             return BadRequest(result.Errors.First().Description);
 
-        return Ok(await RestartSessions(user));
+        await RestartSessions(user);
+        return Ok();
     }
 
     /// <summary>
     /// Signs the user out everywhere, then gives this session new tokens.
     /// </summary>
-    private async Task<AuthController.AuthResponse> RestartSessions(User user)
+    private async Task RestartSessions(User user)
     {
         await identityService.RevokeAllRefreshTokens(user.Id);
-        var (accessToken, refreshToken) = await identityService.GrantUserAccess(user);
-        return new AuthController.AuthResponse(accessToken, refreshToken);
+        Response.SetSession(await identityService.GrantUserAccess(user));
     }
 
     [HttpGet]
@@ -241,6 +242,7 @@ public class UserController(
             );
         }
 
+        Response.ClearSession();
         return Ok();
     }
 }

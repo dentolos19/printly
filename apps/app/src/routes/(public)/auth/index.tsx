@@ -10,7 +10,6 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "#/components/ui/form";
 import { Input } from "#/components/ui/input";
 import { Spinner } from "#/components/ui/spinner";
-import { startGoogleSignIn } from "#/lib/google";
 import { useAuth } from "#/lib/providers/auth";
 import { pageHead } from "#/lib/seo";
 import { API_URL } from "#/lib/server/request";
@@ -53,7 +52,8 @@ function LoginPage() {
   });
 
   const handleGoogle = () => {
-    window.location.href = startGoogleSignIn(API_URL, window.location.origin, sessionStorage);
+    const returnUrl = `${window.location.origin}/auth/callback`;
+    window.location.href = `${API_URL}/auth/google?returnUrl=${encodeURIComponent(returnUrl)}`;
   };
 
   return (

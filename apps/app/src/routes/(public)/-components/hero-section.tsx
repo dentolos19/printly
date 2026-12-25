@@ -5,7 +5,7 @@ import { Button } from "#/components/ui/button";
 import { useAuth } from "#/lib/providers/auth";
 
 export function HeroSection() {
-  const { tokens } = useAuth();
+  const { claims } = useAuth();
 
   return (
     <section className="relative bg-secondary">
@@ -19,7 +19,7 @@ export function HeroSection() {
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild className="h-12 rounded-full px-6 text-base has-data-[icon=inline-end]:pr-5">
-              <Link to={tokens ? "/dashboard" : "/auth"}>
+              <Link to={claims ? "/dashboard" : "/auth"}>
                 Start Designing
                 <ArrowRightIcon data-icon="inline-end" />
               </Link>

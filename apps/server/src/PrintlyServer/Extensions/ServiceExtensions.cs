@@ -128,17 +128,13 @@ public static class ServiceExtensions
                     NameClaimType = "sub", // Tell ASP.NET Core to use "sub" for user identity
                 };
 
-                // Handle JWT token from query string for SignalR WebSocket connections
                 options.Events = new JwtBearerEvents
                 {
+                    // The app's requests carry the token in a cookie. Other clients can still send the header.
                     OnMessageReceived = context =>
                     {
-                        var accessToken = context.Request.Query["access_token"];
-                        var path = context.HttpContext.Request.Path;
-                        if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs/conversation"))
-                        {
-                            context.Token = accessToken;
-                        }
+                        if (context.Request.Headers.Authorization.Count == 0)
+                            context.Token = context.Request.Cookies[SessionCookies.AccessToken];
                         return Task.CompletedTask;
                     },
                     OnTokenValidated = ApplyCurrentUserAsync,

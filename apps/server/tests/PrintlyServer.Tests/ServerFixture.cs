@@ -1,12 +1,12 @@
 using System.Collections.Concurrent;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Net.Http.Headers;
 using Npgsql;
 using PrintlyServer.Data;
 using PrintlyServer.Data.Auth;
@@ -123,7 +123,6 @@ public sealed class ServerFixture : WebApplicationFactory<Program>, IAsyncLifeti
         });
 
         var tokens = await SignIn(client, email);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
         return new Account(id, email, client, tokens);
     }
 
@@ -133,7 +132,17 @@ public sealed class ServerFixture : WebApplicationFactory<Program>, IAsyncLifeti
     {
         var response = await client.PostAsJsonAsync("auth/login", new { email, password });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<Tokens>())!;
+        return Tokens.From(response);
+    }
+
+    /// <summary>
+    /// Refreshes with a token from any session, as someone who stole it would.
+    /// </summary>
+    public Task<HttpResponseMessage> Refresh(string refreshToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "auth/refresh");
+        request.Headers.Add("Cookie", $"{SessionCookies.RefreshToken}={Uri.EscapeDataString(refreshToken)}");
+        return Anonymous().SendAsync(request);
     }
 
     public async Task<T> Database<T>(Func<DatabaseContext, Task<T>> run)
@@ -169,7 +178,15 @@ public sealed class ServerFixture : WebApplicationFactory<Program>, IAsyncLifeti
     }
 }
 
-public sealed record Tokens(string AccessToken, string RefreshToken);
+public sealed record Tokens(string AccessToken, string RefreshToken)
+{
+    public static Tokens From(HttpResponseMessage response)
+    {
+        var cookies = SetCookieHeaderValue.ParseList(response.Headers.GetValues("Set-Cookie").ToList());
+        string Value(string name) => Uri.UnescapeDataString(cookies.Single(cookie => cookie.Name == name).Value.ToString());
+        return new Tokens(Value(SessionCookies.AccessToken), Value(SessionCookies.RefreshToken));
+    }
+}
 
 public sealed record Account(string Id, string Email, HttpClient Client, Tokens Tokens);
 

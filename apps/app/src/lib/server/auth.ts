@@ -2,11 +2,6 @@ import type { ServerFetch } from "#/lib/types";
 
 import { sendForJson } from "./request";
 
-export type AuthResponse = {
-  accessToken: string;
-  refreshToken: string;
-};
-
 export type ToggleRoleResponse = {
   role: string;
 };

@@ -6,17 +6,17 @@ import type { Notification } from "#/lib/server/notification";
 
 /** Calls the function with each notification that arrives while someone is signed in. */
 export function useLiveNotifications(onNotification: (notification: Notification) => void) {
-  const { tokens } = useAuth();
-  const accessToken = tokens?.accessToken;
+  const { claims } = useAuth();
+  const userId = claims?.id;
   const onNotificationRef = useRef(onNotification);
   useEffect(() => {
     onNotificationRef.current = onNotification;
   }, [onNotification]);
 
   useEffect(() => {
-    if (!accessToken) return;
+    if (!userId) return;
 
-    const connection = createHubConnection(accessToken);
+    const connection = createHubConnection();
     connection.on("ReceiveNotification", (notification: Omit<Notification, "isArchived" | "isRead">) => {
       onNotificationRef.current({ ...notification, isArchived: false, isRead: false });
     });
@@ -27,5 +27,5 @@ export function useLiveNotifications(onNotification: (notification: Notification
     return () => {
       void started.then(() => connection.stop());
     };
-  }, [accessToken]);
+  }, [userId]);
 }

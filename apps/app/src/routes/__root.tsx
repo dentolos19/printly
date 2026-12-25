@@ -51,7 +51,7 @@ export const Route = createRootRoute({
       defaultTheme="light"
       disableTransitionOnChange
       enableSystem
-      storageKey="printly-theme"
+      storageKey="printly.theme"
     >
       <AuthProvider>
         <ServerProvider>

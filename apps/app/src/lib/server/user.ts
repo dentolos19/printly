@@ -1,6 +1,5 @@
 import type { ServerFetch } from "#/lib/types";
 
-import type { AuthResponse } from "./auth";
 import { jsonRequest, send, sendForJson } from "./request";
 
 export type UserProfileResponse = {
@@ -49,11 +48,13 @@ export default function initUserController(fetch: ServerFetch) {
     updateProfile: (body: UpdateProfileDto): Promise<UserProfileResponse> =>
       sendForJson(fetch("/user/profile", jsonRequest("PUT", body)), "Failed to update profile"),
 
-    updateEmail: (body: UpdateEmailDto): Promise<AuthResponse> =>
-      sendForJson(fetch("/user/email", jsonRequest("PUT", body)), "Failed to update email"),
+    updateEmail: async (body: UpdateEmailDto): Promise<void> => {
+      await send(fetch("/user/email", jsonRequest("PUT", body)), "Failed to update email");
+    },
 
-    updatePassword: (body: UpdatePasswordDto): Promise<AuthResponse> =>
-      sendForJson(fetch("/user/password", jsonRequest("PUT", body)), "Failed to update password"),
+    updatePassword: async (body: UpdatePasswordDto): Promise<void> => {
+      await send(fetch("/user/password", jsonRequest("PUT", body)), "Failed to update password");
+    },
 
     deleteAccount: async (): Promise<void> => {
       await send(fetch("/user/account", { method: "DELETE" }), "Failed to delete account");

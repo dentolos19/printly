@@ -1,13 +1,13 @@
 import { createFileRoute, Link, Outlet, redirect } from "@tanstack/react-router";
 
+import { readSession } from "#/lib/session";
+
 export const Route = createFileRoute("/(public)/auth")({
   ssr: false,
-  beforeLoad: () => {
-    if (typeof window !== "undefined") {
-      const accessToken = localStorage.getItem("accessToken");
-      if (accessToken) {
-        throw redirect({ to: "/dashboard" });
-      }
+  beforeLoad: ({ location }) => {
+    // The callback confirms the sign-in before it opens the dashboard itself
+    if (typeof window !== "undefined" && location.pathname !== "/auth/callback" && readSession()) {
+      throw redirect({ to: "/dashboard" });
     }
   },
   component: AuthLayout,

@@ -18,6 +18,9 @@ public class IdentityService(IConfiguration configuration, DatabaseContext conte
     /// </summary>
     public const string StampClaim = "stamp";
 
+    public static readonly TimeSpan AccessLifetime = TimeSpan.FromDays(7);
+    public static readonly TimeSpan RefreshLifetime = TimeSpan.FromDays(30);
+
     private const string TokenHashPrefix = "sha256:";
 
     // Two tabs can refresh with the same token at almost the same time. Later reuse means the token leaked.
@@ -57,7 +60,7 @@ public class IdentityService(IConfiguration configuration, DatabaseContext conte
 
         var token = new JwtSecurityToken(
             claims: claims,
-            expires: DateTime.UtcNow.AddDays(7),
+            expires: DateTime.UtcNow + AccessLifetime,
             signingCredentials: credentials
         );
 
@@ -71,7 +74,7 @@ public class IdentityService(IConfiguration configuration, DatabaseContext conte
             new RefreshToken
             {
                 Token = HashToken(token),
-                ExpiresAt = DateTime.UtcNow.AddDays(30),
+                ExpiresAt = DateTime.UtcNow + RefreshLifetime,
                 UserId = userId,
             }
         );
@@ -155,17 +158,17 @@ public class IdentityService(IConfiguration configuration, DatabaseContext conte
         return user;
     }
 
-    public async Task<(string AccessToken, string RefreshToken)> GrantUserAccess(User user)
+    public async Task<UserAccess> GrantUserAccess(User user)
     {
         var refreshToken = AddRefreshToken(user.Id);
         await context.SaveChangesAsync();
-        return (GenerateAccessToken(user), refreshToken);
+        return new UserAccess(user, GenerateAccessToken(user), refreshToken);
     }
 
     /// <summary>
     /// Exchanges a refresh token for a new pair. Each token works once, even when two requests arrive together.
     /// </summary>
-    public async Task<(string AccessToken, string RefreshToken)?> RefreshUserAccess(string token)
+    public async Task<UserAccess?> RefreshUserAccess(string token)
     {
         var current = await FindRefreshToken(token);
         if (current == null || current.IsExpired || current.User.IsBanned)
@@ -195,21 +198,17 @@ public class IdentityService(IConfiguration configuration, DatabaseContext conte
         await context.SaveChangesAsync();
         await transaction.CommitAsync();
 
-        return (GenerateAccessToken(current.User), refreshToken);
+        return new UserAccess(current.User, GenerateAccessToken(current.User), refreshToken);
     }
 
-    /// <summary>
-    /// Revokes a refresh token. Returns false when it is unknown or no longer active.
-    /// </summary>
-    public async Task<bool> RevokeRefreshToken(string token)
+    public async Task RevokeRefreshToken(string token)
     {
         var current = await FindRefreshToken(token);
         if (current is not { IsActive: true })
-            return false;
+            return;
 
         current.RevokedAt = DateTime.UtcNow;
         await context.SaveChangesAsync();
-        return true;
     }
 
     public Task RevokeAllRefreshTokens(string userId)

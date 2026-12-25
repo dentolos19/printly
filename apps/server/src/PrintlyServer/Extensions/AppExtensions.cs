@@ -41,11 +41,12 @@ public static class AppExtensions
     }
 
     /// <summary>
-    /// Setup middlewares for logging, etc.
+    /// Setup middlewares for logging and for requests from other sites
     /// </summary>
     public static WebApplication SetupMiddlewares(this WebApplication app)
     {
         app.UseMiddleware<LoggingMiddleware>();
+        app.UseMiddleware<SameOriginMiddleware>();
         return app;
     }
 

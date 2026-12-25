@@ -33,10 +33,6 @@ public class AuthController(
 
     public record LoginDto([Required] string Email, [Required] string Password);
 
-    public record RefreshDto([Required] string RefreshToken);
-
-    public record AuthResponse(string AccessToken, string RefreshToken);
-
     [HttpPost]
     [Route("register")]
     [EnableRateLimiting(RateLimits.SignIn)]
@@ -65,10 +61,8 @@ public class AuthController(
         if (user == null || user.IsBanned)
             return Unauthorized();
 
-        // Grant access token and generate refresh token
-        var (accessToken, refreshToken) = await identityService.GrantUserAccess(user);
-
-        return Ok(new AuthResponse(accessToken, refreshToken));
+        Response.SetSession(await identityService.GrantUserAccess(user));
+        return Ok();
     }
 
     /// <summary>
@@ -132,17 +126,12 @@ public class AuthController(
 
         await identityService.ConfirmEmail(user);
 
-        // Grant access token and generate refresh token
-        var (accessToken, refreshToken) = await identityService.GrantUserAccess(user);
-
-        // Browsers never send the fragment to a server, so the tokens stay out of logs and referrers
-        return Redirect(
-            $"{returnUrl}#accessToken={Uri.EscapeDataString(accessToken)}&refreshToken={Uri.EscapeDataString(refreshToken)}"
-        );
+        Response.SetSession(await identityService.GrantUserAccess(user));
+        return Redirect(returnUrl);
     }
 
     /// <summary>
-    /// The return URL receives the session's tokens, so it may only be the app itself.
+    /// Sign-in may only lead back to the app, so nobody can use it to send visitors elsewhere.
     /// </summary>
     private bool IsAppUrl(string returnUrl) =>
         Uri.TryCreate(returnUrl, UriKind.Absolute, out var url)
@@ -153,20 +142,27 @@ public class AuthController(
     [HttpPost]
     [Route("refresh")]
     [EnableRateLimiting(RateLimits.Session)]
-    public async Task<IActionResult> RefreshToken([FromBody] RefreshDto body)
+    public async Task<IActionResult> RefreshToken()
     {
-        var tokens = await identityService.RefreshUserAccess(body.RefreshToken);
-        return tokens is var (accessToken, refreshToken)
-            ? Ok(new AuthResponse(accessToken, refreshToken))
-            : Unauthorized();
+        var access = await identityService.RefreshUserAccess(Request.Cookies[SessionCookies.RefreshToken] ?? "");
+        if (access == null)
+        {
+            Response.ClearSession();
+            return Unauthorized();
+        }
+
+        Response.SetSession(access);
+        return Ok();
     }
 
     [HttpPost]
     [Route("revoke")]
     [EnableRateLimiting(RateLimits.Session)]
-    public async Task<IActionResult> RevokeToken([FromBody] RefreshDto body)
+    public async Task<IActionResult> RevokeToken()
     {
-        return await identityService.RevokeRefreshToken(body.RefreshToken) ? Ok() : BadRequest();
+        await identityService.RevokeRefreshToken(Request.Cookies[SessionCookies.RefreshToken] ?? "");
+        Response.ClearSession();
+        return Ok();
     }
 
     /// <summary>

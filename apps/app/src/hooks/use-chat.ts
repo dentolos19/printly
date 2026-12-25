@@ -54,9 +54,8 @@ export function useChat({
   isStaff?: boolean;
   linkedConversationId?: string;
 }) {
-  const { claims, tokens } = useAuth();
+  const { claims } = useAuth();
   const { api } = useServer();
-  const accessToken = tokens?.accessToken;
   const currentUserId = claims?.id ?? null;
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
@@ -123,7 +122,7 @@ export function useChat({
   );
 
   const fetchConversations = useCallback(async () => {
-    if (!accessToken) return;
+    if (!currentUserId) return;
     setLoadingConversations(true);
     try {
       const data = await api.conversation.getConversations({ includeAllForStaff: isStaff || undefined });
@@ -134,7 +133,7 @@ export function useChat({
     } finally {
       setLoadingConversations(false);
     }
-  }, [accessToken, api.conversation, isStaff]);
+  }, [api.conversation, currentUserId, isStaff]);
 
   const fetchMessages = useCallback(
     async (conversationId: string) => {
@@ -169,7 +168,7 @@ export function useChat({
   );
 
   const startConnection = useCallback(async () => {
-    if (!accessToken) return;
+    if (!currentUserId) return;
 
     if (connectionRef.current) {
       try {
@@ -183,7 +182,7 @@ export function useChat({
     setConnectionState("connecting");
 
     try {
-      const connection = createHubConnection(accessToken);
+      const connection = createHubConnection();
 
       const joinSelected = async () => {
         if (!selectedIdRef.current) return;
@@ -305,15 +304,7 @@ export function useChat({
       console.error("[Chat] Failed to connect:", error);
       setConnectionState("error");
     }
-  }, [
-    accessToken,
-    currentUserId,
-    fetchConversations,
-    isStaff,
-    markConversationRead,
-    updateConversation,
-    updateMessages,
-  ]);
+  }, [currentUserId, fetchConversations, isStaff, markConversationRead, updateConversation, updateMessages]);
 
   useEffect(() => {
     void fetchConversations();
@@ -324,7 +315,7 @@ export function useChat({
   }, [fetchConversations, startConnection]);
 
   useEffect(() => {
-    if (!selectedId || !accessToken) return;
+    if (!selectedId || !currentUserId) return;
 
     void fetchMessages(selectedId);
     setTypingUsers([]);
@@ -343,7 +334,7 @@ export function useChat({
         connectionRef.current.invoke("LeaveConversation", selectedId).catch(() => {});
       }
     };
-  }, [accessToken, fetchMessages, isStaff, markConversationRead, selectedId]);
+  }, [currentUserId, fetchMessages, isStaff, markConversationRead, selectedId]);
 
   function addOptimisticMessage(
     conversationId: string,

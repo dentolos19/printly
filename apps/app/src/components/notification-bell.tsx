@@ -13,13 +13,13 @@ import type { Notification } from "#/lib/server/notification";
 import { cn } from "#/lib/utils";
 
 export function NotificationBell({ className, ...props }: ComponentProps<typeof Button>) {
-  const { tokens } = useAuth();
+  const { claims } = useAuth();
   const { api } = useServer();
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
-  const isSignedIn = tokens !== null;
+  const isSignedIn = claims !== null;
 
   const fetchNotifications = useCallback(async () => {
     try {

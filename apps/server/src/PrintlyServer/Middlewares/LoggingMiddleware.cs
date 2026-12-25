@@ -6,7 +6,7 @@ public class LoggingMiddleware(RequestDelegate next, ILogger<LoggingMiddleware> 
 {
     public async Task InvokeAsync(HttpContext context)
     {
-        // Read before the pipeline changes it. The query string stays out, because it can hold an access token.
+        // Read before the pipeline changes it. The query string stays out, because it can hold a sign-in code.
         var path = context.Request.Path;
         var stopwatch = Stopwatch.StartNew();
         await next(context);

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { type ReactNode, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import DebugDialog from "#/components/debug-dialog";
 import { NotificationBell } from "#/components/notification-bell";
@@ -114,9 +115,13 @@ function ShellLayout({ children, items, label, switchTo }: ShellProps) {
   // The menu covers the page on a phone, so it closes once it has led somewhere.
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
 
-  const handleLogout = () => {
-    void logout();
-    void navigate({ to: "/" });
+  const handleLogout = async () => {
+    try {
+      await logout();
+      void navigate({ to: "/" });
+    } catch {
+      toast.error("Could not sign you out. Please try again.");
+    }
   };
 
   return (
