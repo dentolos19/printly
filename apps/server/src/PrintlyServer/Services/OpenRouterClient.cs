@@ -8,6 +8,11 @@ namespace PrintlyServer.Services;
 /// </summary>
 public class OpenRouterClient(HttpClient http, IConfiguration configuration)
 {
+    // The most a model may think before it answers. It counts toward max_tokens, so requests add it on top.
+    public const int ReasoningTokens = 2000;
+
+    public static readonly object Reasoning = new { max_tokens = ReasoningTokens };
+
     public string Model { get; } = configuration["OPENROUTER_MODEL"] ?? "openrouter/auto";
 
     public string ImageModel { get; } = configuration["OPENROUTER_IMAGE_MODEL"] ?? "google/gemini-2.5-flash-image";

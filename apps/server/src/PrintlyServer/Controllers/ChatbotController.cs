@@ -16,7 +16,7 @@ namespace PrintlyServer.Controllers;
 public class ChatbotController(
     DatabaseContext context,
     ChatService chatbotService,
-    IConfiguration configuration
+    OpenRouterClient openRouter
 ) : BaseController(context)
 {
     private readonly ChatService _chatbotService = chatbotService;
@@ -50,11 +50,6 @@ public class ChatbotController(
             return BadRequest(new { error = "Message is required" });
         }
 
-        // Use selected model or default from OPENROUTER_MODEL (ChatService handles the fallback)
-        var model = string.IsNullOrWhiteSpace(request.Model)
-            ? configuration["OPENROUTER_MODEL"] ?? "openrouter/auto"
-            : request.Model;
-
         if (request.Message.Length > 1000)
         {
             return BadRequest(new { error = "Message is too long. Please keep it under 1000 characters." });
@@ -74,7 +69,7 @@ public class ChatbotController(
         await Context.SaveChangesAsync();
 
         // Send message to chatbot service
-        var response = await _chatbotService.SendMessageAsync(userId, request.Message, request.History, model);
+        var response = await _chatbotService.SendMessageAsync(userId, request.Message, request.History);
 
         if (!response.Success)
         {
@@ -88,7 +83,7 @@ public class ChatbotController(
             UserId = userId,
             Role = "assistant",
             Content = response.Message ?? string.Empty,
-            Model = model,
+            Model = openRouter.Model,
             CreatedAt = DateTime.UtcNow,
         };
         Context.ChatbotMessages.Add(assistantMessage);
@@ -111,41 +106,6 @@ public class ChatbotController(
                 features = ChatbotFeatures,
             }
         );
-    }
-
-    /// <summary>
-    /// Get available AI models for chatbot
-    /// </summary>
-    [Authorize]
-    [HttpGet("models")]
-    public IActionResult GetModels()
-    {
-        var models = new[]
-        {
-            new
-            {
-                id = "google/gemini-2.5-flash",
-                displayName = "Gemini 2.5 Flash",
-                description = "Fast, for short questions",
-                isDefault = true,
-            },
-            new
-            {
-                id = "openai/gpt-4o",
-                displayName = "GPT-4o",
-                description = "Slower, for harder questions",
-                isDefault = false,
-            },
-            new
-            {
-                id = "meta-llama/llama-3.1-70b-instruct",
-                displayName = "Llama 3.1 70B",
-                description = "An open model",
-                isDefault = false,
-            },
-        };
-
-        return Ok(new { models });
     }
 
     /// <summary>
@@ -188,5 +148,4 @@ public class ChatbotRequest
 {
     public required string Message { get; set; }
     public List<ChatMessage>? History { get; set; }
-    public string? Model { get; set; }
 }

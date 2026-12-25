@@ -70,6 +70,21 @@ public class ConversationTests(ServerFixture server)
         );
 
     [Fact]
+    public async Task TheChatbotUsesTheConfiguredModelWhateverTheBrowserAsksFor()
+    {
+        var customer = await server.SignUp();
+
+        var response = await customer.Client.PostAsJsonAsync("chatbot/message", new { message = "Hi", model = "openai/gpt-4o" }, Cancel);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var model = await server.Database(database =>
+            database.ChatbotMessages.Where(m => m.UserId == customer.Id && m.Role == "assistant").Select(m => m.Model).SingleAsync()
+        );
+        Assert.Equal("test/text", model);
+        Assert.Equal(HttpStatusCode.NotFound, (await customer.Client.GetAsync("chatbot/models", Cancel)).StatusCode);
+    }
+
+    [Fact]
     public async Task AttachmentsAreDescribedByTheServer()
     {
         var customer = await server.SignUp();

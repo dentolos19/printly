@@ -14,7 +14,8 @@ public class GenerativeService(
             {
                 model = openRouter.Model,
                 messages = new[] { new { role = "user", content = prompt } },
-                max_tokens = 2000,
+                max_tokens = 2000 + OpenRouterClient.ReasoningTokens,
+                reasoning = OpenRouterClient.Reasoning,
             }
         );
 
@@ -90,7 +91,8 @@ public class GenerativeService(
                     },
                 },
             },
-            max_tokens = 300,
+            max_tokens = 300 + OpenRouterClient.ReasoningTokens,
+            reasoning = OpenRouterClient.Reasoning,
         };
 
         return await openRouter.CompleteTextAsync(requestBody);
@@ -170,7 +172,8 @@ Format your response exactly like this:
                     },
                 },
             },
-            max_tokens = 4000,
+            max_tokens = 4000 + OpenRouterClient.ReasoningTokens,
+            reasoning = OpenRouterClient.Reasoning,
         };
 
         var fullResponse = await openRouter.CompleteTextAsync(requestBody);

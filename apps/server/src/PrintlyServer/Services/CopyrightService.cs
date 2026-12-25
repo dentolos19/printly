@@ -52,7 +52,8 @@ public class CopyrightService(OpenRouterClient openRouter, ILogger<CopyrightServ
                     },
                 },
             },
-            max_tokens = 500,
+            max_tokens = 500 + OpenRouterClient.ReasoningTokens,
+            reasoning = OpenRouterClient.Reasoning,
         };
 
         try
@@ -142,7 +143,8 @@ public class CopyrightService(OpenRouterClient openRouter, ILogger<CopyrightServ
                 new { role = "system", content = systemInstruction },
                 new { role = "user", content = $"Check this image generation prompt: \"{prompt}\"" },
             },
-            max_tokens = 500,
+            max_tokens = 500 + OpenRouterClient.ReasoningTokens,
+            reasoning = OpenRouterClient.Reasoning,
         };
 
         try

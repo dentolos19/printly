@@ -18,14 +18,6 @@ public class ChatService(
     private const int MaxToolCallRoundTrips = 3; // Max tool call round trips to prevent infinite loops
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
 
-    // Models that users can choose besides the configured default
-    private static readonly HashSet<string> SupportedModels =
-    [
-        "google/gemini-2.5-flash", // Fast and efficient
-        "openai/gpt-4o", // Advanced reasoning
-        "meta-llama/llama-3.1-70b-instruct", // Open source option
-    ];
-
     // system prompt that defines the chatbot's behavior
     private static readonly string SystemPrompt = """
         You are Printly Assistant, a helpful and knowledgeable AI support chatbot for the Printly application.
@@ -484,8 +476,7 @@ public class ChatService(
     public async Task<ChatbotResponse> SendMessageAsync(
         string userId,
         string message,
-        List<ChatMessage>? conversationHistory = null,
-        string? model = null
+        List<ChatMessage>? conversationHistory = null
     )
     {
         // Validate input
@@ -502,9 +493,6 @@ public class ChatService(
                 Error = "Message is too long. Please keep it under 1000 characters.",
             };
         }
-
-        // Validate and set model
-        var selectedModel = model != null && SupportedModels.Contains(model) ? model : openRouter.Model;
 
         try
         {
@@ -537,9 +525,10 @@ public class ChatService(
             {
                 var requestBody = new
                 {
-                    model = selectedModel,
+                    model = openRouter.Model,
                     messages,
-                    max_tokens = MaxTokens,
+                    max_tokens = MaxTokens + OpenRouterClient.ReasoningTokens,
+                    reasoning = OpenRouterClient.Reasoning,
                     temperature = 0.7,
                     tools,
                 };
@@ -547,7 +536,7 @@ public class ChatService(
                 logger.LogInformation(
                     "Sending chatbot request for user {UserId} with model {Model} (round {Round})",
                     userId,
-                    selectedModel,
+                    openRouter.Model,
                     round
                 );
 
@@ -749,7 +738,8 @@ public class ChatService(
                 new { role = "system", content = systemPrompt },
                 new { role = "user", content = userPrompt },
             },
-            max_tokens = 500,
+            max_tokens = 500 + OpenRouterClient.ReasoningTokens,
+            reasoning = OpenRouterClient.Reasoning,
             temperature = 0.3,
         };
 

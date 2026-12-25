@@ -4,16 +4,13 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { MessageContent } from "#/components/chat/message-content";
 import { Button } from "#/components/ui/button";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "#/components/ui/select";
 import { Spinner } from "#/components/ui/spinner";
 import { Textarea } from "#/components/ui/textarea";
 import { formatMessageTime } from "#/lib/message";
 import { useAuth } from "#/lib/providers/auth";
 import { useServer } from "#/lib/providers/server";
-import type { ChatbotAction, ChatbotMessage, ChatbotModel } from "#/lib/server/chatbot";
+import type { ChatbotAction, ChatbotMessage } from "#/lib/server/chatbot";
 import { cn } from "#/lib/utils";
-
-const MODEL_KEY = "printly-chatbot-model";
 
 type ChatMessage = ChatbotMessage & {
   timestamp: Date;
@@ -30,8 +27,6 @@ export function ChatbotWidget() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [models, setModels] = useState<ChatbotModel[]>([]);
-  const [selectedModel, setSelectedModel] = useState<string>("openrouter/auto");
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -45,26 +40,6 @@ export function ChatbotWidget() {
       )
       .catch((error) => console.error("Failed to load the chat history:", error));
   }, [api.chatbot, isSignedIn]);
-
-  useEffect(() => {
-    if (!isSignedIn) return;
-
-    api.chatbot
-      .getModels()
-      .then(({ models }) => {
-        setModels(models);
-        // The server may no longer offer the model someone chose before
-        const saved = models.find(({ id }) => id === localStorage.getItem(MODEL_KEY));
-        const model = saved ?? models.find(({ isDefault }) => isDefault);
-        if (model) setSelectedModel(model.id);
-      })
-      .catch((error) => console.error("Failed to load the models:", error));
-  }, [api.chatbot, isSignedIn]);
-
-  const selectModel = (model: string) => {
-    setSelectedModel(model);
-    localStorage.setItem(MODEL_KEY, model);
-  };
 
   // Keep the latest message in view
   useEffect(() => {
@@ -91,7 +66,6 @@ export function ChatbotWidget() {
       const answer = await api.chatbot.sendMessage({
         message: content,
         history: history.slice(-10),
-        model: selectedModel,
       });
       setMessages((prev) => [
         ...prev,
@@ -233,33 +207,15 @@ export function ChatbotWidget() {
                 rows={1}
                 value={inputValue}
               />
-              <div className="flex items-center justify-between gap-2">
-                {models.length > 0 ? (
-                  <Select onValueChange={selectModel} value={selectedModel}>
-                    <SelectTrigger
-                      aria-label="AI Model"
-                      className="max-w-56 min-w-0 border-0 bg-transparent text-muted-foreground shadow-none dark:bg-transparent"
-                      size="sm"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {models.map((model) => (
-                          <SelectItem key={model.id} title={model.description} value={model.id}>
-                            {model.displayName}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <span />
-                )}
-                <Button aria-label="Send" disabled={!inputValue.trim() || isLoading} onClick={sendMessage} size="icon">
-                  <SendIcon />
-                </Button>
-              </div>
+              <Button
+                aria-label="Send"
+                className="self-end"
+                disabled={!inputValue.trim() || isLoading}
+                onClick={sendMessage}
+                size="icon"
+              >
+                <SendIcon />
+              </Button>
             </div>
           </div>
         </>
