@@ -7,7 +7,12 @@
       "type": "node-terminal",
       "command": "just start",
       "preLaunchTask": "Setup",
-      "postDebugTask": "Decompose"
+      "postDebugTask": "Decompose",
+      "serverReadyAction": {
+        "pattern": "url: '(https?://localhost:[0-9]+)'",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
     }
   ]
 }
