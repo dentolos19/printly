@@ -19,7 +19,7 @@ public class EmailService : IEmailService
     {
         var apiKey = configuration["RESEND_API_KEY"];
 
-        _fromEmail = "apps@dennise.me";
+        _fromEmail = "app@dennise.me";
         _appUrl = (configuration["APP_URL"] ?? "http://localhost:3000").TrimEnd('/');
         _resend = string.IsNullOrEmpty(apiKey)
             ? null
